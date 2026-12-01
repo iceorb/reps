@@ -4,7 +4,7 @@ Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF
 
 ## Practice
 
-Select a song in Song library and choose a section. Supported numeric text tabs offer synthesized guitar playback, looping and three speeds. ASCII tabs approximate timing from note spacing. The metronome supports tap tempo and compound time. The practice timer logs completed sessions, including sessions you finish early. The song menu lets you change tuning, capo, tempo and time signature.
+Select a song in Song library and choose a section. Supported numeric text tabs offer sampled acoustic guitar playback, looping and three speeds. ASCII tabs approximate timing from note spacing. Chord diagrams show string positions and fretting fingers for supported chord labels. The metronome supports tap tempo and compound time. The practice timer logs completed sessions, including sessions you finish early. The song menu lets you change tuning, capo, tempo and time signature.
 
 ## Storage
 
@@ -19,3 +19,5 @@ For local development, run `python3 -m http.server 3000 --directory dist` and op
 ## Assets
 
 Guitar photograph from [Unsplash](https://images.unsplash.com/photo-1510915361894-db8b60106cb1). DM Sans and Instrument Serif are distributed under the SIL Open Font License. Their licenses are included in `dist/assets`.
+
+Acoustic guitar recordings from the University of Iowa, edited by Nicholaus P. Brosowsky and adapted for Fretroom. See the [sample credits](dist/assets/guitar-samples-credit.txt).

@@ -1,0 +1,42 @@
+(() => {
+  // Low E to high e. Finger numbers run from index (1) to little finger (4).
+  const voicings = {
+    C:['x32010','032010'], D:['xx0232','000132'], E:['022100','023100'],
+    F:['133211','134211'], G:['320003','320004'], A:['x02220','001230'],
+    B:['x24442','013331'], Bb:['x13331','013331'], Eb:['x68886','013331'],
+    Am:['x02210','002310'], Bm:['x24432','013421'], Cm:['x35543','013421'],
+    Dm:['xx0231','000231'], Em:['022000','023000'], Fm:['133111','134111'],
+    Gm:['355333','134111'], A7:['x02020','002030'], B7:['x21202','021304'],
+    C7:['x32310','032410'], D7:['xx0212','000213'], E7:['020100','020100'],
+    G7:['320001','320001'], Am7:['x02010','002010'], Em7:['020000','020000'],
+    Cm6:['x31213','031214'], Csus4:['x33011','034011'], F7:['131211','131211']
+  };
+  const strings = ['E','A','D','G','B','e'];
+  function frets(name) {
+    return Array.from(voicings[name][0], c => c === 'x' ? -1 : Number(c));
+  }
+  function diagram(name) {
+    const positions = frets(name), fingers = voicings[name][1];
+    const held = positions.filter(f => f>0), base = Math.max(...held)>4 ? Math.min(...held) : 1;
+    const x = i => 21+i*12, y = fret => 25+(fret-base+.5)*15;
+    let art = '<g stroke="#808575" stroke-width="1">';
+    for(let i=0;i<6;i++) art += '<path d="M'+x(i)+' 25v60"/>';
+    for(let i=0;i<=4;i++) art += '<path d="M21 '+(25+i*15)+'h60" stroke-width="'+(i===0 && base===1 ? 3 : 1)+'"/>';
+    art += '</g>';
+    if(base>1) art += '<text x="8" y="36" fill="#bac1ae">'+base+'</text>';
+    for(let i=0;i<6;i++){
+      const f=positions[i];
+      if(f<=0) art += '<text x="'+x(i)+'" y="18" fill="#d2d8c9">'+(f===0?'○':'×')+'</text>';
+      else art += '<circle cx="'+x(i)+'" cy="'+y(f)+'" r="6.2" fill="#c3f77b"/><text x="'+x(i)+'" y="'+(y(f)+3.1)+'" font-size="9" font-weight="700" fill="#172013">'+fingers[i]+'</text>';
+    }
+    const alt = positions.map((f,i)=>strings[i]+' '+(f<0?'muted':f===0?'open':'fret '+f+' finger '+fingers[i])).join(', ');
+    return '<figure><figcaption>'+name+'</figcaption><svg viewBox="0 0 97 90" text-anchor="middle" font-size="11" aria-label="'+name+': '+alt+'" role="img">'+art+'</svg></figure>';
+  }
+  function show(target, score, song) {
+    const names = [...score.querySelectorAll('.fr-tab-chords span')].map(el=>el.textContent.trim().replaceAll('♭','b').replaceAll('♯','#'));
+    const supported = [...new Set(names)].filter(name => Object.hasOwn(voicings,name));
+    target.hidden = !supported.length || !/^standard( tuning)?$|^E[ -]?A[ -]?D[ -]?G[ -]?B[ -]?E$/i.test(song.tuning || 'Standard');
+    target.innerHTML = target.hidden ? '' : '<h3>Chord fingerings</h3><div class="fingering-shapes">'+supported.map(diagram).join('')+'</div><p>Low E on the left · ○ open · × mute · 1–4 index to pinky'+(Number(song.capo)>0?' · Frets from capo '+Number(song.capo):'')+'</p>';
+  }
+  window.Fingerings = {frets,show};
+})();

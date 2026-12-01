@@ -63,7 +63,17 @@
           seeds.forEach((song, index) => {
             const version = song.catalogVersion || 1;
             latest = Math.max(latest, version);
-            if (version <= previous) return;
+            if (version <= previous) {
+              if (song.arrangementRevision) {
+                const request = songs.get(song.id);
+                request.onsuccess = () => {
+                  if (!request.result) return;
+                  const revised = window.TabReader.reviseArrangement(request.result);
+                  if (revised !== request.result) songs.put(revised);
+                };
+              }
+              return;
+            }
             const existing = songs.getKey(song.id);
             existing.onsuccess = () => {
               if (existing.result === undefined) songs.add({ ...song, libraryOrder: index });
@@ -163,7 +173,7 @@
       song.file = new Blob([bytes], { type: "application/pdf" });
     }
     if (!Number.isFinite(song.libraryOrder)) song.libraryOrder = Date.now();
-    return song;
+    return window.TabReader.reviseArrangement(song);
   }
 
   function decodeSession(session) {

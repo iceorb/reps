@@ -74,3 +74,13 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(2rem,2.9vw,2.8rem);line-height:1.12;lette
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
 #reader-transport{padding:4px 19px;border-top:1px solid #34362d;background:#1e201b}
 .fields-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+
+#chord-fingerings,#arrangement-info{padding:14px 19px;border-top:1px solid var(--border)}
+#chord-fingerings h3{font-weight:610;font-size:.95rem}
+.fingering-shapes{display:flex;flex-wrap:wrap;gap:9px;margin:11px 0}
+.fingering-shapes figure{margin:0;padding:4px 0;width:82px;background:#20231c;border:1px solid #35392e;border-radius:8px;text-align:center}
+.fingering-shapes figcaption{font-weight:650;font-size:.9rem}.fingering-shapes svg{width:100%;display:block}
+#chord-fingerings p,#arrangement-info{font-size:.77rem;line-height:1.5;color:#b2b8a8}
+#arrangement-info a{color:var(--lime);text-decoration:underline;margin-left:9px}
+
+.fingering-shapes figure.sounding{border-color:var(--lime);background:#2c3822;color:var(--lime)}

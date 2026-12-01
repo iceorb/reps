@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="tabs.css">
 <link rel="stylesheet" href="practice-tools.css"><link rel="stylesheet" href="playback.css">
 <link rel="stylesheet" href="import-dialog.css"><link rel="stylesheet" href="browse.css">
-<script defer src="icons.js"></script><script defer src="tabs.js"></script><script defer src="library-store.js"></script>
+<script defer src="icons.js"></script><script defer src="fingerings.js"></script><script defer src="tabs.js"></script><script defer src="library-store.js"></script>
 <script defer src="import-dialog.js"></script><script defer src="playback.js"></script><script defer src="practice-tools.js"></script>
 <script defer src="browse.js"></script><script defer src="app.js"></script>
 </head>
@@ -61,7 +61,7 @@
             <div class="card-header"><h2 id="tab-title"><i data-icon="tab"></i>Tab viewer</h2><button id="focus-tab" class="icon-button" aria-label="Expand tab viewer" title="Expand tab viewer"><i data-icon="expand"></i></button></div>
             <div id="section-list" class="section-list" aria-label="Song sections"></div>
             <div class="sheet"><div class="sheet-caption"><strong id="section-heading">Intro</strong><span id="section-counter"></span></div><div id="score"></div></div>
-            <div id="reader-transport"></div>
+            <div id="reader-transport"></div><section id="chord-fingerings" hidden></section><div id="arrangement-info" hidden></div>
           </section>
         </div>
         <section class="notes-card card"><div class="card-header"><h2><i data-icon="note"></i>Practice notes</h2><span id="note-status" aria-live="polite"></span></div>

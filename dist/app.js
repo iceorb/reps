@@ -84,11 +84,20 @@
     $('section-heading').textContent = song.type === 'pdf' ? 'PDF tab' : sections[index]?.name || 'Tab';
     $('section-counter').textContent = song.type === 'pdf' ? '' : 'Section '+String(index+1).padStart(2,'0')+' / '+String(sections.length).padStart(2,'0');
     $('reader-transport').replaceChildren();
+    $('chord-fingerings').hidden = true;
+    const track = {
+      'ive-seen-it-olivia-dean':'1817609516',
+      'hey-jude-the-beatles':'1440834224',
+      'watchtower-jimi-hendrix':'357653191'
+    }[song.id];
+    $('arrangement-info').hidden = !track;
+    $('arrangement-info').innerHTML = track ? 'Simplified guitar accompaniment <a target="_blank" rel="noopener" href="https://music.apple.com/us/song/'+track+'">Hear the recording</a>' : '';
     if (song.type === 'pdf' && song.file instanceof Blob) {
       pdfUrl = URL.createObjectURL(song.file);
       $('score').innerHTML = '<a class="pdf-link" target="_blank" rel="noopener" href="'+pdfUrl+'">Open full PDF</a><iframe class="pdf-viewer" title="PDF tab" src="'+pdfUrl+'"></iframe>';
     } else {
       $('score').innerHTML = TabReader.render(song,index);
+      Fingerings.show($('chord-fingerings'), $('score'), song);
       TabPlayback.mount($('reader-transport'),{song,sectionIndex:index,scoreElement:$('score'),getBpm:()=>Number(document.querySelector('.pt-bpm')?.value) || song.bpm,notify});
     }
   }

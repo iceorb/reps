@@ -32,6 +32,9 @@
     const events = [];
     const bars = [];
     for (const system of systems) {
+      const chordMarks = [...system.querySelectorAll('.fr-tab-chords span')].map(label => ({
+        at: parseFloat(label.style.left) / 100, name: label.textContent.trim()
+      }));
       const source = system.querySelector('.fr-tab-accessible')?.textContent || '';
       const lines = source.split('\n').slice(-6);
       if (lines.length !== 6) return {reason: aligned};
@@ -55,7 +58,7 @@
             const fret = Number(token[0]);
             if (fret > 36) return {reason: 'This section includes an unsupported fret number.'};
             if (!onsets.has(token.index)) onsets.set(token.index, []);
-            onsets.get(token.index).push(pitches[string] + capo + fret);
+            onsets.get(token.index).push({string, pitch: pitches[string] + capo + fret});
           }
         }
         const columns = [...onsets.keys()].sort((a, b) => a - b);
@@ -67,7 +70,7 @@
         }
         const first = evenlySpaced ? 1.5 : 0.5;
         bars.push({
-          element: system.querySelector('.fr-tab-bars'),
+          element: system.querySelector('.fr-tab-bars'), chordMarks,
           from: (start + first) / total, length: (evenlySpaced ? width - 2 : width) / total
         });
         start += width + 1;
@@ -76,34 +79,61 @@
     return events.length ? {events, bars} : {reason: 'This section has no fret numbers to play.'};
   }
 
-  function pluck(player, pitch, when, length) {
+  // Twelve recordings from E2, spaced by minor thirds in four-second slots.
+  let bankPromise;
+  function acousticBank(ctx) {
+    if (!bankPromise) {
+      bankPromise = fetch('assets/acoustic-guitar.mp3')
+        .then(response => {
+          if (!response.ok) throw new Error('Sample bank unavailable');
+          return response.arrayBuffer();
+        })
+        .then(bytes => ctx.decodeAudioData(bytes))
+        .catch(() => { bankPromise = null; return null; });
+    }
+    return bankPromise;
+  }
+
+  function release(voice, when, decay = .012) {
+    voice.gain.gain.setTargetAtTime(.00001, when, decay);
+    voice.source.stop(when + decay * 7);
+  }
+
+  function pluck(player, note, when, level) {
     const ctx = player.context;
-    const source = ctx.createOscillator();
+    const previous = player.strings[note.string];
+    if (previous) release(previous, when, .009);
     const gain = ctx.createGain();
-    const tone = ctx.createBiquadFilter();
-    source.setPeriodicWave(player.wave);
-    const hz = 440 * 2 ** ((pitch - 69) / 12);
-    source.frequency.value = hz;
-    tone.type = 'lowpass';
-    tone.Q.value = 0.5;
-    tone.frequency.setValueAtTime(Math.min(10000, hz * 12), when);
-    tone.frequency.exponentialRampToValueAtTime(Math.min(5500, hz * 2.3), when + length);
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(0.065, when + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.025, when + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + length);
-    source.connect(tone);
-    tone.connect(gain);
-    gain.connect(ctx.destination);
-    player.voices.add(source);
+    let source;
+    if (player.bank) {
+      const slot = Math.min(11, Math.max(0, Math.round((note.pitch - 40) / 3)));
+      source = ctx.createBufferSource();
+      source.buffer = player.bank;
+      source.playbackRate.value = 2 ** ((note.pitch - 40 - slot * 3) / 12);
+      gain.gain.value = level * .60;
+      source.connect(gain);
+      source.start(when, slot * 4, 3.95);
+    } else {
+      source = ctx.createOscillator();
+      source.type = 'triangle';
+      source.frequency.value = 440 * 2 ** ((note.pitch - 69) / 12);
+      gain.gain.setValueAtTime(.0001, when);
+      gain.gain.exponentialRampToValueAtTime(.12 * level, when + .005);
+      gain.gain.exponentialRampToValueAtTime(.0001, when + 1.5);
+      source.connect(gain);
+      source.start(when);
+      source.stop(when + 1.51);
+    }
+    gain.connect(player.output);
+    const voice = {source, gain};
+    player.strings[note.string] = voice;
+    player.voices.add(voice);
     source.onended = () => {
-      player.voices.delete(source);
+      player.voices.delete(voice);
+      if (player.strings[note.string] === voice) delete player.strings[note.string];
       source.disconnect();
       gain.disconnect();
-      tone.disconnect();
     };
-    source.start(when);
-    source.stop(when + length + 0.01);
   }
 
   function updateButton(player) {
@@ -114,15 +144,19 @@
     player.playButton.title = label;
   }
 
-  function stop(player) {
+  function stop(player, decay = .009) {
     player.playing = false;
     clearInterval(player.interval);
     player.interval = null;
     cancelAnimationFrame(player.frame);
     for (const voice of player.voices) {
-      try { voice.stop(); } catch { /* This note already decayed. */ }
+      try { release(voice, player.context.currentTime, decay); } catch { /* This note already decayed. */ }
     }
     player.voices.clear();
+    player.strings = [];
+    player.activeDiagram?.classList.remove('sounding');
+    player.activeDiagram = null;
+    player.activeChord = null;
     player.cursor?.remove();
     player.cursor = null;
     updateButton(player);
@@ -151,7 +185,7 @@
     }
     const {events, bars} = player.score;
     if (progress >= bars.length * (player.lastCycle + 1)) {
-      stop(player);
+      stop(player, .08);
       return;
     }
     while (player.cycle <= player.lastCycle) {
@@ -160,7 +194,20 @@
       const time = player.originTime + (eventBar - player.originBar) * duration;
       if (time > now + 0.10) break;
       if (time >= now - 0.03) {
-        event.notes.forEach(pitch => pluck(player, pitch, Math.max(now + 0.002, time), Math.max(0.28, Math.min(1.15, duration * 0.65))));
+        if (event.notes.length >= 3) {
+          const struck = new Set(event.notes.map(note => note.string));
+          player.strings.forEach((voice, string) => {
+            if (!struck.has(string)) {
+              release(voice, Math.max(now, time));
+              delete player.strings[string];
+            }
+          });
+        }
+        const level = (event.at % 1 === 0 ? 1 : .87) / Math.sqrt(event.notes.length);
+        // A downstroke brushes the bass strings first; single notes stay on the grid.
+        [...event.notes].reverse().forEach((note, i) =>
+          pluck(player, note, Math.max(now + .002, time) + i * .008, level));
+
       }
       player.next++;
       if (player.next === events.length) { player.next = 0; player.cycle++; }
@@ -180,6 +227,14 @@
       }
       if (player.cursor.parentNode !== bar.element) bar.element.append(player.cursor);
       const x = bar.from + (progress % 1) * bar.length;
+      const mark = bar.chordMarks.filter(chord => chord.at <= x + .001).pop();
+      if (mark && player.activeChord !== mark.name) {
+        player.activeDiagram?.classList.remove('sounding');
+        player.activeChord = mark.name;
+        player.activeDiagram = [...document.querySelectorAll('#chord-fingerings figure')]
+          .find(figure => figure.querySelector('figcaption').textContent === mark.name);
+        player.activeDiagram?.classList.add('sounding');
+      }
       player.cursor.style.left = (Math.min(1, x) * 100) + '%';
       const system = bar.element.closest('.fr-tab-system');
       if (system?.scrollWidth > system?.clientWidth) {
@@ -201,10 +256,17 @@
       updateButton(player);
       if (!player.context) {
         const ctx = player.context = new Context();
-        const overtones = [0, 1, .53, .28, .17, .1, .065, .035, .02];
-        player.wave = ctx.createPeriodicWave(new Float32Array(overtones.length), new Float32Array(overtones));
+        const out = player.output = ctx.createDynamicsCompressor();
+        out.threshold.value = -10;
+        out.knee.value = 8;
+        out.ratio.value = 3;
+        out.connect(ctx.destination);
       }
-      if (player.context.state !== 'running') await player.context.resume();
+      const resumed = player.context.state === 'running' ? Promise.resolve() : player.context.resume();
+      const timeout = new Promise(resolve => setTimeout(resolve, 1800, null));
+      const bank = player.bank || Promise.race([acousticBank(player.context), timeout]);
+      const [, loaded] = await Promise.all([resumed, bank]);
+      player.bank = loaded;
       if (current !== player || !player.playing || player.interval) return;
       player.next = 0;
       player.cycle = 0;
@@ -236,7 +298,7 @@
   function mount(container, {song, scoreElement, getBpm, notify}) {
     unmount();
     const player = current = {
-      song, container, getBpm, notify, voices: new Set(), score: readScore(song, scoreElement),
+      song, container, getBpm, notify, strings: [], voices: new Set(), score: readScore(song, scoreElement),
       controller: new AbortController(), playing: false, looping: false
     };
     if (player.score.reason) {

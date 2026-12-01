@@ -28,10 +28,12 @@
       const lines = stringNames.map(() => Array(width).fill('-'));
       notes.forEach((note, pulse) => {
         if (!note) return;
-        const [string, fret] = note;
-        String(fret).split('').forEach((digit, index) => {
-          lines[string - 1][1 + pulse * 3 + index] = digit;
-        });
+        const strings = Array.isArray(note[0]) ? note : [note];
+        for (const [string, fret] of strings) {
+          String(fret).split('').forEach((digit, index) => {
+            lines[string - 1][1 + pulse * 3 + index] = digit;
+          });
+        }
       });
       return {
         label: (' ' + name).padEnd(width + 1, ' '),
@@ -63,7 +65,7 @@
     return score(name, names.map(chord => measure(chord, picking[chord])));
   }
 
-  function seeds() {
+  function initialSongs() {
     const chords = (...names) => names.map(name => measure(name));
     return [
       {
@@ -147,6 +149,55 @@
         ]
       }
     ];
+  }
+
+  function chordStroke(name, trebleOnly = false) {
+    return Fingerings.frets(name).flatMap((fret, i) =>
+      fret < 0 || (trebleOnly && i < 2) ? [] : [[6 - i, fret]]);
+  }
+
+  // One or two chord shapes per 4/4 bar; the second change falls on beat three.
+  function rhythmBar(first, second) {
+    const chord = second || first;
+    const label = second ? first.padEnd(6, ' ') + second : first;
+    return measure(label, [chordStroke(first), null, chordStroke(chord, !second), null]);
+  }
+
+  const initialCatalog = initialSongs();
+  function seeds() {
+    return initialCatalog.map(song => {
+      let changes;
+      switch (song.id) {
+        case 'ive-seen-it-olivia-dean': {
+          const turnaround = [rhythmBar('C','Cm6'), rhythmBar('G')];
+          changes = {bpm:88, notes:'Count four beats per bar. The opening changes twice per bar, then settles on G. Loop the turnaround to hear the major-to-minor color change.',
+            sections:[score('Opening cycle',[rhythmBar('G','D'),rhythmBar('Em7','B7'),...turnaround]), score('Turnaround',turnaround)]};
+          break;
+        }
+        case 'hey-jude-the-beatles':
+          changes = {bpm:74, notes:'Use a relaxed four-beat pulse in F. Practice the verse changes first, then loop the four-bar coda. The guitar part supports the vocal melody.',
+            sections:[score('Verse chords',['F','C','C7','F','Bb','F','C','F'].map(c=>rhythmBar(c))),
+              score('Coda',['F','Eb','Bb','F'].map(c=>rhythmBar(c)))]};
+          break;
+        case 'watchtower-jimi-hendrix':
+          changes = {bpm:113,capo:3, notes:'For the studio recording, put a capo on fret 3 in standard tuning. Am, G and F shapes then sound as Cm, B♭ and A♭. Practice the two-bar rhythm cycle under the lead guitar.',
+            sections:[song.sections[0],score('Rhythm chords',[rhythmBar('Am','G'),rhythmBar('F','G')])]};
+          break;
+        default: return song;
+      }
+      return {...song,...changes,arrangementRevision:2};
+    });
+  }
+
+  function reviseArrangement(saved) {
+    const previous = initialCatalog.find(song => song.id === saved.id && song.catalogVersion === 2);
+    if (!previous || saved.arrangementRevision >= 2) return saved;
+    const revised = seeds().find(song => song.id === saved.id);
+    const result = {...saved, arrangementRevision:2};
+    for (const key of ['sections','bpm','capo','notes']) {
+      if (JSON.stringify(saved[key]) === JSON.stringify(previous[key])) result[key] = revised[key];
+    }
+    return result;
   }
 
   function parseSections(text) {
@@ -257,5 +308,5 @@
     return '<div class="fr-tab-score">' + output.join('') + '</div>';
   }
 
-  window.TabReader = Object.freeze({seeds, parseSections, render});
+  window.TabReader = Object.freeze({seeds, reviseArrangement, parseSections, render});
 })();
