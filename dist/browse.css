@@ -33,12 +33,12 @@
 .bv-song:last-child, .bv-session:last-child { border-radius: 0 0 16px 16px; }
 .bv-song:hover, .bv-song:focus-within { background: rgba(255,255,255,.024); }
 .bv-song-open { display: flex; align-items: center; flex: 1; min-width: 0; gap: 16px; padding: 15px 4px 15px 0; text-align: left; background: transparent; border: 0; color: inherit; border-radius: 5px; }
-.bv-cover { width: 57px; height: 57px; position: relative; overflow: hidden; border-radius: 9px; flex-shrink: 0; isolation: isolate; background-color: #d7d7de; }
+.bv-cover { width: 57px; height: 57px; position: relative; overflow: hidden; border-radius: 9px; flex-shrink: 0; isolation: isolate; background-color: #2c2c2c; }
 .bv-cover::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--border); border-radius: inherit; }
-.bv-cover-photo { background: #e7e7e9 url('assets/guitar-hero.webp') 77% 55% / auto 112% no-repeat; }
-.bv-cover-strings { background: linear-gradient(135deg, transparent 35%, #d7d7de 115%), repeating-linear-gradient(119deg, #d7d7de 0 1px, transparent 1px 7px), #d7d7de; }
-.bv-cover-record { background: radial-gradient(circle at 91% 78%, #a34239 0 5%, #d7d7de 6% 16%, #a34239 17% 18%, transparent 19%), repeating-radial-gradient(circle at 91% 78%, #d7d7de 0 1px, #e7e7e9 2px 4px); }
-.bv-cover-frets { background: repeating-linear-gradient(112deg, transparent 0 6px, #a34239 7px, transparent 8px), repeating-linear-gradient(24deg, #d7d7de 0 20px, #d7d7de 21px, #d7d7de 23px 45px); }
+.bv-cover-photo { background: #191919 url('assets/guitar-hero.webp') 77% 55% / auto 112% no-repeat; }
+.bv-cover-strings { background: linear-gradient(135deg, transparent 35%, #2c2c2c 115%), repeating-linear-gradient(119deg, #2c2c2c 0 1px, transparent 1px 7px), #2c2c2c; }
+.bv-cover-record { background: radial-gradient(circle at 91% 78%, #6d6d6d 0 5%, #2c2c2c 6% 16%, #6d6d6d 17% 18%, transparent 19%), repeating-radial-gradient(circle at 91% 78%, #2c2c2c 0 1px, #191919 2px 4px); }
+.bv-cover-frets { background: repeating-linear-gradient(112deg, transparent 0 6px, #6d6d6d 7px, transparent 8px), repeating-linear-gradient(24deg, #2c2c2c 0 20px, #2c2c2c 21px, #2c2c2c 23px 45px); }
 .bv-song-info { display: flex; flex-direction: column; min-width: 0; gap: 5px; }
 .bv-song-info strong { font-size: 1rem; line-height: 1.3; letter-spacing: -.014em; overflow-wrap: anywhere; font-weight: 620; }
 .bv-artist { font-size: .855rem; color: var(--bv-muted); line-height: 1.3; overflow-wrap: anywhere; }
@@ -47,15 +47,15 @@
 .bv-row-tools { display: flex; align-items: center; gap: 1px; }
 .bv-icon-button { display: grid; place-items: center; width: 40px; height: 44px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--muted); }
 .bv-icon-button[aria-pressed="true"] { color: var(--bv-accent); }
-.bv-icon-button:hover { background: #e7e7e9; color: var(--ink); }
+.bv-icon-button:hover { background: #191919; color: var(--ink); }
 .bv-icon-button[aria-pressed="true"]:hover { color: var(--bv-accent); }
 .bv-empty { text-align: center; padding: 30px 16px 37px; border-top: 1px solid var(--bv-line); }
-.bv-empty-mark, .bv-session-mark { display: inline-grid; place-items: center; border-radius: 11px; background: #e7e7e9; color: var(--indigo); }
+.bv-empty-mark, .bv-session-mark { display: inline-grid; place-items: center; border-radius: 11px; background: #191919; color: var(--indigo); }
 .bv-empty-mark { width: 44px; height: 44px; }
 .bv-empty h3 { margin: 14px 0 5px; font-size: 1.1rem; letter-spacing: -.02em; }
 .bv-empty p { margin: 0 auto; max-width: 34ch; color: var(--bv-muted); line-height: 1.5; font-size: .915rem; }
-.bv-action { border: 1px solid var(--border); background: #e7e7e9; border-radius: 9px; color: var(--bv-accent); padding: 10px 16px; margin-top: 18px; font-weight: 600; min-height: 42px; }
-.bv-action:hover { background: #d7d7de; }
+.bv-action { border: 1px solid var(--border); background: #191919; border-radius: 9px; color: var(--bv-accent); padding: 10px 16px; margin-top: 18px; font-weight: 600; min-height: 42px; }
+.bv-action:hover { background: #2c2c2c; }
 .bv-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
 .bv-stat { padding: 21px 22px; }
 .bv-stat-label { display: flex; align-items: center; gap: 8px; font-size: .89rem; color: var(--muted); }
@@ -64,7 +64,7 @@
 .bv-week { overflow: hidden; }
 .bv-chart { margin: 0 24px 19px; padding: 4px 0 0; list-style: none; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3.5%; }
 .bv-chart-column { display: flex; gap: 8px; flex-direction: column; align-items: stretch; text-align: center; }
-.bv-chart-track { display: flex; align-items: end; justify-content: center; height: 115px; border-bottom: 1px solid var(--border); background: repeating-linear-gradient(to top, transparent 0 27px, #4541830d 27px 28px); }
+.bv-chart-track { display: flex; align-items: end; justify-content: center; height: 115px; border-bottom: 1px solid var(--border); background: repeating-linear-gradient(to top, transparent 0 27px, #8181810d 27px 28px); }
 .bv-chart-bar { display: block; border-radius: 5px 5px 0 0; width: min(42px,70%); background: var(--bv-accent); }
 .bv-day { font-size: .78rem; color: var(--muted); }
 .bv-session { padding: 16px 24px; gap: 13px; }

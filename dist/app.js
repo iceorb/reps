@@ -8,7 +8,7 @@
   const labels = {practice:'Practice room', library:'Song library', log:'Practice journal'};
   const route = () => Object.hasOwn(labels, location.hash.slice(1)) ? location.hash.slice(1) : 'log';
   let songs = [], sessions = [], selectedId = read('selected', ''), ready = false;
-  let requestedCase;
+  let requestedCase, world;
   let goal = Math.max(1, Math.min(480, Number(read('daily-goal',30)) || 30));
   let pdfUrl, toastTimer, noteVersion = 0;
   const current = () => songs.find(song => song.id === selectedId);
@@ -66,7 +66,7 @@
     try {
       await update(id,{pinned:!pinned(song)});
       renderSidebar();
-      if (route() === 'library') {requestedCase=id;renderSecondary();}
+      renderWorld(id);
     } catch {notify('Could not save the pin. Try again.');}
   }
   function openImport() {
@@ -134,13 +134,28 @@
     PracticeTools.mount($('practice-tools'),song,{notify,onSession});
     drawScore(song);
   }
+  function renderWorld(preferred) {
+    const pins=songs.filter(pinned).map(s=>s.id);
+    if(world) {world.update(songs,pins,preferred);return;}
+    world=BrowseViews.library($('scene-host'),{
+      songs,pins,initialId:preferred,onPin:togglePin,onDelete:confirmDelete,onImport:openImport,
+      actionLabel:s=>route()==='practice' && s.id===selectedId?'Read tab':'Practice song',
+      onSelect:id=>{
+        if(route()==='practice' && id===selectedId){
+          $('tab-title').setAttribute('tabindex','-1');$('tab-title').focus({preventScroll:true});
+          $('tab-viewer').scrollIntoView({block:'start'});return;
+        }
+        selectSong(id);
+      }
+    });
+  }
   function renderSecondary() {
     const target = $('secondary-view');
     if (route() === 'library') {
-      BrowseViews.library(target,{songs,initialId:requestedCase,pins:songs.filter(pinned).map(song=>song.id),onSelect:selectSong,onPin:togglePin,onImport:openImport,onDelete:confirmDelete});
-      requestedCase=undefined;
+      target.replaceChildren();
     } else if (route() === 'log') {
       BrowseViews.log(target,{sessions,songs,goal,onGoal:editGoal,onLog:day=>sessionForm(day),onEdit:entry=>sessionForm(null,entry),onRefresh:renderSecondary});
+      $('world-journal').replaceChildren(target.querySelector('.jr-top'));
       PracticeTools.mount($('journal-clock'),freePractice,{notify,onSession,stopwatch:true});
     } else if (!current()) {
       target.innerHTML = '<section class="card empty-practice"><h2>Your music stand is ready</h2><p>Upload a tab to start practicing your first song.</p><button class="primary-button" id="empty-upload">'+icon('upload')+'Upload tab</button></section>';
@@ -151,7 +166,11 @@
     if (!ready) return;
     const page = route(), song = current();
     if ($('focus-dialog').open) $('focus-dialog').close();
+    if(page!=='log')$('world-journal').replaceChildren();
+    document.body.dataset.view=page;
     document.title = 'Fretroom · '+labels[page];
+    renderWorld(requestedCase || (page==='practice'?song?.id:undefined));
+    requestedCase=undefined;
     $('page-title').textContent = labels[page];
     $('log-practice').hidden = page !== 'log';
     $('upload').hidden = page === 'log';
@@ -364,7 +383,7 @@
       if (version===noteVersion && selectedId===song.id) $('note-status').textContent='Saved';
     } catch {if (selectedId===song.id) $('note-status').textContent='Save failed';}
   };
-  $('pinned-songs').onclick = event => {const btn=event.target.closest('[data-song]');if (btn) showShelf(btn.dataset.song);};
+  $('pinned-songs').onclick = event => {const btn=event.target.closest('[data-song]');if (btn) {btn.closest('details')?.removeAttribute('open');showShelf(btn.dataset.song);}};
   $('switch-record').onclick=()=>showShelf();
   $('log-practice').onclick=()=>sessionForm();
   $('song-menu').onclick=showOptions;$('upload').onclick=openImport;

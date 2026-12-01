@@ -115,10 +115,10 @@ class RecordCollection extends HTMLElement {
     this.dispatchEvent(new CustomEvent('casechange',{detail:song}));
     if(focus)this.$('[data-action=lid]').focus({preventScroll:true});
   }
-  leave() {
+  leave(focus = true) {
     this.selected=null; this.openLid=false;
     this.sync();this.measure(); this.dispatchEvent(new CustomEvent('casechange',{detail:null}));
-    this.$('.cd-layouts button[aria-pressed=true]').focus({preventScroll:true});
+    if(focus)this.$('.cd-layouts button[aria-pressed=true]').focus({preventScroll:true});
   }
   sync() {
     const active=!!this.selected;

@@ -60,7 +60,8 @@
   }
 
   function library(container, options) {
-    const {songs, pins, onImport, onSelect, onPin, onDelete, initialId} = options;
+    let {songs,pins} = options;
+    const {onImport,onSelect,onPin,onDelete,initialId} = options;
     const root = element('section', 'browse-view bv-library case-selector');
     const toolbar = element('div', 'bv-toolbar');
     const search = element('label','bv-search');
@@ -96,11 +97,13 @@
     stage.append(collection,detail,rail);
     root.append(toolbar,stage,empty);
 
-    let active=null, matching=[];
+    let active=null, matching=[], catalogKey='';
+    const keyFor=records=>JSON.stringify(records.map(s=>[s.id,s.title,s.artist,s.bpm,s.type]));
     function select(song) {
       active=song;
       detail.hidden=!song;
       if(song){
+        if(options.actionLabel)use.textContent=options.actionLabel(song);
         title.textContent=song.title;
         artist.textContent=[song.artist,song.bpm && song.bpm+' BPM',song.type==='pdf'?'PDF tab':''].filter(Boolean).join(' · ');
         if(pin){
@@ -126,6 +129,7 @@
       else detail.scrollIntoView?.({block:'nearest'});
     };
     function draw(preferred) {
+      catalogKey=keyFor(songs);
       const phrase=input.value.trim().toLocaleLowerCase();
       matching=songs.filter(s=>(s.title+' '+(s.artist||'')).toLocaleLowerCase().includes(phrase));
       if(sort.value==='title')matching.sort((a,b)=>a.title.localeCompare(b.title));
@@ -158,6 +162,18 @@
     draw(initialId);
     container.replaceChildren(root);
     import('./collection.js').catch(()=>{collection.hidden=true;});
+    return {
+      update(records, pinnedIds, preferred) {
+        const rebuild=input.value!=='' || sort.value==='pins' || keyFor(records)!==catalogKey;
+        songs=records; pins=pinnedIds;
+        if(rebuild){input.value='';draw(preferred);return;}
+        const song=matching.find(s=>s.id===preferred);
+        select(song||null);
+        if(!stage.classList.contains('with-scene'))return;
+        if(song && collection.selected!==song)collection.inspect(song,false);
+        if(!song && collection.selected)collection.leave(false);
+      }
+    };
   }
 
   function duration(rawSeconds) {

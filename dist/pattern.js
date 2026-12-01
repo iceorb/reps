@@ -14,12 +14,12 @@
   }
 
   function paint(ctx, width, height, seconds, bands) {
-    ctx.fillStyle='#eeefed';
+    ctx.fillStyle='#070707';
     ctx.fillRect(0,0,width,height);
     for (const dots of [true,false]) {
       const step=dots?6.3:12.4, seed=335939+(dots?701435:951525);
       const phase=(dots ? 0.808 : 0.646)+seconds*(dots ? 0.19 : 0.135);
-      ctx.fillStyle=dots?'#ef584b':'#46418d';
+      ctx.fillStyle=dots?'#e3e3e3':'#737373';
       ctx.beginPath();
       for(let x=step*.5;x<width+step/2;x+=step) {
         const band=bands?bands[Math.min(bands.length-1,Math.floor(x/width*bands.length))]:0;
