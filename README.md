@@ -1,6 +1,10 @@
 # Fretroom
 
-Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. Six starter songs are included, with simplified picking studies for I’ve Seen It, Hey Jude, and All Along the Watchtower.
+Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. Five starter songs are included, with simplified picking studies for I’ve Seen It, Hey Jude, and All Along the Watchtower.
+
+## Practice journal
+
+The journal opens first. Start the stopwatch for free practice, or log a previous session by date, duration, and song or exercise. Tap a heatmap day for its sessions, switch between calendar years and a rolling 13-week view, or edit entries in recent history. Streaks count consecutive local calendar days with practice and continue through yesterday while today is in progress. Sessions count toward the local date they finish.
 
 ## Practice
 
@@ -21,3 +25,5 @@ For local development, run `python3 -m http.server 3000 --directory dist` and op
 Guitar photograph from [Unsplash](https://images.unsplash.com/photo-1510915361894-db8b60106cb1). DM Sans and Instrument Serif are distributed under the SIL Open Font License. Their licenses are included in `dist/assets`.
 
 Acoustic guitar recordings from the University of Iowa, edited by Nicholaus P. Brosowsky and adapted for Fretroom. See the [sample credits](dist/assets/guitar-samples-credit.txt).
+
+Recording artwork for the included songs is identified and linked in the practice room. Source album and performer metadata is in `dist/artwork.js`.

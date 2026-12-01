@@ -69,21 +69,6 @@
     const chords = (...names) => names.map(name => measure(name));
     return [
       {
-        id: 'scarborough-fair', title: 'Scarborough Fair', artist: 'Traditional',
-        tuning: 'Standard', capo: 2, bpm: 90, meter: '6/8', type: 'text',
-        sections: [
-          score('Intro', chords('Em', 'G', 'Am', 'Em')),
-          score('Verse', [
-            measure('Em', [[4, 2], null, null, [4, 2], null, null]),
-            measure('Em', [[2, 0], null, [2, 0], null, [4, 4], null]),
-            measure('G', [[3, 0], null, [4, 4], [4, 2], null, null]),
-            measure('D', [[4, 0], null, null, [4, 0], null, null])
-          ]),
-          score('Refrain', chords('G', 'D', 'Em', 'Am')),
-          score('Outro', chords('Am', 'G', 'D', 'Em'))
-        ]
-      },
-      {
         id: 'greensleeves', title: 'Greensleeves', artist: 'Traditional',
         tuning: 'Standard', capo: 0, bpm: 78, meter: '6/8', type: 'text',
         sections: [

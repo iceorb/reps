@@ -5,13 +5,13 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const read = (key, fallback) => {try {return localStorage.getItem('fr.' + key) || fallback;} catch {return fallback;}};
   const write = (key, value) => {try {localStorage.setItem('fr.' + key, value);} catch {}};
-  const labels = {practice:'Practice room', library:'Song library', log:'Practice log'};
-  const route = () => Object.hasOwn(labels, location.hash.slice(1)) ? location.hash.slice(1) : 'practice';
+  const labels = {practice:'Practice room', library:'Song library', log:'Practice journal'};
+  const route = () => Object.hasOwn(labels, location.hash.slice(1)) ? location.hash.slice(1) : 'log';
   let songs = [], sessions = [], selectedId = read('selected', ''), ready = false;
   let goal = Math.max(1, Math.min(480, Number(read('daily-goal',30)) || 30));
   let pdfUrl, toastTimer, noteVersion = 0;
   const current = () => songs.find(song => song.id === selectedId);
-  const pinned = song => song.pinned ?? ['scarborough-fair','greensleeves'].includes(song.id);
+  const pinned = song => song.pinned ?? ['ive-seen-it-olivia-dean','greensleeves'].includes(song.id);
   function notify(message) {
     $('toast').textContent = message;
     $('toast').classList.add('visible');
@@ -25,10 +25,16 @@
     $('goal-minutes').textContent = goal;
     $('goal-progress').style.width = Math.min(100,seconds / (goal * 60) * 100) + '%';
   }
+  const freePractice = {id:'general-practice',title:'Free practice',bpm:90,meter:'4/4'};
+  function tile(song, index) {
+    const cover=window.FretArtwork[song.id];
+    if(cover)return '<span class="art-tile"><img alt="" src="'+escape(cover.src)+'"></span>';
+    return '<span class="art-tile '+(index%2?'forest':'sunset')+'" aria-hidden="true"></span>';
+  }
   function renderSidebar() {
     $('library-count').textContent = songs.length;
     const pins = songs.filter(pinned);
-    $('pinned-songs').innerHTML = pins.map((song, i) => '<button class="pin-item' + (song.id === selectedId ? ' selected' : '') + '" data-song="' + escape(song.id) + '"><span class="art-tile '+(i % 2 ? 'forest' : 'sunset')+'" aria-hidden="true"></span><span>'+escape(song.title)+'</span></button>').join('') || '<p class="no-pins">Pin songs from your library.</p>';
+    $('pinned-songs').innerHTML = pins.map((song, i) => '<button class="pin-item' + (song.id === selectedId ? ' selected' : '') + '" data-song="' + escape(song.id) + '">'+tile(song,i)+'<span>'+escape(song.title)+'</span></button>').join('') || '<p class="no-pins">Pin songs from your library.</p>';
     renderGoal();
   }
   async function update(id, patch) {
@@ -102,6 +108,16 @@
     }
   }
   function buildPractice(song) {
+    const cover=window.FretArtwork[song.id];
+    const banner=document.querySelector('.song-banner');
+    banner.classList.toggle('has-cover',!!cover);
+    $('record-cover').hidden=!cover;
+    banner.querySelector('.song-art').style.backgroundImage=cover?'url("'+cover.src+'")':'';
+    if(cover){
+      $('record-cover').href=cover.url;
+      $('record-cover').title=cover.album+' · '+cover.artist;
+      $('record-cover').innerHTML='<img src="'+escape(cover.src)+'" alt="'+escape(cover.album+' cover, '+cover.artist)+'">';
+    }
     const tuning = String(song.tuning || 'Standard');
     const meta = [['tuning',/tuning$/i.test(tuning) ? tuning : tuning+' tuning'],['capo',Number(song.capo) ? 'Capo '+song.capo : 'No capo'],['tempo',(song.bpm || 90)+' BPM']];
     $('current-title').textContent = song.title;
@@ -117,7 +133,8 @@
     if (route() === 'library') {
       BrowseViews.library(target,{songs,selectedId,pins:songs.filter(pinned).map(song=>song.id),onSelect:selectSong,onPin:togglePin,onImport:openImport,onDelete:confirmDelete});
     } else if (route() === 'log') {
-      BrowseViews.log(target,{sessions,songs,onPractice:()=>switchRoute('practice')});
+      BrowseViews.log(target,{sessions,songs,goal,onGoal:editGoal,onLog:day=>sessionForm(day),onEdit:entry=>sessionForm(null,entry),onRefresh:renderSecondary});
+      PracticeTools.mount($('journal-clock'),freePractice,{notify,onSession,stopwatch:true});
     } else if (!current()) {
       target.innerHTML = '<section class="card empty-practice"><h2>Your music stand is ready</h2><p>Upload a tab to start practicing your first song.</p><button class="primary-button" id="empty-upload">'+icon('upload')+'Upload tab</button></section>';
       $('empty-upload').onclick = openImport;
@@ -129,6 +146,8 @@
     if ($('focus-dialog').open) $('focus-dialog').close();
     document.title = 'Fretroom · '+labels[page];
     $('page-title').textContent = labels[page];
+    $('log-practice').hidden = page !== 'log';
+    $('upload').hidden = page === 'log';
     $('page-date').textContent = new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'}).format(new Date());
     document.querySelectorAll('[data-route]').forEach(node => {
       node.setAttribute('aria-label',labels[node.dataset.route]);
@@ -199,9 +218,50 @@
       } catch {notify('Could not save song details.');}
     };
   }
+  function localDate(date) {
+    return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  }
+  function sessionForm(day, existing) {
+    const today=localDate(new Date());
+    const choices=[freePractice,...songs];
+    if(existing && !choices.some(s=>s.id===existing.songId))choices.push({id:existing.songId,title:existing.songTitle});
+    openDialog(existing?'Edit session':'Log practice','<form id="log-form"><label>Practice date<input type="date" name="day" required></label><label>Duration in minutes<input type="number" name="minutes" min="0.01" max="1440" step="any" inputmode="decimal" required placeholder="e.g. 20"></label><label>Song or exercise<select name="song">'+choices.map(s=>'<option value="'+escape(s.id)+'">'+escape(s.title)+'</option>').join('')+'<option value="__custom__">Other exercise…</option></select></label><label id="exercise-field" hidden>Exercise name<input name="exercise" maxlength="160" placeholder="e.g. Barre chord changes"></label><div class="log-form-error" role="alert"></div><div class="dialog-buttons">'+(existing?'<button id="delete-session" class="jr-delete" type="button">Delete session</button>':'')+'<button class="primary-button" type="submit">Save session</button></div></form>');
+    const form=$('log-form'),f=form.elements;
+    f.day.max=today;f.day.value=day || (existing?localDate(new Date(existing.endedAt)):today);
+    const originalMinutes=existing?String(Number((existing.seconds/60).toFixed(3))):'';
+    f.minutes.value=originalMinutes;
+    f.song.value=existing?.songId || freePractice.id;
+    f.song.onchange=()=>{$('exercise-field').hidden=f.song.value!=='__custom__';f.exercise.required=!$('exercise-field').hidden;};
+    const id=existing?.id || (crypto.randomUUID?.() || 'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2));
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const error=form.querySelector('.log-form-error');
+      const seconds=existing && f.minutes.value===originalMinutes?existing.seconds:Math.round(Number(f.minutes.value)*60);
+      const dateChanged=!existing || localDate(new Date(existing.endedAt))!==f.day.value;
+      const end=dateChanged?(f.day.value===today?new Date():new Date(f.day.value+'T12:00:00')):new Date(existing.endedAt);
+      if(!seconds || seconds<1 || seconds>86400 || !Number.isFinite(end.getTime()) || f.day.value>today || !form.reportValidity())return;
+      const custom=f.song.value==='__custom__';
+      const title=custom?f.exercise.value.trim():choices.find(s=>s.id===f.song.value)?.title;
+      if(!title){error.textContent='Enter a name for this exercise.';return;}
+      const entry={...existing,id,songTitle:title,songId:custom?'exercise:'+title.toLowerCase():f.song.value,seconds,endedAt:end.toISOString(),
+        startedAt:existing && !dateChanged && existing.seconds===seconds?existing.startedAt:new Date(end.getTime()-seconds*1000).toISOString(),
+        updatedAt:new Date().toISOString(),source:existing?.source || (existing?'timer':'manual')};
+      const submit=form.querySelector('[type="submit"]');submit.disabled=true;
+      try {await onSession(entry);dialog.close();notify('Practice session saved.');}
+      catch {error.textContent='Could not save this session. Try again.';submit.disabled=false;}
+    };
+    if(existing)$('delete-session').onclick=()=>{
+      openDialog('Delete session?','<p>Remove this '+escape(existing.songTitle)+' session from your history and practice totals?</p><div class="dialog-buttons"><button class="plain-button" id="keep-session">Keep session</button><button class="danger-button" id="confirm-session-delete">Delete session</button></div>');
+      $('keep-session').onclick=()=>dialog.close();
+      $('confirm-session-delete').onclick=async()=>{
+        try{await FretStore.deleteSession(id);sessions=await FretStore.listSessions();dialog.close();renderPage();notify('Session deleted.');}
+        catch{notify('Could not delete the session.');}
+      };
+    };
+  }
   function editGoal() {
     openDialog('Daily practice goal','<form id="goal-form"><label>Minutes per day<input name="minutes" type="number" step="1" min="1" max="480" required value="'+goal+'"></label><div class="dialog-buttons"><button class="primary-button">Save goal</button></div></form>');
-    $('goal-form').onsubmit = event => {event.preventDefault();goal=Number(event.currentTarget.elements.minutes.value);write('daily-goal',goal);renderGoal();dialog.close();};
+    $('goal-form').onsubmit = event => {event.preventDefault();goal=Number(event.currentTarget.elements.minutes.value);write('daily-goal',goal);renderGoal();if(route()==='log')renderSecondary();dialog.close();};
   }
   function backups() {
     openDialog('My workspace','<p>Your tabs, notes, and practice history are saved in this browser. To move your library to another device, export a backup and restore it there.</p><div class="dialog-stack"><button class="plain-button" id="export-data">'+icon('download')+'Export library backup</button><button class="plain-button" id="restore-data">'+icon('upload')+'Restore library backup</button><button class="plain-button" id="goal-settings">'+icon('target')+'Daily goal · '+goal+' min</button></div><input id="backup-file" type="file" accept="application/json,.json" hidden><div class="backup-info" role="status" id="backup-result"></div>');
@@ -258,6 +318,7 @@
     } catch {if (selectedId===song.id) $('note-status').textContent='Save failed';}
   };
   $('pinned-songs').onclick = event => {const btn=event.target.closest('[data-song]');if (btn) selectSong(btn.dataset.song);};
+  $('log-practice').onclick=()=>sessionForm();
   $('song-menu').onclick=showOptions;$('upload').onclick=openImport;
   $('daily-goal').onclick=editGoal;$('backups').onclick=backups;$('mobile-backups').onclick=backups;
   window.addEventListener('hashchange',() => {renderPage();window.scrollTo(0,0);});
@@ -265,11 +326,11 @@
     try {
       await FretStore.ready(TabReader.seeds());
       [songs,sessions]=await Promise.all([FretStore.listSongs(),FretStore.listSessions()]);
-      if (!current()) selectedId=songs[0]?.id || '';
+      if (!current()) selectedId=(songs.find(song=>song.id==='ive-seen-it-olivia-dean')||songs[0])?.id || '';
       ready=true;
       renderPage();
       // Reconcile any session that expired while the app was closed.
-      if (current() && route()!=='practice') {PracticeTools.mount($('practice-tools'),current(),{notify,onSession});PracticeTools.unmount();}
+      if (current() && route()==='library') {PracticeTools.mount($('practice-tools'),current(),{notify,onSession});PracticeTools.unmount();}
     } catch {
       $('practice-view').hidden=true;$('secondary-view').hidden=false;
       $('secondary-view').innerHTML='<section class="card empty-practice"><h2>Unable to open this workspace</h2><p>Check that browser storage is available, then reopen Fretroom.</p><button class="plain-button" onclick="location.reload()">Try again</button></section>';

@@ -6,16 +6,16 @@
 <meta name="theme-color" content="#141512">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="A guitar practice room for your tabs, notes, metronome, and practice sessions.">
-<title>Fretroom · Practice room</title>
+<meta name="description" content="Track guitar practice time, streaks, and sessions in a personal practice journal.">
+<title>Fretroom · Practice journal</title>
 <link rel="icon" href="assets/pick.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="assets/dm-sans.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="tabs.css">
 <link rel="stylesheet" href="practice-tools.css"><link rel="stylesheet" href="playback.css">
-<link rel="stylesheet" href="import-dialog.css"><link rel="stylesheet" href="browse.css">
-<script defer src="icons.js"></script><script defer src="fingerings.js"></script><script defer src="tabs.js"></script><script defer src="library-store.js"></script>
+<link rel="stylesheet" href="import-dialog.css"><link rel="stylesheet" href="browse.css"><link rel="stylesheet" href="journal.css">
+<script defer src="artwork.js"></script><script defer src="icons.js"></script><script defer src="fingerings.js"></script><script defer src="tabs.js"></script><script defer src="library-store.js"></script>
 <script defer src="import-dialog.js"></script><script defer src="playback.js"></script><script defer src="practice-tools.js"></script>
 <script defer src="browse.js"></script><script defer src="app.js"></script>
 </head>
@@ -23,13 +23,13 @@
 <a class="skip-link" href="#main">Skip to workspace</a>
 <div id="app">
 <aside class="sidebar" aria-label="Workspace sidebar">
-  <a class="brand" href="#practice" aria-label="Fretroom practice room"><img src="assets/pick.svg" width="38" height="38" alt=""><span>Fretroom</span></a>
+  <a class="brand" href="#log" aria-label="Fretroom practice journal"><img src="assets/pick.svg" width="38" height="38" alt=""><span>Fretroom</span></a>
   <div class="nav-group">
     <div class="side-label">Workspace</div>
     <nav class="primary-nav" aria-label="Workspace">
+      <a href="#log" data-route="log"><i data-icon="chart"></i><span>Practice journal</span></a>
       <a href="#practice" data-route="practice"><i data-icon="studio"></i><span>Practice room</span></a>
       <a href="#library" data-route="library"><i data-icon="library"></i><span>Song library</span><span id="library-count" class="nav-count"></span></a>
-      <a href="#log" data-route="log"><i data-icon="chart"></i><span>Practice log</span></a>
     </nav>
   </div>
   <section class="pinned-group"><div class="side-label">Pinned songs<i data-icon="pin"></i></div><div id="pinned-songs"></div></section>
@@ -44,14 +44,16 @@
 </aside>
 <main id="main" tabindex="-1">
   <header class="page-header">
-    <div><div class="page-eyebrow" id="page-date"></div><h1 id="page-title">Practice room</h1></div>
-    <button id="upload" class="primary-button"><i data-icon="upload"></i><span>Upload tab</span></button>
+    <div><div class="page-eyebrow" id="page-date"></div><h1 id="page-title">Practice journal</h1></div>
+    <button id="log-practice" class="primary-button"><span class="journal-plus">+</span>Log practice</button>
+    <button hidden id="upload" class="primary-button"><i data-icon="upload"></i><span>Upload tab</span></button>
   </header>
-  <div id="practice-view">
+  <div id="practice-view" hidden>
     <section class="song-banner" aria-labelledby="current-title">
       <div class="song-art"></div>
       <div class="song-info"><div class="song-kicker"><span class="mini-bars"><b></b><b></b><b></b><b></b></span>On the stand</div>
-      <h2 id="current-title">Scarborough Fair</h2><p id="current-artist">Traditional</p><div id="song-meta" class="song-meta"></div></div>
+      <h2 id="current-title"></h2><p id="current-artist"></p><div id="song-meta" class="song-meta"></div></div>
+      <a id="record-cover" class="record-cover" target="_blank" rel="noopener" hidden></a>
       <button id="song-menu" class="song-menu icon-button" aria-label="Song options" aria-haspopup="dialog"><i data-icon="more"></i></button>
     </section>
     <div class="studio-grid">
@@ -74,9 +76,9 @@
 </main>
 </div>
 <nav class="mobile-nav" aria-label="Mobile workspace">
+<a href="#log" data-route="log"><i data-icon="chart"></i><span>Journal</span></a>
 <a href="#practice" data-route="practice"><i data-icon="studio"></i><span>Practice</span></a>
 <a href="#library" data-route="library"><i data-icon="library"></i><span>Library</span></a>
-<a href="#log" data-route="log"><i data-icon="chart"></i><span>Practice log</span></a>
 <button id="mobile-backups"><i data-icon="harddrive"></i><span>Workspace</span></button>
 </nav>
 <dialog id="focus-dialog" aria-label="Expanded tab viewer"></dialog>

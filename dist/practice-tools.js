@@ -52,6 +52,9 @@
   const remaining = (timer, now = Date.now()) =>
     timer.deadline ? Math.max(0, timer.deadline - now) : timer.remainingMs;
 
+  const stopwatchElapsed = (timer, now = Date.now()) =>
+    timer.elapsedMs + (timer.resumedAt ? Math.max(0, now - timer.resumedAt) : 0);
+
   function applySettings(change) {
     settings = { ...read(SETTINGS_KEY, settings), ...change };
     write(SETTINGS_KEY, settings);
@@ -82,7 +85,7 @@
     const timer = state.timer;
     if (!timer) return;
     const end = completed ? timer.deadline : Date.now();
-    const elapsed = timer.durationMs - remaining(timer, end);
+    const elapsed = timer.kind === 'stopwatch' ? stopwatchElapsed(timer, end) : timer.durationMs - remaining(timer, end);
     state.timer = null;
     if (elapsed > 0) {
       state.pending.push({
@@ -113,7 +116,7 @@
     clearInterval(ticker);
     ticker = null;
     checkTime();
-    if (state.timer?.deadline) ticker = setInterval(checkTime, 250);
+    if (state.timer?.deadline || state.timer?.resumedAt) ticker = setInterval(checkTime, 250);
   }
 
   function toggleTimer() {
@@ -125,11 +128,16 @@
         id: globalThis.crypto?.randomUUID?.() || 'session-' + now + '-' + Math.random().toString(36).slice(2),
         songId: song.id,
         songTitle: song.title,
-        durationMs,
-        remainingMs: durationMs,
         startedAt: now,
-        deadline: now + durationMs
+        ...(callbacks.stopwatch
+          ? {kind: 'stopwatch', elapsedMs: 0, resumedAt: now}
+          : {durationMs, remainingMs: durationMs, deadline: now + durationMs})
       };
+    } else if (timer.kind === 'stopwatch') {
+      if (timer.resumedAt) {
+        timer.elapsedMs = stopwatchElapsed(timer, now);
+        timer.resumedAt = null;
+      } else timer.resumedAt = now;
     } else if (timer.deadline) {
       if (timer.deadline <= now) return finishSession(true);
       timer.remainingMs = remaining(timer, now);
@@ -146,17 +154,23 @@
     const display = find('.pt-clock');
     if (!display) return;
     const timer = state.timer;
-    const total = Math.ceil((timer ? remaining(timer) : minutes() * minute) / 1000);
+    const stopwatch = timer ? timer.kind === 'stopwatch' : !!callbacks.stopwatch;
+    const total = stopwatch ? Math.floor((timer ? stopwatchElapsed(timer) : 0) / 1000)
+      : Math.ceil((timer ? remaining(timer) : minutes() * minute) / 1000);
+    display.setAttribute('aria-label', stopwatch ? 'Elapsed practice time' : 'Time remaining');
+    find('.pt-timer-title').textContent = stopwatch ? 'Session stopwatch' : 'Practice timer';
+    find('.pt-timer-song').textContent = timer ? timer.songTitle : song.title;
     const text = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
     if (display.textContent !== text) display.textContent = text;
     const toggle = find('[data-pt="timer"]');
-    const mode = timer ? (timer.deadline ? 'pause' : 'resume') : 'start';
+    const mode = timer ? (timer.deadline || timer.resumedAt ? 'pause' : 'resume') : 'start';
     if (toggle.dataset.mode !== mode) {
       toggle.dataset.mode = mode;
       toggle.innerHTML = icon(mode === 'pause' ? 'pause' : 'play') + (mode === 'pause' ? 'Pause timer' : mode === 'resume' ? 'Resume timer' : 'Start session');
     }
     find('[data-pt="finish"]').hidden = !timer;
     const edit = find('[data-pt="settings"]');
+    edit.hidden = stopwatch;
     edit.disabled = !!timer;
     edit.title = timer ? 'Finish this session to change the duration' : 'Change timer duration';
   }
@@ -365,9 +379,6 @@
     settings = read(SETTINGS_KEY, settings);
     state = read(TIMER_KEY, state);
     if (!Array.isArray(state.pending)) state.pending = [];
-    if (state.timer && state.timer.songId !== song.id) {
-      finishSession(!!state.timer.deadline && state.timer.deadline <= Date.now());
-    }
     deliverSessions();
     container = target;
     bpm = clamp(Number(settings.tempos?.[song.id]) || Number(song.bpm) || 90, MIN_BPM, MAX_BPM);
@@ -378,13 +389,14 @@
       <div class="pt-wrap">
         <section class="pt-card pt-timer" aria-label="Practice timer">
           <header class="pt-header">
-            <h2>${icon('timer')}Practice timer</h2>
+            <h2>${icon('timer')}<span class="pt-timer-title">Practice timer</span></h2>
             <button class="pt-icon-btn pt-settings-toggle" type="button" data-pt="settings" aria-label="Change timer duration" aria-expanded="false">${icon('adjust')}</button>
           </header>
           <form class="pt-settings" hidden>
             <label>Session length <span>(minutes)</span><input name="duration" type="number" inputmode="numeric" step="1" min="1" max="240" required></label>
             <button class="pt-apply" type="submit">Set duration</button>
           </form>
+          <div class="pt-timer-song"></div>
           <div class="pt-clock" role="timer" aria-label="Time remaining">15:00</div>
           <div class="pt-timer-actions">
             <button class="pt-start" type="button" data-pt="timer"></button>

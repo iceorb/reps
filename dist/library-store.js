@@ -59,6 +59,13 @@
           // Version 1 stored a boolean after installing the original three songs.
           const previous = Number(initialized.result) || 0;
           const songs = tx.objectStore("songs");
+          const removed = settings.get("removed-scarborough-fair");
+          removed.onsuccess = () => {
+            if (!removed.result) {
+              songs.delete("scarborough-fair");
+              settings.put(true, "removed-scarborough-fair");
+            }
+          };
           let latest = previous;
           seeds.forEach((song, index) => {
             const version = song.catalogVersion || 1;
@@ -120,6 +127,10 @@
 
   function deleteSong(id) {
     return transaction(["songs"], "readwrite", tx => tx.objectStore("songs").delete(id));
+  }
+
+  function deleteSession(id) {
+    return transaction(["sessions"], "readwrite", tx => tx.objectStore("sessions").delete(id));
   }
 
   function recordSession(session) {
@@ -219,7 +230,7 @@
       const counts = { songs: 0, sessions: 0 };
       for (const [name, entries] of Object.entries(records)) {
         const store = tx.objectStore(name);
-        const request = name === "songs" ? store.getAll() : store.getAllKeys();
+        const request = store.getAll();
         request.onsuccess = () => {
           if (name === "songs") {
             const local = new Map(request.result.map(song => [song.id, song]));
@@ -234,11 +245,12 @@
             }
             return;
           }
-          const known = new Set(request.result);
+          const known = new Map(request.result.map(session => [session.id,session]));
           for (const entry of entries) {
-            if (known.has(entry.id)) continue;
-            store.add(entry);
-            known.add(entry.id);
+            const local = known.get(entry.id);
+            if (local && (timestamp(entry.updatedAt) || 0) <= (timestamp(local.updatedAt) || 0)) continue;
+            store.put(entry);
+            known.set(entry.id,entry);
             counts[name]++;
           }
         };
@@ -247,5 +259,5 @@
     });
   }
 
-  window.FretStore = { ready, listSongs, saveSong, deleteSong, recordSession, listSessions, exportBackup, restoreBackup };
+  window.FretStore = { ready, listSongs, saveSong, deleteSong, deleteSession, recordSession, listSessions, exportBackup, restoreBackup };
 })();

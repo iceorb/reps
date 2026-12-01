@@ -68,7 +68,9 @@
     const row = element('li', 'bv-song');
     const open = button('', 'bv-song-open', () => onSelect(song.id));
     open.setAttribute('aria-label', 'Practice ' + song.title);
-    const art = element('span', 'bv-cover bv-cover-' + (song.id === 'scarborough-fair' ? 'photo' : ['strings', 'record', 'frets'][index % 3]));
+    const art = element('span', 'bv-cover bv-cover-' + ['strings','record','frets'][index % 3]);
+    const cover=window.FretArtwork[song.id];
+    if(cover){const image=element('img');image.src=cover.src;image.alt='';art.append(image);}
     art.setAttribute('aria-hidden', 'true');
     const info = element('span', 'bv-song-info');
     info.append(element('strong', '', song.title), element('span', 'bv-artist', song.artist || 'Unknown artist'));
@@ -160,44 +162,11 @@
     return date.getFullYear() + '-' + (date.getMonth() + 1) + '-' + date.getDate();
   }
 
-  function stat(glyph, label, value) {
-    const card = element('div', 'bv-stat bv-panel');
-    const caption = element('div', 'bv-stat-label');
-    caption.append(icon(glyph), element('span', '', label));
-    card.append(caption, element('strong', '', value));
-    return card;
-  }
-
-  function activityPanel(days) {
-    const panel = element('section', 'bv-panel bv-week');
-    const heading = element('div', 'bv-panel-heading');
-    const total = days.reduce((sum, day) => sum + day.seconds, 0);
-    heading.append(element('h2', '', 'Last 7 days'), element('span', 'bv-count', duration(total) + ' practiced'));
-    const chart = element('ol', 'bv-chart');
-    chart.setAttribute('aria-label', 'Practice time by day');
-    const maximum = Math.max(1, ...days.map(day => day.seconds));
-    for (const day of days) {
-      const label = day.date.toLocaleDateString(undefined, {weekday:'short'});
-      const description = day.date.toLocaleDateString(undefined, {weekday:'long', month:'short', day:'numeric'}) + ', ' + duration(day.seconds);
-      const column = element('li', 'bv-chart-column');
-      column.setAttribute('aria-label', description);
-      column.title = description;
-      const track = element('span', 'bv-chart-track');
-      track.setAttribute('aria-hidden', 'true');
-      const bar = element('span', 'bv-chart-bar');
-      bar.style.height = day.seconds ? 'max(4px, ' + (day.seconds / maximum * 100) + '%)' : '0';
-      track.append(bar);
-      column.append(track, element('span', 'bv-day', label));
-      chart.append(column);
-    }
-    panel.append(heading, chart);
-    return panel;
-  }
-
   function sessionRow(session, songsById, today, yesterday) {
     const row = element('li', 'bv-session');
     const mark = element('span', 'bv-session-mark');
-    mark.append(icon('music'));
+    const cover=window.FretArtwork[session.songId];
+    if(cover){const image=element('img');image.src=cover.src;image.alt='';mark.append(image);}else mark.append(icon('music'));
     const name = session.songTitle || songsById.get(session.songId)?.title || 'Practice session';
     const date = new Date(session.endedAt);
     const dateKey = dayKey(date);
@@ -205,45 +174,183 @@
       : date.toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
     const time = date.toLocaleTimeString(undefined, {hour:'numeric',minute:'2-digit'});
     const details = element('div', 'bv-song-info');
-    details.append(element('strong', '', name), element('span', 'bv-artist', day + ' · ' + time));
+    details.append(element('strong', '', name), element('span', 'bv-artist', day + ' · ' + (session.source==='manual' ? 'Logged manually' : time)));
     row.append(mark, details, element('span', 'bv-session-duration', duration(session.seconds)));
     return row;
   }
 
-  function log(container, {sessions, songs, onPractice}) {
-    const root = element('section', 'browse-view bv-log');
-    const valid = sessions.filter(session => Number.isFinite(new Date(session.endedAt).getTime()) && Number(session.seconds) > 0)
-      .sort((a, b) => new Date(b.endedAt) - new Date(a.endedAt));
-    const totals = new Map();
-    let seconds = 0;
-    for (const session of valid) {
-      const key = dayKey(new Date(session.endedAt));
-      const time = Number(session.seconds);
-      totals.set(key, (totals.get(key) || 0) + time);
-      seconds += time;
+  function localKey(date) {
+    const pad = n => String(n).padStart(2,'0');
+    return date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate());
+  }
+  function offsetDay(date, amount) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate()+amount, 12);
+  }
+  const displayDate = (date, options) => date.toLocaleDateString(undefined, options);
+  let period, pickedDay;
+  let historyLimit = 6;
+  let summaryRange = 'all';
+
+  function heatmap(totals, records, onLog, today) {
+    const panel = element('section','bv-panel jr-heatmap');
+    const heading = element('div','bv-panel-heading');
+    const select = element('select','jr-select');
+    select.setAttribute('aria-label','Heatmap date range');
+    const year = today.getFullYear();
+    const years = new Set([year,year-1,...records.map(s=>new Date(s.endedAt).getFullYear())]);
+    period ||= window.innerWidth < 640 ? '13w' : String(year);
+    for (const [value,label] of [['13w','Last 13 weeks'],...Array.from(years).sort((a,b)=>b-a).map(y=>[String(y),String(y)])]) {
+      const option = element('option','',label);option.value=value;select.append(option);
     }
-    const stats = element('div', 'bv-stats');
-    stats.append(stat('clock', 'Total practice', duration(seconds)), stat('sessions', 'Sessions', String(valid.length)), stat('days', 'Days practiced', String(totals.size)));
-    const now = new Date();
-    const days = Array.from({length: 7}, (_, index) => {
-      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index);
-      return {date, seconds:totals.get(dayKey(date)) || 0};
-    });
-    const panel = element('section', 'bv-panel');
-    const heading = element('div', 'bv-panel-heading');
-    heading.append(element('h2', '', 'Session history'));
-    panel.append(heading);
-    if (valid.length) {
-      const songsById = new Map(songs.map(song => [song.id, song]));
-      const list = element('ul', 'bv-songs');
-      const today = dayKey(days[6].date), yesterday = dayKey(days[5].date);
-      valid.forEach(session => list.append(sessionRow(session, songsById, today, yesterday)));
-      panel.append(list);
-    } else {
-      panel.append(emptyState('clock', 'Your first session starts here', 'Finish a practice timer to add a session to your log.', 'Open practice room', onPractice));
+    select.value=period;
+    heading.append(element('h2','','Practice heatmap'),select);
+    const plot = element('div','jr-heat-scroll');
+    const detail = element('div','jr-day-detail');
+    detail.setAttribute('aria-live','polite');
+    const legend = element('div','jr-legend');
+    legend.append(element('span','','Daily minutes'));
+    for (const [level,label] of ['0','<15','15–29','30–59','60+'].entries()) {
+      const key=element('span','jr-key');key.append(element('i','jr-color-'+level),document.createTextNode(label));legend.append(key);
     }
-    root.append(stats, activityPanel(days), panel);
-    container.replaceChildren(root);
+    const todayKey=localKey(today);
+    function draw() {
+      const rolling=period==='13w';
+      const start=rolling ? offsetDay(today,-((today.getDay()+6)%7)-84) : new Date(Number(period),0,1,12);
+      const end=rolling ? today : new Date(Number(period),11,31,12);
+      const monday=offsetDay(start,-((start.getDay()+6)%7));
+      const weeks=Math.floor((Date.UTC(end.getFullYear(),end.getMonth(),end.getDate())-Date.UTC(monday.getFullYear(),monday.getMonth(),monday.getDate())) / 604800000)+1;
+      const grid=element('div','jr-heat-grid');
+      grid.style.setProperty('--weeks',weeks);
+      grid.style.minWidth=(weeks * 12 + 32)+'px';
+      grid.setAttribute('role','group');
+      grid.setAttribute('aria-label','Daily practice time, Monday through Sunday');
+      for(const [row,name] of [[2,'Mon'],[4,'Wed'],[6,'Fri'],[8,'Sun']]){
+        const lab=element('span','jr-weekday',name);lab.style.gridArea=row+' / 1';grid.append(lab);
+      }
+      const cells=new Map();
+      const startKey=localKey(start), endKey=localKey(end);
+      let previousMonth=-1, labelWeek=-3;
+      for(let w=0;w<weeks;w++){
+        const week=offsetDay(monday,w*7);
+        const monthDay=w===0 ? start : week;
+        if(monthDay.getMonth()!==previousMonth && w-labelWeek>=2 && w<weeks-1){
+          const m=element('span','jr-month',displayDate(monthDay,{month:'short'}));
+          m.style.gridArea='1 / '+(w+2);grid.append(m);previousMonth=monthDay.getMonth();labelWeek=w;
+        }
+        for(let d=0;d<7;d++){
+          const date=offsetDay(week,d), key=localKey(date);
+          if(key<startKey || key>endKey)continue;
+          const seconds=totals.get(key)||0;
+          const level=seconds===0?0:seconds<900?1:seconds<1800?2:seconds<3600?3:4;
+          const btn=element('button','jr-day jr-color-'+level);
+          btn.type='button';btn.style.gridArea=(d+2)+' / '+(w+2);btn.dataset.day=key;
+          const label=displayDate(date,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+', '+duration(seconds);
+          btn.title=label;btn.setAttribute('aria-label',label);
+          if(key===todayKey)btn.classList.add('jr-today');
+          btn.disabled=key>todayKey;
+          grid.append(btn);if(!btn.disabled)cells.set(key,btn);
+        }
+      }
+      plot.replaceChildren(grid);
+      const active = cells.has(pickedDay)?pickedDay:(cells.has(todayKey)?todayKey:Array.from(cells.keys()).sort().pop());
+      function pick(key) {
+        if(!cells.has(key))return;
+        if(cells.has(pickedDay)){cells.get(pickedDay).setAttribute('aria-pressed','false');cells.get(pickedDay).tabIndex=-1;}
+        pickedDay=key;
+        const btn=cells.get(key);btn.setAttribute('aria-pressed','true');btn.tabIndex=0;
+        const list=records.filter(s=>localKey(new Date(s.endedAt))===key);
+        const date=new Date(key+'T12:00:00');
+        const title=element('strong','',displayDate(date,{weekday:'short',month:'short',day:'numeric',year:'numeric'}));
+        const summary=element('span','',duration(totals.get(key)||0)+' · '+list.length+(list.length===1?' session':' sessions'));
+        const action=button('Log this day','jr-link',()=>onLog(key));
+        const top=element('div','jr-detail-top');top.append(title,summary,action);
+        detail.replaceChildren(top);
+        for(const session of list)detail.append(element('p','',session.songTitle+' · '+duration(session.seconds)));
+      }
+      for(const [key,btn] of cells) {
+        btn.tabIndex=-1;btn.setAttribute('aria-pressed','false');
+        btn.onclick=()=>pick(key);
+        btn.onkeydown=e=>{
+          const shift={ArrowDown:1,ArrowUp:-1,ArrowRight:7,ArrowLeft:-7}[e.key];
+          if(!shift)return;
+          e.preventDefault();const next=localKey(offsetDay(new Date(key+'T12:00:00'),shift));
+          if(cells.has(next)){pick(next);cells.get(next).focus();}
+        };
+      }
+      pick(active);
+    }
+    select.onchange=()=>{period=select.value;pickedDay=null;draw();};
+    panel.append(heading,plot,legend,detail);draw();return panel;
+  }
+
+  function log(container, {sessions,songs,goal,onGoal,onLog,onEdit,onRefresh}) {
+    const root=element('section','browse-view jr-home');
+    const now=new Date(),today=localKey(now), totals=new Map(),bySong=new Map();
+    const valid=sessions.filter(s=>s.seconds>0 && Number.isFinite(new Date(s.endedAt).getTime())).sort((a,b)=>new Date(b.endedAt)-new Date(a.endedAt));
+    for(const session of valid){
+      const day=localKey(new Date(session.endedAt));
+      totals.set(day,(totals.get(day)||0)+session.seconds);
+      const group=bySong.get(session.songId)||{name:session.songTitle,seconds:0};group.seconds+=session.seconds;bySong.set(session.songId,group);
+    }
+    let streak=0;
+    let cursor=totals.has(today)?now:offsetDay(now,-1);
+    while(totals.has(localKey(cursor))){streak++;cursor=offsetDay(cursor,-1);}
+    const top=element('div','jr-top');
+    const hero=element('section','jr-hero');
+    const heroHead=element('div','jr-hero-head');
+    const eyebrow=element('span','jr-kicker','Practice time');
+    const range=element('select','jr-range');range.setAttribute('aria-label','Practice time period');
+    for(const [value,label] of [['all','All time'],['week','This week'],['month','This month']]){
+      const option=element('option','',label);option.value=value;range.append(option);
+    }
+    range.value=summaryRange;heroHead.append(eyebrow,range);
+    const total=element('div','jr-total'),stats=element('div','jr-stats');
+    function updateSummary(){
+      summaryRange=range.value;
+      const start=summaryRange==='week'?localKey(offsetDay(now,-((now.getDay()+6)%7))):summaryRange==='month'?localKey(new Date(now.getFullYear(),now.getMonth(),1)):'';
+      const records=valid.filter(s=>{const key=localKey(new Date(s.endedAt));return key>=start && key<=today;});
+      const time=records.reduce((sum,s)=>sum+s.seconds,0);
+      const mins=Math.floor(time/60);
+      total.replaceChildren(document.createTextNode(String(Math.floor(mins/60))),element('small','','h'),document.createTextNode(String(mins%60).padStart(2,'0')),element('small','','m'));
+      if(time>0 && time<60)total.replaceChildren(document.createTextNode(String(time)),element('small','','sec'));
+      total.setAttribute('aria-label',duration(time));
+      stats.replaceChildren();
+      const days=new Set(records.map(s=>localKey(new Date(s.endedAt)))).size;
+      for(const [label,value] of [['Sessions',records.length],['Days practiced',days],['Current streak',streak+'d']]){
+        const stat=element('div');stat.append(element('strong','',String(value)),element('span','',label));stats.append(stat);
+      }
+    }
+    range.onchange=updateSummary;updateSummary();
+    hero.append(heroHead,total,stats);
+    const live=element('section','bv-panel jr-live');
+    const clock=element('div');clock.id='journal-clock';
+    const goalButton=button('','jr-goal',onGoal);
+    const goalLine=element('span','jr-goal-line');
+    goalLine.append(element('strong','','Today’s goal'),element('span','',duration(totals.get(today)||0)+' / '+goal+' min'));
+    const track=element('span','jr-goal-track'), bar=element('i');bar.style.width=Math.min(100,(totals.get(today)||0)/(goal*60)*100)+'%';track.append(bar);
+    goalButton.append(goalLine,track);live.append(clock,goalButton);top.append(hero,live);
+    const history=element('section','bv-panel');const head=element('div','bv-panel-heading');
+    head.append(element('h2','','Recent sessions'),element('span','bv-count',String(valid.length)));history.append(head);
+    if(valid.length){
+      const rows=element('ul','bv-songs');
+      const songsById=new Map(songs.map(s=>[s.id,s]));
+      valid.slice(0,historyLimit).forEach(s=>{
+        const row=sessionRow(s,songsById,dayKey(now),dayKey(offsetDay(now,-1)));
+        const edit=button('Edit','jr-edit',()=>onEdit(s));edit.setAttribute('aria-label','Edit session for '+s.songTitle);row.append(edit);rows.append(row);
+      });
+      history.append(rows);
+      if(valid.length>historyLimit)history.append(button('Show more sessions','jr-more',()=>{historyLimit+=12;onRefresh();}));
+    } else history.append(element('p','jr-empty','Start the stopwatch or log a past practice to see it here.'));
+    const ranked=element('section','bv-panel');const rankHead=element('div','bv-panel-heading');
+    rankHead.append(element('h2','','Most practiced'));ranked.append(rankHead);
+    const ranking=Array.from(bySong.values()).sort((a,b)=>b.seconds-a.seconds).slice(0,5);
+    for(const [i,g] of ranking.entries()){
+      const row=element('div','jr-rank');const fill=element('i');fill.style.width=(g.seconds/ranking[0].seconds*100)+'%';
+      const line=element('span','jr-rank-bar');line.append(fill);row.append(element('small','',String(i+1)),element('strong','',g.name),element('span','',duration(g.seconds)),line);ranked.append(row);
+    }
+    if(!ranking.length)ranked.append(element('p','jr-empty','Your most-practiced songs and exercises will appear here.'));
+    const lower=element('div','jr-lower');lower.append(history,ranked);
+    root.append(top,heatmap(totals,valid,onLog,now),lower);container.replaceChildren(root);
   }
 
   window.BrowseViews = Object.freeze({library, log});
