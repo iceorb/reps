@@ -1,0 +1,63 @@
+.fr-audio-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .2rem .625rem;
+  min-height: 3.4rem;
+  font-family: inherit;
+  color: #e5e8de;
+}
+.fr-audio-controls button,
+.fr-audio-speed select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: .45rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fr-audio-controls button:focus-visible,
+.fr-audio-speed select:focus-visible { outline: 2px solid #c4f66a; outline-offset: 2px; }
+.fr-audio-controls .fr-audio-play {
+  gap: .65rem;
+  padding: 0 .4rem 0 0;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.fr-audio-disc {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #c4f66a;
+  color: #19210f;
+}
+.fr-audio-play:hover .fr-audio-disc { background: #d4ff88; }
+.fr-audio-disc svg { width: 1.06rem; height: 1.06rem; }
+.fr-audio-options { display: inline-flex; align-items: center; gap: .85rem; }
+.fr-audio-controls .fr-audio-loop { gap: .38rem; padding: 0 .25rem; color: #afb4a8; font-size: .8125rem; }
+.fr-audio-controls .fr-audio-loop[aria-pressed="true"] { color: #c4f66a; }
+.fr-audio-speed { position: relative; display: inline-flex; align-items: center; padding-left: .75rem; }
+.fr-audio-speed::before { content: ''; position: absolute; top: 34%; bottom: 34%; left: 0; width: 1px; background: #43473e; }
+.fr-audio-speed select { appearance: none; -webkit-appearance: none; padding: 0 1.125rem 0 .3rem; font-size: .8125rem; color: #c6cbbe; }
+.fr-audio-speed > svg { position: absolute; right: .03rem; width: .85rem; pointer-events: none; color: #9da494; }
+.fr-audio-speed option { background: #191b18; color: #e9ece4; }
+.fr-audio-cursor {
+  position: absolute;
+  z-index: 2;
+  width: 2px;
+  top: -.25rem;
+  bottom: -.25rem;
+  border-radius: 2px;
+  pointer-events: none;
+  background: #c4f66a;
+  box-shadow: -3px 0 8px #b2f55933;
+}
+.fr-audio-unavailable { margin: .9rem 0; color: #a6ac9e; font: inherit; font-size: .8125rem; line-height: 1.5; }

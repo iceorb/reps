@@ -1,0 +1,80 @@
+.fr-tab-score {
+  --fr-tab-paper: var(--tab-paper, #191b18);
+  --fr-tab-ink: #e9ece4;
+  --fr-tab-accent: #c4f66a;
+  --fr-tab-line: #51564a;
+  --fr-tab-gutter: 1.4375rem;
+  display: grid;
+  gap: 1.75rem;
+  min-width: 0;
+  color: var(--fr-tab-ink);
+  font-family: 'IBM Plex Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  background: var(--fr-tab-paper);
+}
+.fr-tab-system,
+.fr-tab-original {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #535849 transparent;
+}
+.fr-tab-system {
+  position: relative;
+  padding: 0 .25rem .125rem 0;
+}
+.fr-tab-staff { position: relative; }
+.fr-tab-chords {
+  position: relative;
+  height: 1.55rem;
+  margin-left: var(--fr-tab-gutter);
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--fr-tab-accent);
+}
+.fr-tab-chords span { position: absolute; top: .15rem; white-space: nowrap; }
+.fr-tab-voices { position: relative; }
+.fr-tab-string {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--fr-tab-gutter) minmax(0, 1fr);
+  height: 1rem;
+  align-items: center;
+  font-size: .855rem;
+  line-height: 1;
+}
+.fr-tab-string-name { color: #a0a798; font-size: .75rem; }
+.fr-tab-wire { position: relative; border-top: 1px solid var(--fr-tab-line); }
+.fr-tab-fret {
+  position: absolute;
+  top: -.5px;
+  transform: translate(-.3em, -50%);
+  padding: 0 .11em;
+  font-weight: 500;
+  background: var(--fr-tab-paper);
+  color: var(--fr-tab-ink);
+}
+.fr-tab-bars {
+  position: absolute;
+  inset: .5rem 0 .5rem var(--fr-tab-gutter);
+}
+.fr-tab-bar { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--fr-tab-line); }
+.fr-tab-original {
+  max-width: 100%;
+  margin: 0;
+  color: var(--fr-tab-ink);
+  font: inherit;
+  font-size: .875rem;
+  line-height: 1.65;
+  tab-size: 8;
+}
+.fr-tab-accessible {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: pre;
+}
+.fr-tab-empty { margin: 0; color: #adb3a6; font: .925rem/1.6 system-ui, sans-serif; }

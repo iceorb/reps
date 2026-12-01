@@ -1,0 +1,269 @@
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const icon = window.FRIcon;
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const read = (key, fallback) => {try {return localStorage.getItem('fr.' + key) || fallback;} catch {return fallback;}};
+  const write = (key, value) => {try {localStorage.setItem('fr.' + key, value);} catch {}};
+  const labels = {practice:'Practice room', library:'Song library', log:'Practice log'};
+  const route = () => Object.hasOwn(labels, location.hash.slice(1)) ? location.hash.slice(1) : 'practice';
+  let songs = [], sessions = [], selectedId = read('selected', ''), ready = false;
+  let goal = Math.max(1, Math.min(480, Number(read('daily-goal',30)) || 30));
+  let pdfUrl, toastTimer, noteVersion = 0;
+  const current = () => songs.find(song => song.id === selectedId);
+  const pinned = song => song.pinned ?? ['scarborough-fair','greensleeves'].includes(song.id);
+  function notify(message) {
+    $('toast').textContent = message;
+    $('toast').classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('visible'),3400);
+  }
+  function renderGoal() {
+    const today = new Date().toDateString();
+    const seconds = sessions.reduce((total, entry) => total + (new Date(entry.endedAt).toDateString() === today ? entry.seconds : 0),0);
+    $('today-minutes').textContent = Math.floor(seconds / 60);
+    $('goal-minutes').textContent = goal;
+    $('goal-progress').style.width = Math.min(100,seconds / (goal * 60) * 100) + '%';
+  }
+  function renderSidebar() {
+    $('library-count').textContent = songs.length;
+    const pins = songs.filter(pinned);
+    $('pinned-songs').innerHTML = pins.map((song, i) => '<button class="pin-item' + (song.id === selectedId ? ' selected' : '') + '" data-song="' + escape(song.id) + '"><span class="art-tile '+(i % 2 ? 'forest' : 'sunset')+'" aria-hidden="true"></span><span>'+escape(song.title)+'</span></button>').join('') || '<p class="no-pins">Pin songs from your library.</p>';
+    renderGoal();
+  }
+  async function update(id, patch) {
+    const song = songs.find(item => item.id === id);
+    if (!song) return;
+    await FretStore.saveSong({id,...patch});
+    Object.assign(song,patch);
+  }
+  function switchRoute(page) {
+    if (route() !== page) location.hash = page;
+    else renderPage();
+  }
+  function selectSong(id) {
+    if (!songs.some(song => song.id === id)) return;
+    selectedId = id;
+    write('selected',id);
+    switchRoute('practice');
+    window.scrollTo(0,0);
+  }
+  async function togglePin(id) {
+    const song = songs.find(item => item.id === id);
+    if (!song) return;
+    try {
+      await update(id,{pinned:!pinned(song)});
+      renderSidebar();
+      if (route() === 'library') renderSecondary();
+    } catch {notify('Could not save the pin. Try again.');}
+  }
+  function openImport() {
+    if (!ready) return;
+    ImportDialog.open({notify,onImport:async saved => {
+      songs = await FretStore.listSongs();
+      selectSong(saved.id);
+      notify('Tab added to your library.');
+    }});
+  }
+  async function onSession(entry) {
+    await FretStore.recordSession(entry);
+    sessions = await FretStore.listSessions();
+    renderGoal();
+    if (route() === 'log') renderSecondary();
+  }
+  function clearReader() {
+    TabPlayback.unmount();
+    if (pdfUrl) {URL.revokeObjectURL(pdfUrl);pdfUrl = null;}
+  }
+  function drawScore(song) {
+    clearReader();
+    const sections = song.sections || [];
+    const index = Math.max(0,Math.min(sections.length-1,Number(song.lastSection) || 0));
+    $('section-list').innerHTML = sections.map((item,i) => '<button type="button" aria-pressed="'+(index === i)+'" data-section="'+i+'">'+escape(item.name)+'</button>').join('');
+    $('section-list').hidden = song.type === 'pdf' || !sections.length;
+    $('section-heading').textContent = song.type === 'pdf' ? 'PDF tab' : sections[index]?.name || 'Tab';
+    $('section-counter').textContent = song.type === 'pdf' ? '' : 'Section '+String(index+1).padStart(2,'0')+' / '+String(sections.length).padStart(2,'0');
+    $('reader-transport').replaceChildren();
+    if (song.type === 'pdf' && song.file instanceof Blob) {
+      pdfUrl = URL.createObjectURL(song.file);
+      $('score').innerHTML = '<a class="pdf-link" target="_blank" rel="noopener" href="'+pdfUrl+'">Open full PDF</a><iframe class="pdf-viewer" title="PDF tab" src="'+pdfUrl+'"></iframe>';
+    } else {
+      $('score').innerHTML = TabReader.render(song,index);
+      TabPlayback.mount($('reader-transport'),{song,sectionIndex:index,scoreElement:$('score'),getBpm:()=>Number(document.querySelector('.pt-bpm')?.value) || song.bpm,notify});
+    }
+  }
+  function buildPractice(song) {
+    const tuning = String(song.tuning || 'Standard');
+    const meta = [['tuning',/tuning$/i.test(tuning) ? tuning : tuning+' tuning'],['capo',Number(song.capo) ? 'Capo '+song.capo : 'No capo'],['tempo',(song.bpm || 90)+' BPM']];
+    $('current-title').textContent = song.title;
+    $('current-artist').textContent = song.artist || 'Personal tab';
+    $('song-meta').innerHTML = meta.map(([glyph,label])=>'<span class="song-chip">'+icon(glyph)+escape(label)+'</span>').join('');
+    $('song-notes').value = song.notes || '';
+    $('note-status').textContent = song.notes ? 'Saved' : '';
+    PracticeTools.mount($('practice-tools'),song,{notify,onSession});
+    drawScore(song);
+  }
+  function renderSecondary() {
+    const target = $('secondary-view');
+    if (route() === 'library') {
+      BrowseViews.library(target,{songs,selectedId,pins:songs.filter(pinned).map(song=>song.id),onSelect:selectSong,onPin:togglePin,onImport:openImport,onDelete:confirmDelete});
+    } else if (route() === 'log') {
+      BrowseViews.log(target,{sessions,songs,onPractice:()=>switchRoute('practice')});
+    } else if (!current()) {
+      target.innerHTML = '<section class="card empty-practice"><h2>Your music stand is ready</h2><p>Upload a tab to start practicing your first song.</p><button class="primary-button" id="empty-upload">'+icon('upload')+'Upload tab</button></section>';
+      $('empty-upload').onclick = openImport;
+    }
+  }
+  function renderPage() {
+    if (!ready) return;
+    const page = route(), song = current();
+    if ($('focus-dialog').open) $('focus-dialog').close();
+    document.title = 'Fretroom · '+labels[page];
+    $('page-title').textContent = labels[page];
+    $('page-date').textContent = new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'}).format(new Date());
+    document.querySelectorAll('[data-route]').forEach(node => {
+      node.setAttribute('aria-label',labels[node.dataset.route]);
+      if (node.dataset.route === page) node.setAttribute('aria-current','page');
+      else node.removeAttribute('aria-current');
+    });
+    const showRoom = page === 'practice' && !!song;
+    $('practice-view').hidden = !showRoom;
+    $('secondary-view').hidden = showRoom;
+    if (showRoom) buildPractice(song);
+    else {
+      clearReader();
+      PracticeTools.unmount();
+      renderSecondary();
+    }
+    renderSidebar();
+  }
+  const dialog = $('action-dialog');
+  function openDialog(title,content) {
+    if (dialog.open) dialog.close();
+    dialog.innerHTML = '<div class="dialog-heading"><h2 id="action-title">'+escape(title)+'</h2><button class="icon-button" id="dialog-close" aria-label="Close">'+icon('close')+'</button></div>'+content;
+    $('dialog-close').onclick = () => dialog.close();
+    dialog.showModal();
+  }
+  dialog.addEventListener('click',event => {
+    if (event.target !== dialog) return;
+    const b = dialog.getBoundingClientRect();
+    if (event.clientX<b.left || event.clientX>b.right || event.clientY<b.top || event.clientY>b.bottom) dialog.close();
+  });
+  function confirmDelete(id) {
+    const song = songs.find(item=>item.id === id);
+    if (!song) return;
+    openDialog('Remove song?','<p>Remove <strong>'+escape(song.title)+'</strong> and its notes from this device? Your practice log will keep its session history.</p><div class="dialog-buttons"><button class="plain-button" id="cancel-delete">Cancel</button><button class="danger-button" id="remove-song">Remove song</button></div>');
+    $('cancel-delete').onclick = ()=>dialog.close();
+    $('remove-song').onclick = async () => {
+      try {
+        await FretStore.deleteSong(id);
+        songs = songs.filter(item=>item.id !== id);
+        if (selectedId === id) {selectedId = songs[0]?.id || '';write('selected',selectedId);}
+        dialog.close();renderPage();notify('Song removed.');
+      } catch {notify('Could not remove this song. Try again.');}
+    };
+  }
+  function showOptions() {
+    const song = current();
+    if (!song) return;
+    openDialog(song.title,'<div class="dialog-stack"><button id="edit-song" class="plain-button">'+icon('edit')+'Edit song details</button><button id="pin-song" class="plain-button">'+icon('pin')+(pinned(song)?'Unpin song':'Pin song')+'</button><button id="choose-song" class="plain-button">'+icon('library')+'Choose another song</button></div>');
+    $('edit-song').onclick = () => editSong(song);
+    $('pin-song').onclick = () => {dialog.close();togglePin(song.id);};
+    $('choose-song').onclick = () => {dialog.close();switchRoute('library');};
+  }
+  function editSong(song) {
+    openDialog('Song details','<form id="song-form"><label>Title<input name="title" maxlength="180" required></label><label>Artist<input name="artist" maxlength="180"></label><label>Tuning<input name="tuning" maxlength="60" required></label><div class="fields-row"><label>Capo fret<input name="capo" type="number" min="0" max="18" required></label><label>Tempo (BPM)<input name="bpm" type="number" min="30" max="300" required></label><label>Time signature<select name="meter"><option>2/4</option><option>3/4</option><option>4/4</option><option>6/8</option><option>9/8</option><option>12/8</option></select></label></div><div class="dialog-buttons"><button class="primary-button" type="submit">Save changes</button></div></form>');
+    const form = $('song-form');
+    for (const key of ['title','artist','tuning','capo','bpm','meter']) form.elements[key].value = song[key] ?? '';
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const fields = Object.fromEntries(new FormData(form));
+      fields.title = fields.title.trim();fields.tuning = fields.tuning.trim();
+      if (!fields.title || !fields.tuning) return;
+      fields.capo = Number(fields.capo);fields.bpm = Number(fields.bpm);
+      try {
+        await update(song.id,fields);
+        dialog.close();renderPage();
+        const bpmField = document.querySelector('.pt-bpm');
+        if (bpmField) {bpmField.value = fields.bpm;bpmField.dispatchEvent(new Event('change',{bubbles:true}));}
+        notify('Song details saved.');
+      } catch {notify('Could not save song details.');}
+    };
+  }
+  function editGoal() {
+    openDialog('Daily practice goal','<form id="goal-form"><label>Minutes per day<input name="minutes" type="number" step="1" min="1" max="480" required value="'+goal+'"></label><div class="dialog-buttons"><button class="primary-button">Save goal</button></div></form>');
+    $('goal-form').onsubmit = event => {event.preventDefault();goal=Number(event.currentTarget.elements.minutes.value);write('daily-goal',goal);renderGoal();dialog.close();};
+  }
+  function backups() {
+    openDialog('My workspace','<p>Your tabs, notes, and practice history are saved in this browser. To move your library to another device, export a backup and restore it there.</p><div class="dialog-stack"><button class="plain-button" id="export-data">'+icon('download')+'Export library backup</button><button class="plain-button" id="restore-data">'+icon('upload')+'Restore library backup</button><button class="plain-button" id="goal-settings">'+icon('target')+'Daily goal · '+goal+' min</button></div><input id="backup-file" type="file" accept="application/json,.json" hidden><div class="backup-info" role="status" id="backup-result"></div>');
+    $('export-data').onclick = async () => {
+      try {
+        const file = await FretStore.exportBackup();
+        const url = URL.createObjectURL(file), anchor = document.createElement('a');
+        anchor.href = url;anchor.download='fretroom-backup-'+new Date().toISOString().slice(0,10)+'.json';
+        document.body.append(anchor);anchor.click();anchor.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+        $('backup-result').textContent = 'Backup ready to save.';
+      } catch { $('backup-result').textContent='Could not export this library. Please try again.'; }
+    };
+    $('restore-data').onclick = ()=>$('backup-file').click();
+    $('goal-settings').onclick = editGoal;
+    $('backup-file').onchange = async event => {
+      const file = event.target.files[0];if (!file) return;
+      try {
+        const count = await FretStore.restoreBackup(file);
+        [songs,sessions]=await Promise.all([FretStore.listSongs(),FretStore.listSessions()]);
+        if (!current()) {selectedId=songs[0]?.id || '';write('selected',selectedId);}
+        renderPage();
+        $('backup-result').textContent='Restored '+count.songs+' song'+(count.songs===1?'':'s')+' and '+count.sessions+' session'+(count.sessions===1?'':'s')+'.';
+      } catch(error) {$('backup-result').textContent=error.message || 'Could not restore this backup.';}
+      event.target.value='';
+    };
+  }
+  const focus = $('focus-dialog');
+  $('focus-tab').onclick = () => {
+    if (focus.open) {focus.close();return;}
+    focus.append($('tab-viewer'));focus.showModal();
+    $('focus-tab').innerHTML=icon('shrink');$('focus-tab').setAttribute('aria-label','Close expanded tab viewer');
+    $('focus-tab').focus();
+  };
+  focus.onclose = () => {
+    $('viewer-home').append($('tab-viewer'));
+    $('focus-tab').innerHTML=icon('expand');$('focus-tab').setAttribute('aria-label','Expand tab viewer');
+    $('focus-tab').focus({preventScroll:true});
+  };
+  $('section-list').onclick = async event => {
+    const btn=event.target.closest('[data-section]'),song=current();
+    if (!btn || !song) return;
+    song.lastSection=Number(btn.dataset.section);drawScore(song);
+    try {await FretStore.saveSong({id:song.id,lastSection:song.lastSection});}
+    catch {notify('Could not save your section choice.');}
+  };
+  $('song-notes').oninput = async event => {
+    const song=current();if (!song) return;
+    const version=++noteVersion, notes=event.target.value;
+    song.notes=notes;$('note-status').textContent='Saving…';
+    try {
+      await FretStore.saveSong({id:song.id,notes});
+      if (version===noteVersion && selectedId===song.id) $('note-status').textContent='Saved';
+    } catch {if (selectedId===song.id) $('note-status').textContent='Save failed';}
+  };
+  $('pinned-songs').onclick = event => {const btn=event.target.closest('[data-song]');if (btn) selectSong(btn.dataset.song);};
+  $('song-menu').onclick=showOptions;$('upload').onclick=openImport;
+  $('daily-goal').onclick=editGoal;$('backups').onclick=backups;$('mobile-backups').onclick=backups;
+  window.addEventListener('hashchange',() => {renderPage();window.scrollTo(0,0);});
+  (async () => {
+    try {
+      await FretStore.ready(TabReader.seeds());
+      [songs,sessions]=await Promise.all([FretStore.listSongs(),FretStore.listSessions()]);
+      if (!current()) selectedId=songs[0]?.id || '';
+      ready=true;
+      renderPage();
+      // Reconcile any session that expired while the app was closed.
+      if (current() && route()!=='practice') {PracticeTools.mount($('practice-tools'),current(),{notify,onSession});PracticeTools.unmount();}
+    } catch {
+      $('practice-view').hidden=true;$('secondary-view').hidden=false;
+      $('secondary-view').innerHTML='<section class="card empty-practice"><h2>Unable to open this workspace</h2><p>Check that browser storage is available, then reopen Fretroom.</p><button class="plain-button" onclick="location.reload()">Try again</button></section>';
+    }
+  })();
+})();

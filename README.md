@@ -1,0 +1,21 @@
+# Fretroom
+
+Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. Three starter arrangements are included.
+
+## Practice
+
+Select a song in Song library and choose a section. Supported numeric text tabs offer synthesized guitar playback, looping and three speeds. ASCII tabs approximate timing from note spacing. The metronome supports tap tempo and compound time. The practice timer logs completed sessions, including sessions you finish early. The song menu lets you change tuning, capo, tempo and time signature.
+
+## Storage
+
+Fretroom keeps songs, PDF files, notes and practice history in IndexedDB. Timer state and device preferences use localStorage. Each browser and site address has its own workspace. Use **My workspace → Export library backup** to save your songs, notes and sessions to a file. On another device or deployment, use **Restore library backup**. The backup merges saved records and preserves the most recent timestamped song edits.
+
+## Deploy on Vercel
+
+Unzip this project and import its repository into Vercel, or run `vercel --prod` in the directory containing `vercel.json`. The configuration serves the included `dist` directory as a static site. All assets and typefaces are bundled. You can add the deployed site to the iPad or iPhone Home Screen from Safari’s Share menu.
+
+For local development, run `python3 -m http.server 3000 --directory dist` and open http://localhost:3000.
+
+## Assets
+
+Guitar photograph from [Unsplash](https://images.unsplash.com/photo-1510915361894-db8b60106cb1). DM Sans and Instrument Serif are distributed under the SIL Open Font License. Their licenses are included in `dist/assets`.
