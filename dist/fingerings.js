@@ -19,15 +19,15 @@
     const positions = frets(name), fingers = voicings[name][1];
     const held = positions.filter(f => f>0), base = Math.max(...held)>4 ? Math.min(...held) : 1;
     const x = i => 21+i*12, y = fret => 25+(fret-base+.5)*15;
-    let art = '<g stroke="#808575" stroke-width="1">';
+    let art = '<g stroke="#8f8d9f" stroke-width="1">';
     for(let i=0;i<6;i++) art += '<path d="M'+x(i)+' 25v60"/>';
     for(let i=0;i<=4;i++) art += '<path d="M21 '+(25+i*15)+'h60" stroke-width="'+(i===0 && base===1 ? 3 : 1)+'"/>';
     art += '</g>';
-    if(base>1) art += '<text x="8" y="36" fill="#bac1ae">'+base+'</text>';
+    if(base>1) art += '<text x="8" y="36" fill="#514c71">'+base+'</text>';
     for(let i=0;i<6;i++){
       const f=positions[i];
-      if(f<=0) art += '<text x="'+x(i)+'" y="18" fill="#d2d8c9">'+(f===0?'○':'×')+'</text>';
-      else art += '<circle cx="'+x(i)+'" cy="'+y(f)+'" r="6.2" fill="#c3f77b"/><text x="'+x(i)+'" y="'+(y(f)+3.1)+'" font-size="9" font-weight="700" fill="#172013">'+fingers[i]+'</text>';
+      if(f<=0) art += '<text x="'+x(i)+'" y="18" fill="#514c71">'+(f===0?'○':'×')+'</text>';
+      else art += '<circle cx="'+x(i)+'" cy="'+y(f)+'" r="6.2" fill="#46418d"/><text x="'+x(i)+'" y="'+(y(f)+3.1)+'" font-size="9" font-weight="700" fill="#ffffff">'+fingers[i]+'</text>';
     }
     const alt = positions.map((f,i)=>strings[i]+' '+(f<0?'muted':f===0?'open':'fret '+f+' finger '+fingers[i])).join(', ');
     return '<figure><figcaption>'+name+'</figcaption><svg viewBox="0 0 97 90" text-anchor="middle" font-size="11" aria-label="'+name+': '+alt+'" role="img">'+art+'</svg></figure>';

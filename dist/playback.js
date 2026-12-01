@@ -146,6 +146,7 @@
 
   function stop(player, decay = .009) {
     player.playing = false;
+    player.pattern?.setActive(false);
     clearInterval(player.interval);
     player.interval = null;
     cancelAnimationFrame(player.frame);
@@ -260,7 +261,13 @@
         out.threshold.value = -10;
         out.knee.value = 8;
         out.ratio.value = 3;
-        out.connect(ctx.destination);
+        const analyser=player.analyser=ctx.createAnalyser();
+        analyser.fftSize=2048;
+        analyser.smoothingTimeConstant=.72;
+        player.spectrum=new Uint8Array(analyser.frequencyBinCount);
+        player.bands=new Float32Array(24);
+        out.connect(analyser);
+        analyser.connect(ctx.destination);
       }
       const resumed = player.context.state === 'running' ? Promise.resolve() : player.context.resume();
       const timeout = new Promise(resolve => setTimeout(resolve, 1800, null));
@@ -274,6 +281,7 @@
       player.originBar = 0;
       player.originTime = player.context.currentTime + .045;
       player.duration = barDuration(player);
+      player.pattern?.setActive(true);
       schedule(player);
       player.interval = setInterval(() => schedule(player), 30);
       draw(player);
@@ -290,6 +298,7 @@
     const player = current;
     current = null;
     if (player.playButton) stop(player);
+    player.pattern?.destroy();
     player.controller.abort();
     if (player.context && player.context.state !== 'closed') player.context.close().catch(() => {});
     player.container.replaceChildren();
@@ -308,10 +317,23 @@
       container.replaceChildren(message);
       return;
     }
-    container.innerHTML = '<div class="fr-audio-controls" role="group" aria-label="Section playback">' +
+    container.innerHTML = '<div class="fr-audio-visual"><canvas aria-hidden="true"></canvas></div><div class="fr-audio-controls" role="group" aria-label="Section playback">' +
       '<button class="fr-audio-play" type="button" title="Play this section"><span class="fr-audio-disc"></span><span class="fr-audio-label"></span></button>' +
       '<div class="fr-audio-options"><button class="fr-audio-loop" type="button" aria-label="Loop section" aria-pressed="false" title="Loop section">' + svg('loop') + '<span>Loop</span></button>' +
       '<label class="fr-audio-speed"><select aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option></select>' + svg('chevron') + '</label></div></div>';
+    player.pattern=FretPattern.mount(container.querySelector('canvas'),()=>{
+      if(!player.playing || !player.analyser)return {seconds:0};
+      const {analyser,context,spectrum,bands}=player;
+      analyser.getByteFrequencyData(spectrum);
+      for(let i=0;i<bands.length;i++){
+        const bin=hz=>Math.min(spectrum.length-1,Math.floor(hz*analyser.fftSize/context.sampleRate));
+        const lo=bin(75*64**(i/bands.length)),hi=bin(75*64**((i+1)/bands.length));
+        let peak=0;
+        for(let j=lo;j<=hi;j++)peak=Math.max(peak,spectrum[j]);
+        bands[i]=peak/255;
+      }
+      return {seconds:Math.max(0,context.currentTime-player.originTime),bands};
+    });
     player.playButton = container.querySelector('.fr-audio-play');
     player.speed = container.querySelector('select');
     const loop = container.querySelector('.fr-audio-loop');

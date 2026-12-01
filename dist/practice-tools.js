@@ -28,6 +28,7 @@
   };
 
   let container = null;
+  let pattern = null, patternState;
   let song = null;
   let callbacks = {};
   let state = read(TIMER_KEY, { timer: null, pending: [] });
@@ -155,6 +156,13 @@
     if (!display) return;
     const timer = state.timer;
     const stopwatch = timer ? timer.kind === 'stopwatch' : !!callbacks.stopwatch;
+    const running=Boolean(timer?.resumedAt || timer?.deadline);
+    const stateKey=timer ? timer.id + (running ? '-running' : '-paused') : 'idle';
+    if (stateKey !== patternState) {
+      patternState=stateKey;
+      pattern?.setActive(running);
+      pattern?.refresh();
+    }
     const total = stopwatch ? Math.floor((timer ? stopwatchElapsed(timer) : 0) / 1000)
       : Math.ceil((timer ? remaining(timer) : minutes() * minute) / 1000);
     display.setAttribute('aria-label', stopwatch ? 'Elapsed practice time' : 'Time remaining');
@@ -362,6 +370,7 @@
   }
 
   function unmount() {
+    pattern?.destroy(); pattern=null; patternState=null;
     stopMetronome();
     document.removeEventListener('pointerdown', outside);
     if (!container) return;
@@ -398,6 +407,7 @@
           </form>
           <div class="pt-timer-song"></div>
           <div class="pt-clock" role="timer" aria-label="Time remaining">15:00</div>
+          <div class="pt-visual"><canvas aria-hidden="true"></canvas></div>
           <div class="pt-timer-actions">
             <button class="pt-start" type="button" data-pt="timer"></button>
             <button class="pt-finish" type="button" data-pt="finish" aria-label="Finish and save session" title="Finish and save session" hidden>${icon('stop')}Finish</button>
@@ -417,6 +427,11 @@
           <div class="pt-metro-footer"><span>${timeSignature} time</span><button type="button" data-pt="tap">Tap tempo</button></div>
         </section>
       </div>`;
+    pattern=FretPattern.mount(find('.pt-visual canvas'),()=>{
+      const timer=state.timer;
+      const elapsed=timer?.kind==='stopwatch' ? stopwatchElapsed(timer) : timer ? timer.durationMs-remaining(timer) : 0;
+      return {seconds:elapsed/1000};
+    });
     target.addEventListener('click', handleClick);
     target.addEventListener('change', handleChange);
     target.addEventListener('keydown', handleKey);

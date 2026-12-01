@@ -1,8 +1,8 @@
 .fr-tab-score {
   --fr-tab-paper: var(--tab-paper, #191b18);
-  --fr-tab-ink: #e9ece4;
-  --fr-tab-accent: #c4f66a;
-  --fr-tab-line: #51564a;
+  --fr-tab-ink: var(--ink);
+  --fr-tab-accent: var(--indigo);
+  --fr-tab-line: #9594a9;
   --fr-tab-gutter: 1.4375rem;
   display: grid;
   gap: 1.75rem;
@@ -16,7 +16,7 @@
 .fr-tab-original {
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: #535849 transparent;
+  scrollbar-color: #acabb8 transparent;
 }
 .fr-tab-system {
   position: relative;
@@ -43,7 +43,7 @@
   font-size: .855rem;
   line-height: 1;
 }
-.fr-tab-string-name { color: #a0a798; font-size: .75rem; }
+.fr-tab-string-name { color: var(--muted); font-size: .75rem; }
 .fr-tab-wire { position: relative; border-top: 1px solid var(--fr-tab-line); }
 .fr-tab-fret {
   position: absolute;
@@ -77,4 +77,4 @@
   clip-path: inset(50%);
   white-space: pre;
 }
-.fr-tab-empty { margin: 0; color: #adb3a6; font: .925rem/1.6 system-ui, sans-serif; }
+.fr-tab-empty { margin: 0; color: var(--muted); font: .925rem/1.6 system-ui, sans-serif; }
