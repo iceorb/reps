@@ -50,6 +50,19 @@
     return {name, text: systems.join('\n\n')};
   }
 
+  // Four quarter-note picking patterns for the simplified accompaniments.
+  const picking = {
+    G: [[6,3],[4,0],[3,0],[2,0]], D: [[4,0],[3,2],[2,3],[1,2]],
+    Em7: [[6,0],[4,0],[3,0],[2,0]], B7: [[5,2],[4,1],[3,2],[2,0]],
+    C: [[5,3],[4,2],[3,0],[2,1]], Cm6: [[5,3],[4,1],[3,2],[2,1]],
+    F: [[6,1],[4,3],[3,2],[2,1]], C7: [[5,3],[4,2],[3,3],[2,1]],
+    Bb: [[5,1],[4,3],[3,3],[2,3]], Eb: [[5,6],[4,8],[3,8],[2,8]]
+  };
+
+  function pickedSection(name, names) {
+    return score(name, names.map(chord => measure(chord, picking[chord])));
+  }
+
   function seeds() {
     const chords = (...names) => names.map(name => measure(name));
     return [
@@ -97,6 +110,39 @@
             measure('G', [[1, 3], [1, 1], [1, 0], [2, 3]]),
             measure('C', [[2, 1], [2, 1], [2, 3], [1, 0]]),
             measure('C', [[2, 3], null, [2, 1], [2, 1]])
+          ])
+        ]
+      },
+      {
+        id: 'ive-seen-it-olivia-dean', title: 'I’ve Seen It', artist: 'Olivia Dean',
+        catalogVersion: 2, tuning: 'Standard', capo: 0, bpm: 76, meter: '4/4', type: 'text',
+        notes: 'Simplified picking study. Let each bass note ring while you pick the higher strings. Join the two sections to practice the opening changes.',
+        sections: [
+          pickedSection('Opening changes', ['G','D','Em7','B7']),
+          pickedSection('Turnaround', ['C','Cm6','G','G'])
+        ]
+      },
+      {
+        id: 'hey-jude-the-beatles', title: 'Hey Jude', artist: 'The Beatles',
+        catalogVersion: 2, tuning: 'Standard', capo: 0, bpm: 72, meter: '4/4', type: 'text',
+        notes: 'Simplified accompaniment. Start the verse with a steady quarter-note pulse. Loop the four outro chords and hum the refrain over them.',
+        sections: [
+          pickedSection('Verse changes', ['F','C','C7','F','Bb','F','C','F']),
+          pickedSection('Outro loop', ['F','Eb','Bb','F'])
+        ]
+      },
+      {
+        id: 'watchtower-jimi-hendrix', title: 'All Along the Watchtower', artist: 'The Jimi Hendrix Experience',
+        catalogVersion: 2, tuning: 'Standard', capo: 4, bpm: 88, meter: '4/4', type: 'text',
+        notes: 'Simplified rhythm study. With a capo at fret 4, Am, G and F shapes sound as C♯m, B and A. Count two beats per chord. Loop the bass line before adding the upper notes.',
+        sections: [
+          score('Bass loop', [
+            measure('Am    G', [[5,0],null,[6,3],null]),
+            measure('F     G', [[6,1],null,[6,3],null])
+          ]),
+          score('Rhythm picking', [
+            measure('Am    G', [[5,0],[2,1],[6,3],[2,0]]),
+            measure('F     G', [[6,1],[3,2],[6,3],[3,0]])
           ])
         ]
       }

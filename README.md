@@ -1,6 +1,6 @@
 # Fretroom
 
-Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. Three starter arrangements are included.
+Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. Six starter songs are included, with simplified picking studies for I’ve Seen It, Hey Jude, and All Along the Watchtower.
 
 ## Practice
 

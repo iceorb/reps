@@ -56,10 +56,20 @@
         const settings = tx.objectStore("settings");
         const initialized = settings.get("initialized");
         initialized.onsuccess = () => {
-          if (initialized.result) return;
+          // Version 1 stored a boolean after installing the original three songs.
+          const previous = Number(initialized.result) || 0;
           const songs = tx.objectStore("songs");
-          seeds.forEach((song, index) => songs.add({ ...song, libraryOrder: index }));
-          settings.put(true, "initialized");
+          let latest = previous;
+          seeds.forEach((song, index) => {
+            const version = song.catalogVersion || 1;
+            latest = Math.max(latest, version);
+            if (version <= previous) return;
+            const existing = songs.getKey(song.id);
+            existing.onsuccess = () => {
+              if (existing.result === undefined) songs.add({ ...song, libraryOrder: index });
+            };
+          });
+          if (latest !== previous) settings.put(latest, "initialized");
         };
       }).catch(error => {
         initialization = undefined;
