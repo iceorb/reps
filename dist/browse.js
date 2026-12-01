@@ -66,8 +66,8 @@
     const toolbar = element('div', 'bv-toolbar');
     const search = element('label','bv-search');
     const input = element('input');
-    input.type='search'; input.placeholder='Search songs or artists';
-    input.setAttribute('aria-label',input.placeholder);
+    input.type='search'; input.placeholder='Search';
+    input.setAttribute('aria-label','Search songs or artists');
     search.append(icon('search'),input);
     const sortWrap=element('label','bv-sort'), sort=element('select');
     sort.setAttribute('aria-label','Sort songs');
@@ -84,14 +84,14 @@
     const heading=element('div','case-caption'), title=element('strong'), artist=element('span');
     heading.setAttribute('aria-live','polite');heading.append(title,artist);
     const actions=element('div','case-actions');
-    const use=button(options.useLabel||'Practice song','case-use',()=>{if(active)onSelect(active.id);});
+    const use=button(options.useLabel||'Practice','case-use',()=>{if(active)onSelect(active.id);});
     actions.append(use);
     let pin;
     if(onPin){
-      pin=button('Pin song','',()=>{if(active)onPin(active.id);});
+      pin=iconButton('Pin song','pin',()=>{if(active)onPin(active.id);});
       actions.append(pin);
     }
-    if(onDelete) actions.append(button('Remove song','',()=>{if(active)onDelete(active.id);}));
+    if(onDelete) actions.append(iconButton('Remove song','trash',()=>{if(active)onDelete(active.id);}));
     detail.append(heading,actions);
     const empty=element('div','case-empty');
     stage.append(collection,detail,rail);
@@ -105,10 +105,11 @@
       if(song){
         if(options.actionLabel)use.textContent=options.actionLabel(song);
         title.textContent=song.title;
-        artist.textContent=[song.artist,song.bpm && song.bpm+' BPM',song.type==='pdf'?'PDF tab':''].filter(Boolean).join(' · ');
+        artist.textContent=song.artist||'';
         if(pin){
           const pinned=pins.includes(song.id);
-          pin.textContent=pinned?'Unpin song':'Pin song';
+          pin.title=pinned?'Unpin song':'Pin song';
+          pin.setAttribute('aria-label',pin.title);
           pin.setAttribute('aria-pressed',String(pinned));
         }
       }
@@ -117,7 +118,7 @@
     collection.addEventListener('casechange',event=>select(event.detail));
     collection.addEventListener('caseready',()=>{
       stage.classList.add('with-scene');
-      if(active)collection.inspect(active,false);
+      if(active)collection.select(active);
     });
     collection.addEventListener('caseunavailable',()=>stage.classList.remove('with-scene'));
     rail.onclick=e=>{
@@ -125,7 +126,7 @@
       if(!b)return;
       const song=matching.find(s=>s.id===b.dataset.song);
       select(song);
-      if(stage.classList.contains('with-scene')) collection.inspect(song,false);
+      if(stage.classList.contains('with-scene')) collection.select(song);
       else detail.scrollIntoView?.({block:'nearest'});
     };
     function draw(preferred) {
@@ -141,7 +142,7 @@
       for(const s of matching){
         const b=element('button','case-spine');
         b.type='button';b.dataset.song=s.id;
-        b.setAttribute('aria-label','Inspect '+s.title+(s.artist?' by '+s.artist:''));
+        b.setAttribute('aria-label','Select '+s.title+(s.artist?' by '+s.artist:''));
         const artwork=element('span','case-cover bv-cover');
         const cover=window.FretArtwork[s.id];
         if(cover){const img=element('img');img.src=cover.src;img.alt='';img.loading='lazy';artwork.append(img);}
@@ -156,7 +157,7 @@
         }):emptyState('library','Your song library is empty','Import a tab to add a case.',onImport?'Import tab':'',onImport));
       }
       select(song||null);
-      if(song && stage.classList.contains('with-scene'))collection.inspect(song,false);
+      if(song && stage.classList.contains('with-scene'))collection.select(song);
     }
     input.oninput=()=>draw(active?.id);sort.onchange=()=>draw(active?.id);
     draw(initialId);
@@ -170,8 +171,8 @@
         const song=matching.find(s=>s.id===preferred);
         select(song||null);
         if(!stage.classList.contains('with-scene'))return;
-        if(song && collection.selected!==song)collection.inspect(song,false);
-        if(!song && collection.selected)collection.leave(false);
+        if(song && collection.selected!==song)collection.select(song);
+        if(!song && collection.selected)collection.select(null);
       }
     };
   }

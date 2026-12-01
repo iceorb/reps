@@ -33,13 +33,8 @@ body { background:#000 }
 #scene-host .bv-search input,#scene-host .bv-sort select { height:37px; font-size:.85rem }
 #scene-host .case-shelf { order:1 }
 #scene-host .case-empty { order:3 }
-#scene-host .cd-heading { padding:0; position:relative; justify-content:center }
-#scene-host .cd-heading h2,#scene-host .cd-counter { display:none }
 #scene-host .cd-stage { height:clamp(310px,52vh,680px); height:clamp(310px,52svh,680px) }
 body[data-view=library] #scene-host .cd-stage { height:clamp(340px,60svh,840px) }
-#scene-host .cd-controls { padding:6px clamp(16px,3vw,54px) 12px; justify-content:center; border:0 }
-#scene-host .cd-layouts,#scene-host .cd-actions { padding:3px; border:1px solid #333; background:#121212; border-radius:25px; gap:1px }
-#scene-host .cd-inspect,#scene-host .cd-pages { justify-content:center }
 #scene-host .cd-room button { border:0; border-radius:22px; min-height:34px; background:transparent; color:#b6b6b3; padding:7px 13px; font:550 .84rem/1.2 "Instrument Sans",sans-serif; letter-spacing:0 }
 #scene-host .cd-room button[aria-pressed=true],#scene-host .cd-room button:hover:not(:disabled) { background:#323232; color:#fff }
 #scene-host .case-detail { padding:12px clamp(16px,3vw,54px); border-top:1px solid #252525; background:#090909 }
@@ -50,7 +45,6 @@ body[data-view=library] #scene-host .cd-stage { height:clamp(340px,60svh,840px) 
 .case-selector,.case-selector .bv-toolbar,.cd-room,.cd-stage { background:#050505 }
 .case-selector .bv-search,.case-selector .bv-sort,.case-actions button { background:#111; border-color:#414141; color:#ddd }
 .case-spine[aria-pressed=true] { border-color:#aaa; background:#242424 }
-.case-caption span,.case-spine-caption small,.cd-counter { color:#bababa }
 .cd-room button:focus-visible,.case-selector :is(button,select,input):focus-visible,.cd-stage canvas:focus-visible { outline-color:#eee }
 #secondary-view:not(:empty),#practice-view { max-width:1500px; margin:0 auto; padding:clamp(15px,2.3vw,36px) clamp(16px,3vw,54px) 38px }
 .jr-hero:before,.song-art { display:none }
@@ -119,3 +113,9 @@ body[data-view=library] #scene-host .cd-stage { height:clamp(340px,60svh,840px) 
   #world-journal .jr-live { border-left:0; border-top:1px solid #292929 }
   #world-journal .jr-live .pt-card,#world-journal .jr-goal { padding-inline:0 }
 }
+
+.cd-pages { justify-content:center; gap:8px; }
+.cd-stage canvas { cursor:pointer; }
+.with-scene .case-spine-caption small { display:none; }
+.case-actions .bv-icon-button { width:44px; height:44px; display:grid; place-items:center; padding:0; }
+.case-actions .bv-icon-button[aria-pressed=true] { color:#fff; border-color:#aaa; }

@@ -139,7 +139,7 @@
     if(world) {world.update(songs,pins,preferred);return;}
     world=BrowseViews.library($('scene-host'),{
       songs,pins,initialId:preferred,onPin:togglePin,onDelete:confirmDelete,onImport:openImport,
-      actionLabel:s=>route()==='practice' && s.id===selectedId?'Read tab':'Practice song',
+      actionLabel:s=>route()==='practice' && s.id===selectedId?'Read tab':'Practice',
       onSelect:id=>{
         if(route()==='practice' && id===selectedId){
           $('tab-title').setAttribute('tabindex','-1');$('tab-title').focus({preventScroll:true});

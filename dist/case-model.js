@@ -125,7 +125,7 @@ export function makeCase(song, redraw) {
   rim(hinge,1.048,.012);
   for (const y of [-.84,.84]) box(hinge,.17,.075,.056,edge,.095,y,-.007);
   for (const y of [-.55,.55]) box(hinge,.035,.1,.035,edge,2.07,y,.005);
-  return {root,hinge,song,dispose() {
+  return {root,song,dispose() {
     disposed=true;
     geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
   }};

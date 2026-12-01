@@ -4,11 +4,11 @@ Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF
 
 ## Practice journal
 
-The journal opens around the shared black Three.js stage. Navigation, search and layout controls surround the cases. The practice timer and totals sit directly below the stage, followed by the heatmap. Start the stopwatch for free practice, or log a previous session by date, duration, and song or exercise. Tap a heatmap day for its sessions, switch between calendar years and a rolling 13-week view, or edit entries in recent history. Streaks count consecutive local calendar days with practice and continue through yesterday while today is in progress. Sessions count toward the local date they finish. The timer’s dot-and-square pattern advances with elapsed practice time and holds when paused. During tab playback, the pattern responds to the guitar audio. Both views respect the device’s Reduce Motion setting.
+The journal opens around the shared black Three.js stage. Navigation and search surround the cases. The practice timer and totals sit directly below the stage, followed by the heatmap. Start the stopwatch for free practice, or log a previous session by date, duration, and song or exercise. Tap a heatmap day for its sessions, switch between calendar years and a rolling 13-week view, or edit entries in recent history. Streaks count consecutive local calendar days with practice and continue through yesterday while today is in progress. Sessions count toward the local date they finish. The timer’s dot-and-square pattern advances with elapsed practice time and holds when paused. During tab playback, the pattern responds to the guitar audio. Both views respect the device’s Reduce Motion setting.
 
 ## Song library
 
-The CD shelf is the song selector in the library, practice room, pinned shortcuts and session log. Search by title or artist, select a case, then start practice or assign it to a session. The shelf offers four Three.js layouts, rotating cases and opening lids. Labeled cover buttons also work with a keyboard and become a case grid on devices without WebGL 2.
+The CD shelf is the song selector in the library, practice room, pinned shortcuts and session log. Search by title or artist, select a case, then start practice or assign it to a session. The selected case lifts slightly while the rest of the shelf stays within reach. Labeled cover buttons also work with a keyboard and become a case grid on devices without WebGL 2.
 
 ## Practice
 
