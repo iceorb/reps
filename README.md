@@ -22,7 +22,7 @@ For local development, run `python3 -m http.server 3000 --directory dist` and op
 
 ## Assets
 
-Guitar photograph from [Unsplash](https://images.unsplash.com/photo-1510915361894-db8b60106cb1). Instrument Sans and Instrument Serif are distributed under the SIL Open Font License. Their licenses are included in `dist/assets`.
+Guitar photograph from [Unsplash](https://images.unsplash.com/photo-1510915361894-db8b60106cb1). Barlow Condensed and Instrument Sans are distributed under the SIL Open Font License. Their licenses are included in `dist/assets`.
 
 Acoustic guitar recordings from the University of Iowa, edited by Nicholaus P. Brosowsky and adapted for Fretroom. See the [sample credits](dist/assets/guitar-samples-credit.txt).
 

@@ -1,0 +1,57 @@
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("assets/barlow-condensed-semibold.woff") format("woff");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+:root {
+  --poster-type: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+
+/* The poster sets its short titles and captions in spaced capitals. */
+.brand, #page-title, .song-info h2, .bv-panel-heading h2, .card-header h2,
+.pt-header h2, .action-dialog h2, .fr-import h2,
+.primary-nav a, .mobile-nav > a, .mobile-nav > button,
+.side-label, .page-eyebrow, .song-kicker, .jr-hero .jr-kicker,
+.jr-stats span, .goal-top {
+  font-family: var(--poster-type);
+  font-weight: 600;
+  letter-spacing: .085em;
+  text-transform: uppercase;
+}
+#page-title, .song-info h2 {
+  letter-spacing: .035em;
+  line-height: 1.04;
+}
+.brand { font-size: 2rem; }
+.primary-nav a { font-size: 1.05rem; gap: 9px; letter-spacing: .07em; }
+.mobile-nav > a, .mobile-nav > button { font-size: .8125rem; }
+.side-label, .page-eyebrow, .song-kicker, .jr-hero .jr-kicker {
+  font-size: .8125rem;
+  letter-spacing: .14em;
+}
+.jr-stats span { font-size: .875rem; line-height: 1.2; }
+.jr-stats { gap: clamp(8px, 2vw, 24px); }
+
+.jr-total, .jr-total small, .jr-stats strong, .pt-clock, .pt-tempo-value .pt-bpm,
+.goal-total, .goal-total strong, .nav-count {
+  font-family: var(--poster-type);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .025em;
+}
+.jr-stats strong { font-size: 1.55rem; line-height: 1.12; }
+.nav-count { font-size: .875rem; }
+
+@media (min-width: 951px) and (max-width: 1150px) {
+  .primary-nav a {
+    padding-inline: 9px;
+    gap: 8px;
+    font-size: 1rem;
+    letter-spacing: .055em;
+  }
+}
+@media (max-width: 360px) {
+  .jr-stats span { font-size: .8125rem; letter-spacing: .04em; }
+}
