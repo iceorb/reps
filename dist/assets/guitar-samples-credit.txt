@@ -2,5 +2,5 @@ Acoustic guitar samples from the University of Iowa Electronic Music Studios,
 edited by Nicholaus P. Brosowsky for tonejs-instruments.
 https://github.com/nbrosowsky/tonejs-instruments
 Samples distributed under CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
-Fretroom edits: selected 12 pitches, trimmed attacks and tails, matched levels,
+Reps edits: selected 12 pitches, trimmed attacks and tails, matched levels,
 resampled and packed into an MP3 sample bank.

@@ -1,6 +1,6 @@
-# Fretroom
+# Reps
 
-Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. Five starter songs are included, with simplified picking studies for I’ve Seen It, Hey Jude, and All Along the Watchtower.
+Reps is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. Five starter songs are included, with simplified picking studies for I’ve Seen It, Hey Jude, and All Along the Watchtower.
 
 ## Practice journal
 
@@ -16,7 +16,7 @@ Select a song in Song library and choose a section. Supported numeric text tabs 
 
 ## Storage
 
-Fretroom keeps songs, PDF files, notes and practice history in IndexedDB. Timer state and device preferences use localStorage. Each browser and site address has its own workspace. Use **My workspace → Export library backup** to save your songs, notes and sessions to a file. On another device or deployment, use **Restore library backup**. The backup merges saved records and preserves the most recent timestamped song edits.
+Reps keeps songs, PDF files, notes and practice history in IndexedDB. Timer state and device preferences use localStorage. Each browser and site address has its own workspace. Use **My workspace → Export library backup** to save your songs, notes and sessions to a file. On another device or deployment, use **Restore library backup**. The backup merges saved records and preserves the most recent timestamped song edits.
 
 ## Deploy on Vercel
 
@@ -28,7 +28,7 @@ For local development, run `python3 -m http.server 3000 --directory dist` and op
 
 Guitar photograph from [Unsplash](https://images.unsplash.com/photo-1510915361894-db8b60106cb1). Barlow Condensed and Instrument Sans are distributed under the SIL Open Font License. Their licenses are included in `dist/assets`.
 
-Acoustic guitar recordings from the University of Iowa, edited by Nicholaus P. Brosowsky and adapted for Fretroom. See the [sample credits](dist/assets/guitar-samples-credit.txt).
+Acoustic guitar recordings from the University of Iowa, edited by Nicholaus P. Brosowsky and adapted for Reps. See the [sample credits](dist/assets/guitar-samples-credit.txt).
 
 Recording artwork for the included songs is identified and linked in the practice room. Source album and performer metadata is in `dist/artwork.js`.
 

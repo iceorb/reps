@@ -168,7 +168,7 @@
     if ($('focus-dialog').open) $('focus-dialog').close();
     if(page!=='log')$('world-journal').replaceChildren();
     document.body.dataset.view=page;
-    document.title = 'Fretroom · '+labels[page];
+    document.title = 'Reps · '+labels[page];
     renderWorld(requestedCase || (page==='practice'?song?.id:undefined));
     requestedCase=undefined;
     $('page-title').textContent = labels[page];
@@ -335,7 +335,7 @@
       try {
         const file = await FretStore.exportBackup();
         const url = URL.createObjectURL(file), anchor = document.createElement('a');
-        anchor.href = url;anchor.download='fretroom-backup-'+new Date().toISOString().slice(0,10)+'.json';
+        anchor.href = url;anchor.download='reps-backup-'+new Date().toISOString().slice(0,10)+'.json';
         document.body.append(anchor);anchor.click();anchor.remove();
         setTimeout(()=>URL.revokeObjectURL(url),60000);
         $('backup-result').textContent = 'Backup ready to save.';
@@ -400,7 +400,7 @@
       if (current() && route()==='library') {PracticeTools.mount($('practice-tools'),current(),{notify,onSession});PracticeTools.unmount();}
     } catch {
       $('practice-view').hidden=true;$('secondary-view').hidden=false;
-      $('secondary-view').innerHTML='<section class="card empty-practice"><h2>Unable to open this workspace</h2><p>Check that browser storage is available, then reopen Fretroom.</p><button class="plain-button" onclick="location.reload()">Try again</button></section>';
+      $('secondary-view').innerHTML='<section class="card empty-practice"><h2>Unable to open this workspace</h2><p>Check that browser storage is available, then reopen Reps.</p><button class="plain-button" onclick="location.reload()">Try again</button></section>';
     }
   })();
 })();

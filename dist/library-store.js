@@ -167,7 +167,7 @@
     })], { type: "application/json" });
   }
 
-  const invalid = () => new Error("Choose a valid Fretroom backup file.");
+  const invalid = () => new Error("Choose a valid Reps backup file.");
   const hasText = value => typeof value === "string" && value.trim().length > 0;
 
   function decodeSong(record) {
