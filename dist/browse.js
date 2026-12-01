@@ -93,6 +93,9 @@
   function library(container, options) {
     const {songs, pins, onImport} = options;
     const root = element('section', 'browse-view bv-library');
+    const collection = document.createElement('fret-collection');
+    collection.onPractice = options.onSelect;
+    import('./collection.js').catch(() => { collection.hidden = true; });
     const toolbar = element('div', 'bv-toolbar');
     const searchBox = element('label', 'bv-search');
     const input = element('input');
@@ -127,6 +130,8 @@
       );
       if (sortOrder === 'title') matching.sort((a, b) => a.song.title.localeCompare(b.song.title));
       if (sortOrder === 'pins') matching.sort((a, b) => Number(pins.includes(b.song.id)) - Number(pins.includes(a.song.id)));
+      collection.records = matching.map(({song}) => song);
+      collection.refresh?.();
       count.textContent = matching.length + (matching.length === 1 ? ' song' : ' songs');
       if (!matching.length) {
         const empty = songs.length
@@ -146,7 +151,7 @@
     input.addEventListener('input', () => { query = input.value; draw(); });
     sort.addEventListener('change', () => { sortOrder = sort.value; draw(); });
     draw();
-    root.append(toolbar, panel);
+    root.append(toolbar, collection, panel);
     container.replaceChildren(root);
   }
 

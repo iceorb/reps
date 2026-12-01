@@ -6,6 +6,10 @@ Fretroom is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF
 
 The journal opens first. Start the stopwatch for free practice, or log a previous session by date, duration, and song or exercise. Tap a heatmap day for its sessions, switch between calendar years and a rolling 13-week view, or edit entries in recent history. Streaks count consecutive local calendar days with practice and continue through yesterday while today is in progress. Sessions count toward the local date they finish. The timer’s dot-and-square pattern advances with elapsed practice time and holds when paused. During tab playback, the pattern responds to the guitar audio. Both views respect the device’s Reduce Motion setting.
 
+## Song library
+
+Browse your songs as interactive Three.js CD cases. Switch layouts, inspect a case, drag to rotate it, or open the lid and start practice. Search and sort also update the collection. The song list works on devices without WebGL 2.
+
 ## Practice
 
 Select a song in Song library and choose a section. Supported numeric text tabs offer sampled acoustic guitar playback, looping and three speeds. ASCII tabs approximate timing from note spacing. Chord diagrams show string positions and fretting fingers for supported chord labels. The metronome supports tap tempo and compound time. The practice timer logs completed sessions, including sessions you finish early. The song menu lets you change tuning, capo, tempo and time signature.
@@ -27,3 +31,5 @@ Guitar photograph from [Unsplash](https://images.unsplash.com/photo-151091536189
 Acoustic guitar recordings from the University of Iowa, edited by Nicholaus P. Brosowsky and adapted for Fretroom. See the [sample credits](dist/assets/guitar-samples-credit.txt).
 
 Recording artwork for the included songs is identified and linked in the practice room. Source album and performer metadata is in `dist/artwork.js`.
+
+The collection uses Three.js under the MIT license, included in `dist/assets/three/LICENSE.txt`.

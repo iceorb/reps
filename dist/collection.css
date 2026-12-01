@@ -1,0 +1,35 @@
+fret-collection { display:block; min-width:0 }
+fret-collection:empty { display:none }
+.cd-room {
+  color:#f2f1ed; background:#17171c;
+  border:1px solid #313039; border-radius:10px; overflow:hidden;
+}
+.cd-heading,.cd-controls { padding:16px clamp(14px,2.1vw,29px); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.cd-heading { padding-bottom:0 }
+.cd-heading h2 { font:600 1.3rem/1.1 var(--poster-type); text-transform:uppercase; letter-spacing:.09em }
+.cd-counter { color:#cac7d0; font-size:.82rem }
+.cd-stage { position:relative; height:clamp(220px,26vw,365px); background:radial-gradient(ellipse at 50% 42%,#292831 0%,#17171c 72%) }
+.cd-stage canvas { display:block; width:100%; height:100%; touch-action:pan-y }
+.cd-stage canvas[aria-label^="Rotate"] { touch-action:none }
+.cd-stage canvas:focus-visible,.cd-room :is(select,button):focus-visible { outline:2px solid #ff9c8d; outline-offset:-2px }
+.cd-controls { padding-top:8px; border-top:1px solid #ffffff16 }
+.cd-layouts,.cd-actions,.cd-pages { display:flex; align-items:center; gap:4px; flex-wrap:wrap }
+.cd-room button,.cd-room select { border:1px solid #65626d; border-radius:5px; padding:8px 12px; min-height:38px; background:transparent; color:inherit; font:600 1rem/1.15 var(--poster-type); letter-spacing:.055em }
+.cd-room button[aria-pressed=true],.cd-room [data-action=practice] { background:#eeefed; color:#343168; border-color:#eeefed }
+.cd-room button:disabled { opacity:.45 }
+.cd-room button:hover:not(:disabled):not([aria-pressed=true]) { border-color:#ff998b }
+.cd-room select { max-width:100%; color-scheme:dark; background:#26252d }
+.cd-picker { max-width:min(100%,17rem) }
+.cd-inspect { width:100%; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px }
+.cd-track { display:grid; min-width:0; gap:2px }
+.cd-track strong { font:600 1.25rem/1.1 var(--poster-type); letter-spacing:.05em; overflow-wrap:anywhere }
+.cd-track span { color:#cbc8ce; font-size:.85rem }
+.cd-pages { width:100%; justify-content:flex-end }
+@media (pointer:coarse) { .cd-room :is(button,select) { min-height:44px } }
+@media (max-width:600px) {
+  .cd-stage { height:240px }
+  .cd-controls { gap:8px }
+  .cd-room button,.cd-room select { padding:7px 9px }
+  .cd-picker { width:100%; max-width:none }
+  .cd-picker select { width:100% }
+}

@@ -157,7 +157,10 @@
     const showRoom = page === 'practice' && !!song;
     $('practice-view').hidden = !showRoom;
     $('secondary-view').hidden = showRoom;
-    if (showRoom) buildPractice(song);
+    if (showRoom) {
+      $('secondary-view').replaceChildren();
+      buildPractice(song);
+    }
     else {
       clearReader();
       PracticeTools.unmount();
