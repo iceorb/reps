@@ -59,100 +59,105 @@
     return panel;
   }
 
-  let query = '';
-  let sortOrder = 'library';
-
-  function songRow(song, index, options) {
-    const {selectedId, pins, onSelect, onPin, onDelete} = options;
-    const pinned = pins.includes(song.id);
-    const row = element('li', 'bv-song');
-    const open = button('', 'bv-song-open', () => onSelect(song.id));
-    open.setAttribute('aria-label', 'Practice ' + song.title);
-    const art = element('span', 'bv-cover bv-cover-' + ['strings','record','frets'][index % 3]);
-    const cover=window.FretArtwork[song.id];
-    if(cover){const image=element('img');image.src=cover.src;image.alt='';art.append(image);}
-    art.setAttribute('aria-hidden', 'true');
-    const info = element('span', 'bv-song-info');
-    info.append(element('strong', '', song.title), element('span', 'bv-artist', song.artist || 'Unknown artist'));
-    open.append(art, info);
-    const metadata = element('span', 'bv-song-metadata');
-    const detail = song.type === 'pdf' ? 'PDF tab' : song.sections?.length ? song.sections.length + (song.sections.length === 1 ? ' section' : ' sections') : 'Text tab';
-    metadata.append(element('span', '', detail));
-    if (song.bpm) metadata.append(element('span', 'bv-tempo', song.bpm + ' BPM'));
-    open.append(metadata);
-    if (song.id === selectedId) row.classList.add('bv-current');
-    const tools = element('div', 'bv-row-tools');
-    const pinButton = iconButton((pinned ? 'Unpin ' : 'Pin ') + song.title, 'pin', () => onPin(song.id));
-    pinButton.setAttribute('aria-pressed', String(pinned));
-    const deleteButton = iconButton('Delete ' + song.title, 'trash', () => onDelete(song.id));
-    tools.append(pinButton, deleteButton);
-    row.append(open, tools);
-    return row;
-  }
-
   function library(container, options) {
-    const {songs, pins, onImport} = options;
-    const root = element('section', 'browse-view bv-library');
-    const collection = document.createElement('fret-collection');
-    collection.onPractice = options.onSelect;
-    import('./collection.js').catch(() => { collection.hidden = true; });
+    const {songs, pins, onImport, onSelect, onPin, onDelete, initialId} = options;
+    const root = element('section', 'browse-view bv-library case-selector');
     const toolbar = element('div', 'bv-toolbar');
-    const searchBox = element('label', 'bv-search');
+    const search = element('label','bv-search');
     const input = element('input');
-    input.type = 'search';
-    input.placeholder = 'Search songs or artists';
-    input.setAttribute('aria-label', 'Search songs or artists');
-    input.value = query;
-    searchBox.append(icon('search'), input);
-    const sortWrap = element('label', 'bv-sort');
-    const sort = element('select');
-    sort.setAttribute('aria-label', 'Sort songs');
-    [['library', 'Library order'], ['title', 'Title A–Z'], ['pins', 'Pinned first']].forEach(([value, label]) => {
-      const option = element('option', '', label);
-      option.value = value;
-      sort.append(option);
-    });
-    sort.value = sortOrder;
-    sortWrap.append(sort, icon('chevron'));
-    toolbar.append(searchBox, sortWrap);
-
-    const panel = element('div', 'bv-panel');
-    const heading = element('div', 'bv-panel-heading');
-    const count = element('span', 'bv-count');
-    count.setAttribute('aria-live', 'polite');
-    heading.append(element('h2', '', 'All songs'), count);
-    const listArea = element('div', 'bv-list-area');
-    panel.append(heading, listArea);
-    function draw() {
-      const phrase = query.trim().toLocaleLowerCase();
-      const matching = songs.map((song, index) => ({song, index})).filter(({song}) =>
-        (song.title + ' ' + (song.artist || '')).toLocaleLowerCase().includes(phrase)
-      );
-      if (sortOrder === 'title') matching.sort((a, b) => a.song.title.localeCompare(b.song.title));
-      if (sortOrder === 'pins') matching.sort((a, b) => Number(pins.includes(b.song.id)) - Number(pins.includes(a.song.id)));
-      collection.records = matching.map(({song}) => song);
-      collection.refresh?.();
-      count.textContent = matching.length + (matching.length === 1 ? ' song' : ' songs');
-      if (!matching.length) {
-        const empty = songs.length
-          ? emptyState('search', 'No matching songs', 'Try another title or artist.', 'Clear search', () => {
-            query = input.value = '';
-            draw();
-            input.focus();
-          })
-          : emptyState('library', 'Your song library is empty', 'Import a tab to put the first song on your stand.', 'Import tab', onImport);
-        listArea.replaceChildren(empty);
-        return;
-      }
-      const list = element('ul', 'bv-songs');
-      for (const {song,index} of matching) list.append(songRow(song, index, options));
-      listArea.replaceChildren(list);
+    input.type='search'; input.placeholder='Search songs or artists';
+    input.setAttribute('aria-label',input.placeholder);
+    search.append(icon('search'),input);
+    const sortWrap=element('label','bv-sort'), sort=element('select');
+    sort.setAttribute('aria-label','Sort songs');
+    for(const [id,title] of [['library','Library order'],['title','Title A–Z'],['pins','Pinned first']]) {
+      sort.add(new Option(title,id));
     }
-    input.addEventListener('input', () => { query = input.value; draw(); });
-    sort.addEventListener('change', () => { sortOrder = sort.value; draw(); });
-    draw();
-    root.append(toolbar, collection, panel);
+    sortWrap.append(sort,icon('chevron'));toolbar.append(search,sortWrap);
+
+    const stage=element('div','case-shelf');
+    const collection=document.createElement('fret-collection');
+    const rail=element('div','case-rail');
+    rail.setAttribute('role','group');rail.setAttribute('aria-label','Song cases');
+    const detail=element('div','case-detail');
+    const heading=element('div','case-caption'), title=element('strong'), artist=element('span');
+    heading.setAttribute('aria-live','polite');heading.append(title,artist);
+    const actions=element('div','case-actions');
+    const use=button(options.useLabel||'Practice song','case-use',()=>{if(active)onSelect(active.id);});
+    actions.append(use);
+    let pin;
+    if(onPin){
+      pin=button('Pin song','',()=>{if(active)onPin(active.id);});
+      actions.append(pin);
+    }
+    if(onDelete) actions.append(button('Remove song','',()=>{if(active)onDelete(active.id);}));
+    detail.append(heading,actions);
+    const empty=element('div','case-empty');
+    stage.append(collection,detail,rail);
+    root.append(toolbar,stage,empty);
+
+    let active=null, matching=[];
+    function select(song) {
+      active=song;
+      detail.hidden=!song;
+      if(song){
+        title.textContent=song.title;
+        artist.textContent=[song.artist,song.bpm && song.bpm+' BPM',song.type==='pdf'?'PDF tab':''].filter(Boolean).join(' · ');
+        if(pin){
+          const pinned=pins.includes(song.id);
+          pin.textContent=pinned?'Unpin song':'Pin song';
+          pin.setAttribute('aria-pressed',String(pinned));
+        }
+      }
+      for(const b of rail.children) b.setAttribute('aria-pressed',String(b.dataset.song===song?.id));
+    }
+    collection.addEventListener('casechange',event=>select(event.detail));
+    collection.addEventListener('caseready',()=>{
+      stage.classList.add('with-scene');
+      if(active)collection.inspect(active,false);
+    });
+    collection.addEventListener('caseunavailable',()=>stage.classList.remove('with-scene'));
+    rail.onclick=e=>{
+      const b=e.target.closest('button[data-song]');
+      if(!b)return;
+      const song=matching.find(s=>s.id===b.dataset.song);
+      select(song);
+      if(stage.classList.contains('with-scene')) collection.inspect(song,false);
+      else detail.scrollIntoView?.({block:'nearest'});
+    };
+    function draw(preferred) {
+      const phrase=input.value.trim().toLocaleLowerCase();
+      matching=songs.filter(s=>(s.title+' '+(s.artist||'')).toLocaleLowerCase().includes(phrase));
+      if(sort.value==='title')matching.sort((a,b)=>a.title.localeCompare(b.title));
+      if(sort.value==='pins')matching.sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id)));
+      const song=matching.find(s=>s.id===preferred);
+      collection.records=matching;
+      collection.refresh?.();
+      rail.replaceChildren();
+      for(const s of matching){
+        const b=element('button','case-spine');
+        b.type='button';b.dataset.song=s.id;
+        b.setAttribute('aria-label','Inspect '+s.title+(s.artist?' by '+s.artist:''));
+        const artwork=element('span','case-cover bv-cover');
+        const cover=window.FretArtwork[s.id];
+        if(cover){const img=element('img');img.src=cover.src;img.alt='';img.loading='lazy';artwork.append(img);}
+        const caption=element('span','case-spine-caption');
+        caption.append(element('strong','',s.title),element('small','',s.artist||'Uploaded tab'));
+        b.append(artwork,caption);rail.append(b);
+      }
+      stage.hidden=!matching.length;empty.replaceChildren();
+      if(!matching.length){
+        empty.append(songs.length?emptyState('search','No matching songs','Try another title or artist.','Clear search',()=>{
+          input.value='';draw();input.focus();
+        }):emptyState('library','Your song library is empty','Import a tab to add a case.',onImport?'Import tab':'',onImport));
+      }
+      select(song||null);
+      if(song && stage.classList.contains('with-scene'))collection.inspect(song,false);
+    }
+    input.oninput=()=>draw(active?.id);sort.onchange=()=>draw(active?.id);
+    draw(initialId);
     container.replaceChildren(root);
+    import('./collection.js').catch(()=>{collection.hidden=true;});
   }
 
   function duration(rawSeconds) {

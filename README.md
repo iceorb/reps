@@ -8,7 +8,7 @@ The journal opens first. Start the stopwatch for free practice, or log a previou
 
 ## Song library
 
-Browse your songs as interactive Three.js CD cases. Switch layouts, inspect a case, drag to rotate it, or open the lid and start practice. Search and sort also update the collection. The song list works on devices without WebGL 2.
+The CD shelf is the song selector in the library, practice room, pinned shortcuts and session log. Search by title or artist, select a case, then start practice or assign it to a session. The shelf offers four Three.js layouts, rotating cases and opening lids. Labeled cover buttons also work with a keyboard and become a case grid on devices without WebGL 2.
 
 ## Practice
 

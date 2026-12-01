@@ -33,3 +33,50 @@ fret-collection:empty { display:none }
   .cd-picker { width:100%; max-width:none }
   .cd-picker select { width:100% }
 }
+
+.case-selector { gap:0; background:#17171c; color:#eeefed; border:1px solid #34333b; border-radius:12px; overflow:hidden; }
+.case-selector .bv-toolbar { padding:14px clamp(12px,2vw,24px); background:#1d1d22; border-bottom:1px solid #434149; }
+.case-selector .bv-search,.case-selector .bv-sort { background:#28272e; color:#eae9e6; border-color:#55525f; }
+.case-selector .bv-search input::placeholder { color:#ccc8d1; }
+.case-selector .bv-sort option { background:#28272e; color:#eeefed; }
+.case-shelf { min-width:0; }
+.case-shelf .cd-room { border:0; border-radius:0; }
+.case-shelf .cd-heading { padding-top:19px; }
+.case-shelf .cd-stage { height:clamp(285px,38vw,520px); background:radial-gradient(ellipse at 48% 52%,#27262c,#121215 78%); }
+.case-shelf .cd-controls { border:0; padding-block:10px; }
+.case-rail { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr)); gap:16px; padding:20px; }
+.case-spine { text-align:left; min-width:0; display:flex; flex-direction:column; gap:8px; background:transparent; color:#eeefed; padding:6px; border:1px solid transparent; border-radius:5px; }
+.case-spine[aria-pressed=true] { background:#313037; border-color:#ee9486; }
+.case-spine:hover { background:#29282f; }
+.case-cover.bv-cover { display:block; position:relative; width:100%; height:auto; aspect-ratio:1.1; border:2px ridge #93929b; border-left:7px ridge #666570; border-radius:2px; background:linear-gradient(115deg,#64617866,transparent 42%),#29282e; }
+.case-cover::before { content:''; position:absolute; inset:4% 7%; border-radius:50%; background:repeating-radial-gradient(circle,#837fa1 0px,#514d70 2px,#8f8aa8 4px); }
+.case-cover.bv-cover img { position:absolute; inset:4% 7%; width:86%; height:92%; border-radius:50%; object-fit:cover; }
+.case-cover::after { content:''; position:absolute; width:12%; aspect-ratio:1; inset:44% auto auto 44%; border-radius:50%; background:#29282e; border:2px solid #c6c5cb; }
+.case-spine-caption { display:grid; gap:3px; min-width:0; width:100%; }
+.case-spine-caption strong,.case-caption strong { font:600 1.1rem/1.13 var(--poster-type); letter-spacing:.045em; }
+.case-spine-caption small,.case-caption span { color:#c8c5cd; font-size:.84rem; }
+.case-shelf.with-scene .case-rail { display:flex; overflow:auto; scrollbar-width:thin; gap:6px; padding:12px 16px; border-top:1px solid #46434d; }
+.with-scene .case-spine { display:grid; grid-template-columns:36px 1fr; align-items:center; gap:8px; flex:0 0 auto; max-width:215px; }
+.with-scene .case-spine-caption strong,.with-scene .case-spine-caption small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.with-scene .case-cover.bv-cover { border-left-width:3px; }
+.case-detail { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:14px clamp(14px,2vw,24px); border-top:1px solid #49464f; }
+.case-caption { display:grid; gap:3px; }
+.case-caption strong { font-size:1.48rem; }
+.case-actions,.session-choices { display:flex; flex-wrap:wrap; gap:6px; }
+.case-actions button { background:#2d2c34; border:1px solid #686570; border-radius:5px; color:#eeefed; min-height:40px; padding:6px 12px; }
+.case-actions .case-use { background:#f3f1e9; color:#363367; font-weight:650; }
+.case-selector :is(button,select,input):focus-visible { outline:2px solid #ffa896; outline-offset:-2px; }
+.case-empty .bv-empty { color:#efeef0; }
+.case-empty .bv-empty p { color:#cbc8d1; }
+.switch-record { background:var(--paper); border:1px solid var(--border); color:var(--indigo); border-radius:5px; padding:7px 12px; margin-top:10px; font-weight:600; }
+.log-song-choice { display:grid; gap:7px; margin-block:12px 16px; font-size:.88rem; }
+.log-song-choice button { justify-content:flex-start; }
+.action-dialog.picking-session-song { width:min(820px,calc(100vw - 24px)); max-height:90dvh; overflow:auto; }
+.session-choices { margin-bottom:12px; }
+.session-shelf .cd-stage { height:clamp(180px,24vh,300px); }
+.session-shelf .bv-search,.session-shelf .bv-sort { display:flex; margin:0; }
+.session-shelf .bv-search input,.session-shelf .bv-sort select { margin:0; background:transparent; color:#eeefed; border:0; }
+@media(max-width:600px) {
+  .case-rail { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:12px; }
+  .case-shelf .cd-stage { height:clamp(215px,34vh,310px); }
+}

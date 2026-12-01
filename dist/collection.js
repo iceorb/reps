@@ -23,10 +23,8 @@ class RecordCollection extends HTMLElement {
       <div class="cd-stage"><canvas tabindex="0" aria-label="3D cases. Choose a song below or tap a case to inspect it."></canvas></div>
       <div class="cd-controls">
         <div class="cd-layouts" role="group" aria-label="Collection layout"></div>
-        <label class="cd-picker"><span class="sr-only">Inspect a case</span><select></select></label>
         <div class="cd-inspect" hidden>
-          <div class="cd-track"><strong></strong><span></span></div>
-          <div class="cd-actions"><button type="button" data-action="rotate">Rotate</button><button type="button" data-action="lid">Open lid</button><button type="button" data-action="practice">Practice song</button><button type="button" data-action="back">Back to cases</button></div>
+          <div class="cd-actions"><button type="button" data-action="rotate">Rotate</button><button type="button" data-action="lid">Open lid</button><button type="button" data-action="back">Back to cases</button></div>
         </div>
         <div class="cd-pages" hidden><button type="button" data-action="prev">Previous cases</button><button type="button" data-action="next">Next cases</button></div>
       </div></section>`;
@@ -61,14 +59,9 @@ class RecordCollection extends HTMLElement {
       };
       layoutGroup.append(button);
     }
-    this.$('select').onchange=e=>{
-      const song=this.records.find(s=>s.id===e.target.value);
-      if(song) this.inspect(song);
-    };
     this.$('.cd-controls').onclick=e=>{
       const action=e.target.closest('[data-action]')?.dataset.action;
       if(action==='back') this.leave();
-      if(action==='practice' && this.selected) this.onPractice(this.selected.id);
       if(action==='rotate') this.angle+=Math.PI/2;
       if(action==='lid') this.openLid=!this.openLid;
       if(action==='prev' || action==='next'){
@@ -81,6 +74,7 @@ class RecordCollection extends HTMLElement {
     this.resize=new ResizeObserver(()=>this.measure());
     this.resize.observe(this.$('.cd-stage'));
     this.refresh();
+    this.dispatchEvent(new Event('caseready'));
   }
 
   refresh() {
@@ -88,9 +82,6 @@ class RecordCollection extends HTMLElement {
     this.records ||= [];
     this.hidden = !this.records.length;
     this.page=0; this.selected=null; this.openLid=false;
-    const pick=this.$('select');
-    pick.replaceChildren(new Option('Inspect a case…',''));
-    this.records.forEach(s=>pick.add(new Option(s.title+(s.artist?' · '+s.artist:''),s.id)));
     this.populate();
   }
   populate() {
@@ -115,35 +106,34 @@ class RecordCollection extends HTMLElement {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w,h,false); this.paintSoon();
   }
-  inspect(song) {
+  inspect(song, focus = true) {
+    if(!this.renderer || !this.records.includes(song))return;
     const page=Math.floor(this.records.indexOf(song)/pageSize);
     this.selected=song; this.angle=-.18; this.pitch=.075; this.openLid=false;
     if(page!==this.page){this.page=page;this.populate();}
     this.sync(); this.measure();
-    this.$('[data-action=lid]').focus({preventScroll:true});
+    this.dispatchEvent(new CustomEvent('casechange',{detail:song}));
+    if(focus)this.$('[data-action=lid]').focus({preventScroll:true});
   }
   leave() {
     this.selected=null; this.openLid=false;
-    this.sync();this.measure(); this.$('select').focus({preventScroll:true});
+    this.sync();this.measure(); this.dispatchEvent(new CustomEvent('casechange',{detail:null}));
+    this.$('.cd-layouts button[aria-pressed=true]').focus({preventScroll:true});
   }
   sync() {
     const active=!!this.selected;
     this.$('.cd-layouts').hidden=active;
-    this.$('.cd-picker').hidden=active;
     this.$('.cd-inspect').hidden=!active;
     this.$('.cd-pages').hidden=active || this.records.length<=pageSize;
     this.$('[data-action=prev]').disabled=this.page===0;
     this.$('[data-action=next]').disabled=(this.page+1)*pageSize>=this.records.length;
-    this.$('.cd-track strong').textContent=this.selected?.title||'';
-    this.$('.cd-track span').textContent=this.selected?.artist||'';
-    this.$('select').value=this.selected?.id||'';
     this.$('[data-action=lid]').textContent=this.openLid?'Close lid':'Open lid';
     this.$('[data-action=lid]').setAttribute('aria-pressed',String(!!this.openLid));
     this.$('.cd-counter').textContent=active?'Drag to rotate':this.records.length>pageSize
       ? (1+this.page*pageSize)+'–'+Math.min((this.page+1)*pageSize,this.records.length)+' / '+this.records.length
       : 'Select a case';
     this.canvas.style.cursor=active?'grab':'pointer';
-    this.canvas.setAttribute('aria-label',active?'Rotate case with left and right arrows. Press Escape to return.':'3D collection. Tap a case or choose a song with Inspect a case.');
+    this.canvas.setAttribute('aria-label',active?'Rotate case with left and right arrows. Press Escape to return.':'3D collection. Tap a case or choose a title below.');
     for (const b of this.$('.cd-layouts').children) b.setAttribute('aria-pressed',String(b.textContent===this.layout));
   }
   bindCanvas() {
@@ -182,6 +172,7 @@ class RecordCollection extends HTMLElement {
     this.addEventListener('keydown',this.onkeydown);
     c.addEventListener('webglcontextlost',e=>{
       e.preventDefault(); this.hidden=true;
+      this.dispatchEvent(new Event('caseunavailable'));
       cancelAnimationFrame(this.frame);this.frame=0;
     });
   }

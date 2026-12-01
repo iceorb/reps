@@ -8,6 +8,7 @@
   const labels = {practice:'Practice room', library:'Song library', log:'Practice journal'};
   const route = () => Object.hasOwn(labels, location.hash.slice(1)) ? location.hash.slice(1) : 'log';
   let songs = [], sessions = [], selectedId = read('selected', ''), ready = false;
+  let requestedCase;
   let goal = Math.max(1, Math.min(480, Number(read('daily-goal',30)) || 30));
   let pdfUrl, toastTimer, noteVersion = 0;
   const current = () => songs.find(song => song.id === selectedId);
@@ -47,6 +48,11 @@
     if (route() !== page) location.hash = page;
     else renderPage();
   }
+  function showShelf(id) {
+    requestedCase=id;
+    switchRoute('library');
+    window.scrollTo(0,0);
+  }
   function selectSong(id) {
     if (!songs.some(song => song.id === id)) return;
     selectedId = id;
@@ -60,7 +66,7 @@
     try {
       await update(id,{pinned:!pinned(song)});
       renderSidebar();
-      if (route() === 'library') renderSecondary();
+      if (route() === 'library') {requestedCase=id;renderSecondary();}
     } catch {notify('Could not save the pin. Try again.');}
   }
   function openImport() {
@@ -131,7 +137,8 @@
   function renderSecondary() {
     const target = $('secondary-view');
     if (route() === 'library') {
-      BrowseViews.library(target,{songs,selectedId,pins:songs.filter(pinned).map(song=>song.id),onSelect:selectSong,onPin:togglePin,onImport:openImport,onDelete:confirmDelete});
+      BrowseViews.library(target,{songs,initialId:requestedCase,pins:songs.filter(pinned).map(song=>song.id),onSelect:selectSong,onPin:togglePin,onImport:openImport,onDelete:confirmDelete});
+      requestedCase=undefined;
     } else if (route() === 'log') {
       BrowseViews.log(target,{sessions,songs,goal,onGoal:editGoal,onLog:day=>sessionForm(day),onEdit:entry=>sessionForm(null,entry),onRefresh:renderSecondary});
       PracticeTools.mount($('journal-clock'),freePractice,{notify,onSession,stopwatch:true});
@@ -175,6 +182,14 @@
     $('dialog-close').onclick = () => dialog.close();
     dialog.showModal();
   }
+  dialog.addEventListener('cancel',event=>{
+    const back=dialog.querySelector('.session-choices [data-back]');
+    if(back){event.preventDefault();back.click();}
+  });
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
+    dialog.classList.remove('picking-session-song');dialog.querySelector('.session-shelf')?.remove();
+  });
   dialog.addEventListener('click',event => {
     if (event.target !== dialog) return;
     const b = dialog.getBoundingClientRect();
@@ -200,7 +215,7 @@
     openDialog(song.title,'<div class="dialog-stack"><button id="edit-song" class="plain-button">'+icon('edit')+'Edit song details</button><button id="pin-song" class="plain-button">'+icon('pin')+(pinned(song)?'Unpin song':'Pin song')+'</button><button id="choose-song" class="plain-button">'+icon('library')+'Choose another song</button></div>');
     $('edit-song').onclick = () => editSong(song);
     $('pin-song').onclick = () => {dialog.close();togglePin(song.id);};
-    $('choose-song').onclick = () => {dialog.close();switchRoute('library');};
+    $('choose-song').onclick = () => {dialog.close();showShelf();};
   }
   function editSong(song) {
     openDialog('Song details','<form id="song-form"><label>Title<input name="title" maxlength="180" required></label><label>Artist<input name="artist" maxlength="180"></label><label>Tuning<input name="tuning" maxlength="60" required></label><div class="fields-row"><label>Capo fret<input name="capo" type="number" min="0" max="18" required></label><label>Tempo (BPM)<input name="bpm" type="number" min="30" max="300" required></label><label>Time signature<select name="meter"><option>2/4</option><option>3/4</option><option>4/4</option><option>6/8</option><option>9/8</option><option>12/8</option></select></label></div><div class="dialog-buttons"><button class="primary-button" type="submit">Save changes</button></div></form>');
@@ -228,13 +243,42 @@
     const today=localDate(new Date());
     const choices=[freePractice,...songs];
     if(existing && !choices.some(s=>s.id===existing.songId))choices.push({id:existing.songId,title:existing.songTitle});
-    openDialog(existing?'Edit session':'Log practice','<form id="log-form"><label>Practice date<input type="date" name="day" required></label><label>Duration in minutes<input type="number" name="minutes" min="0.01" max="1440" step="any" inputmode="decimal" required placeholder="e.g. 20"></label><label>Song or exercise<select name="song">'+choices.map(s=>'<option value="'+escape(s.id)+'">'+escape(s.title)+'</option>').join('')+'<option value="__custom__">Other exercise…</option></select></label><label id="exercise-field" hidden>Exercise name<input name="exercise" maxlength="160" placeholder="e.g. Barre chord changes"></label><div class="log-form-error" role="alert"></div><div class="dialog-buttons">'+(existing?'<button id="delete-session" class="jr-delete" type="button">Delete session</button>':'')+'<button class="primary-button" type="submit">Save session</button></div></form>');
+    openDialog(existing?'Edit session':'Log practice','<form id="log-form"><label>Practice date<input type="date" name="day" required></label><label>Duration in minutes<input type="number" name="minutes" min="0.01" max="1440" step="any" inputmode="decimal" required placeholder="e.g. 20"></label><div class="log-song-choice"><span>Song or exercise</span><input type="hidden" name="song"><button type="button" id="session-pick" class="plain-button" aria-label="Choose song or exercise"></button></div><label id="exercise-field" hidden>Exercise name<input name="exercise" maxlength="160" placeholder="e.g. Barre chord changes"></label><div class="log-form-error" role="alert"></div><div class="dialog-buttons">'+(existing?'<button id="delete-session" class="jr-delete" type="button">Delete session</button>':'')+'<button class="primary-button" type="submit">Save session</button></div></form>');
     const form=$('log-form'),f=form.elements;
     f.day.max=today;f.day.value=day || (existing?localDate(new Date(existing.endedAt)):today);
     const originalMinutes=existing?String(Number((existing.seconds/60).toFixed(3))):'';
     f.minutes.value=originalMinutes;
     f.song.value=existing?.songId || freePractice.id;
     f.song.onchange=()=>{$('exercise-field').hidden=f.song.value!=='__custom__';f.exercise.required=!$('exercise-field').hidden;};
+    const pickButton=$('session-pick');
+    const songName=()=>choices.find(s=>s.id===f.song.value)?.title || 'Other exercise…';
+    pickButton.textContent=songName();
+    pickButton.onclick=()=>{
+      const chooser=document.createElement('section');
+      const shelf=document.createElement('div');
+      const nav=document.createElement('div');
+      nav.className='session-choices';
+      const originalHeading=$('action-title').textContent;
+      form.hidden=true;dialog.classList.add('picking-session-song');
+      $('action-title').textContent='Choose song or exercise';
+      function finish(songId){
+        if(songId!==undefined){
+          f.song.value=songId;f.song.onchange();pickButton.textContent=songName();
+        }
+        chooser.remove();form.hidden=false;dialog.classList.remove('picking-session-song');
+        $('action-title').textContent=originalHeading;
+        if(songId==='__custom__')f.exercise.focus();else pickButton.focus();
+      }
+      for(const [label,id] of [['Free practice',freePractice.id],['Other exercise…','__custom__'],['Back',undefined]]){
+        const b=document.createElement('button');b.type='button';b.className='plain-button';b.textContent=label;
+        if(id===undefined)b.dataset.back='';
+        b.onclick=()=>finish(id);nav.append(b);
+      }
+      chooser.className='session-shelf';chooser.append(nav,shelf);dialog.append(chooser);
+      BrowseViews.library(shelf,{songs,pins:songs.filter(pinned).map(s=>s.id),initialId:f.song.value,
+        useLabel:'Use for session',onSelect:finish});
+      shelf.querySelector('input').focus();
+    };
     const id=existing?.id || (crypto.randomUUID?.() || 'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2));
     form.onsubmit=async event=>{
       event.preventDefault();
@@ -320,7 +364,8 @@
       if (version===noteVersion && selectedId===song.id) $('note-status').textContent='Saved';
     } catch {if (selectedId===song.id) $('note-status').textContent='Save failed';}
   };
-  $('pinned-songs').onclick = event => {const btn=event.target.closest('[data-song]');if (btn) selectSong(btn.dataset.song);};
+  $('pinned-songs').onclick = event => {const btn=event.target.closest('[data-song]');if (btn) showShelf(btn.dataset.song);};
+  $('switch-record').onclick=()=>showShelf();
   $('log-practice').onclick=()=>sessionForm();
   $('song-menu').onclick=showOptions;$('upload').onclick=openImport;
   $('daily-goal').onclick=editGoal;$('backups').onclick=backups;$('mobile-backups').onclick=backups;
