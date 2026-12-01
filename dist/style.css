@@ -1,6 +1,6 @@
-@font-face{font-family:"DM Sans";src:url("assets/dm-sans.woff") format("woff");font-weight:100 1000;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url("assets/instrument-sans.woff") format("woff");font-weight:400 700;font-display:swap}
 @font-face{font-family:"Instrument Serif";src:url("assets/instrument-serif.woff") format("woff");font-weight:400;font-display:swap}
-:root{color-scheme:dark;--body:#131411;--sidebar:#171815;--panel:#1c1d1a;--border:#34362f;--muted:#a0a29a;--ink:#f4f4ee;--lime:#c3f77b;--side:224px;--tab-paper:#191a17;font-family:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-synthesis:none}
+:root{color-scheme:dark;--body:#131411;--sidebar:#171815;--panel:#1c1d1a;--border:#34362f;--muted:#a0a29a;--ink:#f4f4ee;--lime:#c3f77b;--side:224px;--tab-paper:#191a17;font-family:"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-synthesis:none}
 *{box-sizing:border-box}
 body{margin:0;background:var(--body);color:var(--ink);font-size:16px;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}button,a,input,select,textarea{-webkit-tap-highlight-color:transparent;font:inherit}button,a{touch-action:manipulation}button{color:inherit;cursor:pointer}button{border:0}button:disabled{cursor:default}a{color:inherit;text-decoration:none}
@@ -18,7 +18,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .primary-nav a:hover,.pin-item:hover{background:#24251f;color:var(--ink)}
 .primary-nav a[aria-current="page"]{background:#2c3322;color:var(--lime)}
 .primary-nav svg{width:18px;height:18px;stroke-width:1.65}
-.nav-count{margin-left:auto;font:600 .72rem "DM Sans",sans-serif;background:#282a24;border:1px solid #363930;border-radius:5px;min-width:20px;text-align:center;line-height:18px;color:#c1c3ba}
+.nav-count{margin-left:auto;font:600 .72rem "Instrument Sans",sans-serif;background:#282a24;border:1px solid #363930;border-radius:5px;min-width:20px;text-align:center;line-height:18px;color:#c1c3ba}
 .pinned-group{border-top:1px solid #30322b;margin:25px 4px 26px;padding-top:26px}.pinned-group .side-label{padding:0 8px;margin-bottom:13px}.pinned-group .side-label svg{width:13px;height:13px}
 .pin-item{background:none;display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px;border-radius:6px;min-height:46px;font-size:.84rem;font-weight:500;color:#d5d7cf}.pin-item>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pin-item.selected{color:#edf0e7}
 .art-tile{flex:none;width:31px;height:33px;display:block;border-radius:5px;border:1px solid #ffffff18;background-color:#49452f;position:relative;overflow:hidden}
