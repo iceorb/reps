@@ -15,6 +15,8 @@ struct TabScoreView: View {
     var zoom: CGFloat = 1
     var paper: Color = Theme.tabPaper
     var annotationSong: Song?
+    var inkTool: TabInkTool?
+    @Environment(LibraryStore.self) private var store
     @State private var draft: SongAnnotation?
     @Environment(\.layoutClass) private var layoutClass
 
@@ -37,9 +39,15 @@ struct TabScoreView: View {
                     case .system(let system):
                         let position = positions[offset]
                         let bars = position.firstBar...(position.firstBar + system.barColumns.count)
+                        let key = annotationSong?.inkKey(section: section, firstBar: position.firstBar)
                         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                             TabSystemView(system: system, index: position.ordinal, count: count, selected: selected,
-                                          zoom: zoom, paper: paper, firstBar: position.firstBar, onBarTap: annotationSong.map { song in
+                                          zoom: zoom, paper: paper, firstBar: position.firstBar,
+                                          inkData: key.flatMap { annotationSong?.staffInk?[$0] },
+                                          inkTool: inkTool, saveInk: { data in
+                                guard let key, let id = annotationSong?.id else { return }
+                                store.updateSong(id) { $0.setStaffInk(data, for: key) }
+                            }, onBarTap: annotationSong.map { song in
                                 { bar in
                                     guard let name = song.annotationSections[safe: section] else { return }
                                     draft = SongAnnotation(sectionName: name, sectionIndex: section, bar: position.firstBar + bar, text: "")
@@ -91,6 +99,7 @@ struct ContinuousSongSheet: View {
     var zoom: CGFloat = 1
     var jumpRequest = 0
     @State private var followsPlayback = true
+    @State private var inkSection: Int?
     @Environment(PracticePlayback.self) private var playback
     @Environment(LibraryStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -130,7 +139,7 @@ struct ContinuousSongSheet: View {
                 if playing { followsPlayback = true }
             }
             .onChange(of: playback.activeSystem) { _, system in
-                guard followsPlayback, let system else { return }
+                guard followsPlayback, inkSection == nil, let system else { return }
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
                     proxy.scrollTo(TabSystemID(section: index, index: system), anchor: .center)
                 }
@@ -172,7 +181,7 @@ struct ContinuousSongSheet: View {
                     .accessibilityLabel(playing ? "Stop \(name)" : "Play \(name)")
                 }
             }
-            SectionNotation(song: song, sectionIndex: index, score: prepared.score, style: expanded ? .body : .footnote, zoom: zoom)
+            SectionNotation(song: song, sectionIndex: index, score: prepared.score, inkSection: $inkSection, style: expanded ? .body : .footnote, zoom: zoom)
         }
     }
 }

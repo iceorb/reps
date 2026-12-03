@@ -181,6 +181,9 @@ struct TabSystemView: View {
     var zoom: CGFloat = 1
     var paper: Color = Theme.tabPaper
     var firstBar: Int = 1
+    var inkData: StaffDrawing?
+    var inkTool: TabInkTool?
+    var saveInk: (StaffDrawing?) -> Void = { _ in }
     var onBarTap: ((Int) -> Void)?
 
     @Environment(PracticePlayback.self) private var playback
@@ -207,6 +210,7 @@ struct TabSystemView: View {
     var body: some View {
         let scale = scale
         let isActive = selected && playback.activeSystem == index
+        let followsCursor = isActive && inkTool == nil
         ScrollView(.horizontal) {
             StaffCanvas(system: system, scale: scale, paper: paper)
                 .equatable()
@@ -220,7 +224,14 @@ struct TabSystemView: View {
                     max(length, StaffGeometry.minWidth(of: system, scale: scale))
                 }
                 .overlay {
-                    if let onBarTap {
+                    if inkTool != nil || inkData != nil {
+                        StaffInk(drawing: inkData, tool: inkTool, save: saveInk)
+                            .padding(.leading, PracticeMetrics.Staff.gutter * scale)
+                            .padding(.trailing, Theme.Stroke.hairline)
+                            .allowsHitTesting(inkTool != nil)
+                            .accessibilityHidden(true)
+                    }
+                    if inkTool == nil, let onBarTap {
                         GeometryReader { proxy in
                             Color.clear.contentShape(Rectangle()).onTapGesture { point in
                                 let gutter = PracticeMetrics.Staff.gutter * scale
@@ -252,8 +263,8 @@ struct TabSystemView: View {
         }
         .mask { edgeFades }
         .animation(.easeOut(duration: 0.2), value: overflow)
-        .task(id: isActive) {
-            if isActive {
+        .task(id: followsCursor) {
+            if followsCursor {
                 lingers = true
                 await followCursor(scale: scale)
             } else if lingers {
@@ -270,7 +281,7 @@ struct TabSystemView: View {
     }
 
     @ViewBuilder private var barNoteActions: some View {
-        if let onBarTap {
+        if inkTool == nil, let onBarTap {
             ForEach(0...system.barColumns.count, id: \.self) { offset in
                 Button("Add note to bar \(firstBar + offset)", systemImage: "square.and.pencil") {
                     onBarTap(offset)

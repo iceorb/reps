@@ -6,6 +6,13 @@ struct TabSection: Codable, Hashable, Sendable {
     var text: String
 }
 
+/// PencilKit stroke data and the size of the staff body when its first mark was made.
+struct StaffDrawing: Codable, Hashable, Sendable {
+    var data: Data
+    var width: Double
+    var height: Double
+}
+
 enum SongKind: String, Codable, Sendable {
     case text
     case pdf
@@ -33,6 +40,7 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
     var meter: String
     var notes: String?
     var annotations: [SongAnnotation]?
+    var staffInk: [String: StaffDrawing]?
     var difficulty: String?
     var playingStyle: String?
     var pinned: Bool?
@@ -48,7 +56,7 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
     var updatedAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, artist, sections, tuning, capo, bpm, meter, notes, annotations, difficulty, playingStyle, pinned, libraryOrder
+        case id, title, artist, sections, tuning, capo, bpm, meter, notes, annotations, staffInk, difficulty, playingStyle, pinned, libraryOrder
         case lastSection, fileName, recognizedText, catalogVersion, arrangementRevision, createdAt, updatedAt
         case kind = "type"
     }
@@ -79,6 +87,7 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
         meter = (try? c.decodeIfPresent(String.self, forKey: .meter)) ?? Song.defaultMeter
         notes = try? c.decodeIfPresent(String.self, forKey: .notes)
         annotations = (try? c.decode([DecodedAnnotation].self, forKey: .annotations))?.compactMap(\.value)
+        staffInk = try? c.decodeIfPresent([String: StaffDrawing].self, forKey: .staffInk)
         difficulty = try? c.decodeIfPresent(String.self, forKey: .difficulty)
         playingStyle = try? c.decodeIfPresent(String.self, forKey: .playingStyle)
         pinned = try? c.decodeIfPresent(Bool.self, forKey: .pinned)
@@ -90,6 +99,23 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
         arrangementRevision = c.decodeLenientInt(forKey: .arrangementRevision)
         createdAt = try? c.decodeIfPresent(Date.self, forKey: .createdAt)
         updatedAt = try? c.decodeIfPresent(Date.self, forKey: .updatedAt)
+    }
+
+    /// Section titles survive reordering. The occurrence distinguishes repeated section names.
+    func inkKey(section: Int, firstBar: Int) -> String {
+        let name = sections[section].name
+        let occurrence = sections.prefix(section).filter { $0.name == name }.count
+        return "\(occurrence)/\(firstBar)/\(name)"
+    }
+
+    mutating func setStaffInk(_ drawing: StaffDrawing?, for key: String) {
+        if let drawing {
+            if staffInk == nil { staffInk = [:] }
+            staffInk?[key] = drawing
+        } else {
+            staffInk?.removeValue(forKey: key)
+            if staffInk?.isEmpty == true { staffInk = nil }
+        }
     }
 
     var isPinned: Bool { pinned ?? Song.defaultPinnedIDs.contains(id) }

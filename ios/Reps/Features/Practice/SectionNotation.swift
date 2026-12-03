@@ -5,6 +5,8 @@ struct SectionNotation: View {
     let song: Song
     let sectionIndex: Int
     let score: TabScore
+    @Binding var inkSection: Int?
+    @State private var inkTool = TabInkTool.pen
     var style: UIFont.TextStyle = .footnote
     var zoom: CGFloat = 1
 
@@ -21,6 +23,9 @@ struct SectionNotation: View {
                     Text(score.systems.isEmpty ? "Original" : "Guitar tab").tag(true)
                 }
                 .pickerStyle(.segmented)
+            }
+            if UIDevice.current.userInterfaceIdiom == .pad, !score.systems.isEmpty {
+                pencilControls
             }
             if let chart, !showsTab {
                 ChordSheetView(sheet: chart)
@@ -39,7 +44,7 @@ struct SectionNotation: View {
                         .repsText(.caption).foregroundStyle(Theme.muted)
                 }
                 TabScoreView(score: tab, section: sectionIndex, selected: sectionIndex == song.currentSectionIndex,
-                             zoom: zoom, annotationSong: song)
+                             zoom: zoom, annotationSong: song, inkTool: inkSection == sectionIndex ? inkTool : nil)
             }
             if sectionIndex == song.currentSectionIndex, let url = StarterCatalog.referencePDF(for: song) {
                 Button(song.id == "about-you-the-1975" ? "Open video tab screenshots" : "Open original score (PDF)", systemImage: "doc.richtext") { opensPDF = true }
@@ -50,6 +55,33 @@ struct SectionNotation: View {
             SectionAnnotationsView(song: song, sectionIndex: sectionIndex, inlineBarCount: inlineBars)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: showsTab) { _, visible in
+            if !visible && inkSection == sectionIndex { inkSection = nil }
+        }
+    }
+
+    @ViewBuilder private var pencilControls: some View {
+        if inkSection == sectionIndex {
+            HStack {
+                Picker("Apple Pencil tool", selection: $inkTool) {
+                    Label("Pen", systemImage: "pencil.tip").tag(TabInkTool.pen)
+                    Label("Eraser", systemImage: "eraser").tag(TabInkTool.eraser)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 220)
+                Button("Done") { inkSection = nil }
+                    .buttonStyle(.repsPlain)
+                    .accessibilityLabel("Finish handwriting")
+            }
+        } else {
+            Button("Write on tab", systemImage: "pencil.tip") {
+                showsTab = true
+                inkTool = .pen
+                inkSection = sectionIndex
+            }
+            .buttonStyle(.repsPlain)
+            .accessibilityHint("Write directly on the strings with Apple Pencil.")
+        }
     }
 }
 
