@@ -34,7 +34,7 @@ struct ShelfToolbar: View {
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .focused(searching)
-                .accessibilityLabel("Search songs or artists")
+                .accessibilityLabel("Search songs, artists, difficulty or playing style")
             if !query.isEmpty {
                 Button {
                     query = ""
@@ -146,6 +146,7 @@ struct ShelfActionBar: View {
                 if let artist = song.artist, !artist.isEmpty {
                     Text(artist).repsText(.callout).foregroundStyle(Theme.muted).lineLimit(1)
                 }
+                ArrangementRatingView(rating: song.arrangementRating)
             }
             .fixedSize(horizontal: false, vertical: true)
             .id(song.id)

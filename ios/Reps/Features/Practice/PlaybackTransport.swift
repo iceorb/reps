@@ -30,11 +30,11 @@ struct PlaybackTransport: View {
                         HStack(spacing: Theme.Spacing.s + 2) {
                             PlayButton()
                             Spacer(minLength: Theme.Spacing.s)
-                            options
+                            HStack(spacing: M.optionGap) { options }.fixedSize()
                         }
                         VStack(alignment: .leading, spacing: 0) {
                             PlayButton()
-                            options
+                            FlowLayout(spacing: M.optionGap, lineSpacing: 0) { options }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -48,14 +48,27 @@ struct PlaybackTransport: View {
         .animation(.easeInOut(duration: 0.2), value: playback.unavailable)
     }
 
-    private var options: some View {
-        HStack(spacing: M.optionGap) {
-            LoopButton()
-            Rectangle().fill(Theme.track).frame(width: Theme.Stroke.hairline, height: M.dividerHeight)
-            SpeedMenu()
+    @ViewBuilder private var options: some View {
+        LoopButton()
+        SpeedMenu()
+        Menu {
+            Picker("Guitar tone", selection: Binding(get: { playback.tone }, set: {
+                Haptics.shared.select()
+                playback.setTone($0)
+            })) {
+                ForEach(GuitarTone.allCases, id: \.self) { tone in
+                    Text(tone.rawValue).tag(tone)
+                }
+            }
+        } label: {
+            HStack(spacing: Theme.Spacing.xs) {
+                Text(playback.tone.rawValue).repsText(.caption).foregroundStyle(Theme.ink)
+                RepsIconView(.chevron, size: M.chevron).foregroundStyle(Theme.muted)
+            }
+            .frame(minHeight: Theme.Size.minTouch)
         }
-        // Never squeezed: when the row is too narrow, the options drop under the play button.
-        .fixedSize()
+        .accessibilityLabel("Guitar tone")
+        .accessibilityValue(playback.tone.rawValue)
     }
 }
 
@@ -183,8 +196,11 @@ struct SpeedMenu: View {
     @Environment(PracticePlayback.self) private var playback
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static func label(_ speed: Double) -> String {
-        speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
+    @State private var editingTempo = false
+    @State private var enteredTempo = ""
+
+    private func label(_ speed: Double) -> String {
+        "\(Int((Double(playback.baseBPM) * speed).rounded())) BPM · " + speed.formatted(.number.precision(.fractionLength(0...2))) + "×"
     }
 
     var body: some View {
@@ -195,13 +211,17 @@ struct SpeedMenu: View {
                 Haptics.shared.select()
                 playback.setSpeed(value)
             })) {
-                ForEach(TabPlayer.speeds, id: \.self) { value in
-                    Text(Self.label(value)).tag(value)
+                ForEach(Array(Set(TabPlayer.speeds + [speed])).sorted(), id: \.self) { value in
+                    Text(label(value)).tag(value)
                 }
+            }
+            Button("Set BPM…") {
+                enteredTempo = String(Int((Double(playback.baseBPM) * speed).rounded()))
+                editingTempo = true
             }
         } label: {
             HStack(spacing: Theme.Spacing.xs) {
-                Text(Self.label(speed))
+                Text(label(speed))
                     .repsText(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Theme.ink)
@@ -212,7 +232,19 @@ struct SpeedMenu: View {
             .frame(minWidth: Theme.Size.minTouch, minHeight: Theme.Size.minTouch)
             .contentShape(Rectangle())
         }
+        .alert("Section tempo", isPresented: $editingTempo) {
+            TextField("BPM", text: $enteredTempo).keyboardType(.numberPad)
+            Button("Cancel", role: .cancel) {}
+            Button("Apply") {
+                if let bpm = Int(enteredTempo), (20...350).contains(bpm) {
+                    playback.setSpeed(Double(bpm) / Double(max(1, playback.baseBPM)))
+                }
+            }
+            .disabled(!(20...350).contains(Int(enteredTempo) ?? 0))
+        } message: {
+            Text("Enter a tempo from 20 to 350 BPM.")
+        }
         .accessibilityLabel("Playback speed")
-        .accessibilityValue(Self.label(speed))
+        .accessibilityValue(label(speed))
     }
 }

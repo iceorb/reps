@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="collection.css">
 <link rel="stylesheet" href="stage.css">
 <script defer src="pattern.js"></script><script defer src="artwork.js"></script><script defer src="icons.js"></script><script defer src="fingerings.js"></script><script defer src="tabs.js"></script><script defer src="chord-reader.js"></script><script defer src="library-store.js"></script>
-<script defer src="import-dialog.js"></script><script defer src="playback.js"></script><script defer src="practice-tools.js"></script>
+<script defer src="import-dialog.js"></script><script defer src="backing-video.js"></script><script defer src="playback.js"></script><script defer src="practice-tools.js"></script>
 <script defer src="browse.js"></script><script defer src="app.js"></script>
 </head>
 <body>
@@ -58,7 +58,7 @@
     <section class="song-banner" aria-labelledby="current-title">
       <div class="song-art"></div>
       <div class="song-info"><div class="song-kicker"><span class="mini-bars"><b></b><b></b><b></b><b></b></span>On the stand</div>
-      <h2 id="current-title"></h2><p id="current-artist"></p><button type="button" class="switch-record" id="switch-record">Choose another song</button><div id="song-meta" class="song-meta"></div></div>
+      <h2 id="current-title"></h2><p id="current-artist"></p><p id="current-rating" hidden></p><button type="button" class="switch-record" id="switch-record">Choose another song</button><div id="song-meta" class="song-meta"></div></div>
       <a id="record-cover" class="record-cover" target="_blank" rel="noopener" hidden></a>
       <button id="song-menu" class="song-menu icon-button" aria-label="Song options" aria-haspopup="dialog"><i data-icon="more"></i></button>
     </section>
@@ -72,6 +72,15 @@
             <div id="reader-transport"></div><section id="chord-fingerings" hidden></section><div id="arrangement-info" hidden></div>
           </section>
         </div>
+        <section id="backing-video" class="card">
+          <div class="card-header"><h2>Backing video</h2></div>
+          <div class="backing-actions"><button type="button" data-performance hidden>Play tutorial</button><label>Choose video <input type="file" accept="video/*"></label></div>
+          <div class="backing-embed"></div>
+          <div class="backing-local" hidden><video controls playsinline preload="metadata"></video>
+            <label>Estimated BPM <input type="number" required step="1"></label>
+            <button type="button" data-reset>Original tempo</button><button type="button" data-close>Remove video</button>
+          </div><small role="status"></small>
+        </section>
         <section class="notes-card card"><div class="card-header"><h2><i data-icon="note"></i>Practice notes</h2><span id="note-status" aria-live="polite"></span></div>
         <label class="sr-only" for="song-notes">Notes for the current song</label><textarea id="song-notes" rows="2" placeholder="What do you want to work on next?"></textarea></section>
       </div>

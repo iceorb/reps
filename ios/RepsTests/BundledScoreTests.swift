@@ -16,7 +16,7 @@ struct BundledScoreTests {
         let upgraded = LibraryStore(directory: folder)
         #expect(upgraded.song(id: "hey-jude-the-beatles")?.notes == "My practice notes")
         #expect(upgraded.song(id: "greensleeves") == nil)
-        for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6)] {
+        for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6), ("about-you-the-1975", 2)] {
             let song = try #require(upgraded.song(id: id))
             let url = try #require(StarterCatalog.referencePDF(for: song))
             #expect(PDFDocument(url: url)?.pageCount == pages)
@@ -24,6 +24,17 @@ struct BundledScoreTests {
         }
         upgraded.deleteSong(id: "seasons-wave-to-earth")
         #expect(LibraryStore(directory: folder).song(id: "seasons-wave-to-earth") == nil)
+    }
+
+    @Test func fingerstyleExcerptsPlayAtTheWrittenCapo() throws {
+        let song = try #require(StarterCatalog.seeds().first { $0.id == "about-you-the-1975" })
+        #expect(song.capo == 2 && song.bpm == 96)
+        let parts = try song.sections.map {
+            try PlaybackScore.read(systems: TabReader.score($0.text).playbackSystems, tuning: song.tuning, capo: song.capo).get()
+        }
+        #expect(parts.map { $0.bars.count } == [1, 8, 1, 4, 8, 3])
+        #expect(parts[0].events.map { $0.notes.first?.pitch } == [62, 64, 66, 62, 64, 66, 64, 66])
+        #expect(parts[4].events.flatMap(\.notes).allSatisfy { $0.pitch <= 69 })
     }
 
     @Test func seasonsOpensWithTwoSinglePlucksAfterTheRest() throws {

@@ -50,6 +50,7 @@ struct SongBanner: View {
                         .repsText(.body)
                         .foregroundStyle(Theme.muted)
                         .lineLimit(2)
+                    ArrangementRatingView(rating: song.arrangementRating)
                     if playsHere, music.failed {
                         Text("Couldn’t reach Spotify. Tap to retry.")
                             .repsText(.caption)

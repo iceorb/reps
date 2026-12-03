@@ -1,0 +1,14 @@
+{
+  "difficulties": ["Beginner", "Late beginner", "Intermediate", "Upper intermediate", "Advanced"],
+  "playingStyles": ["Fingerstyle solo", "Lead solo", "Chord melody", "Fingerpicked accompaniment", "Strummed accompaniment", "Rhythm guitar"],
+  "songs": {
+    "greensleeves": {"difficulty": "Late beginner", "playingStyle": "Fingerstyle solo"},
+    "ode-to-joy": {"difficulty": "Beginner", "playingStyle": "Lead solo"},
+    "ive-seen-it-olivia-dean": {"difficulty": "Upper intermediate", "playingStyle": "Fingerpicked accompaniment"},
+    "hey-jude-the-beatles": {"difficulty": "Late beginner", "playingStyle": "Strummed accompaniment"},
+    "watchtower-jimi-hendrix": {"difficulty": "Late beginner", "playingStyle": "Rhythm guitar"},
+    "seasons-wave-to-earth": {"difficulty": "Intermediate", "playingStyle": "Chord melody"},
+    "kilby-girl-the-backseat-lovers": {"difficulty": "Upper intermediate", "playingStyle": "Rhythm guitar"},
+    "about-you-the-1975": {"difficulty": "Intermediate", "playingStyle": "Fingerstyle solo"}
+  }
+}

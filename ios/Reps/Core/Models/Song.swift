@@ -32,6 +32,8 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
     var bpm: Int
     var meter: String
     var notes: String?
+    var difficulty: String?
+    var playingStyle: String?
     var pinned: Bool?
     var libraryOrder: Double
     var lastSection: Int?
@@ -45,7 +47,7 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
     var updatedAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, artist, sections, tuning, capo, bpm, meter, notes, pinned, libraryOrder
+        case id, title, artist, sections, tuning, capo, bpm, meter, notes, difficulty, playingStyle, pinned, libraryOrder
         case lastSection, fileName, recognizedText, catalogVersion, arrangementRevision, createdAt, updatedAt
         case kind = "type"
     }
@@ -75,6 +77,8 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
         bpm = c.decodeLenientInt(forKey: .bpm) ?? Song.defaultBPM
         meter = (try? c.decodeIfPresent(String.self, forKey: .meter)) ?? Song.defaultMeter
         notes = try? c.decodeIfPresent(String.self, forKey: .notes)
+        difficulty = try? c.decodeIfPresent(String.self, forKey: .difficulty)
+        playingStyle = try? c.decodeIfPresent(String.self, forKey: .playingStyle)
         pinned = try? c.decodeIfPresent(Bool.self, forKey: .pinned)
         libraryOrder = c.decodeLenientDouble(forKey: .libraryOrder) ?? Date().timeIntervalSince1970 * 1000
         lastSection = c.decodeLenientInt(forKey: .lastSection)

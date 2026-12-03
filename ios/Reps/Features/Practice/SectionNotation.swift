@@ -36,7 +36,7 @@ struct SectionNotation: View {
                 TabScoreView(score: tab, zoom: zoom)
             }
             if let url = StarterCatalog.referencePDF(for: song) {
-                Button("Open original score (PDF)", systemImage: "doc.richtext") { opensPDF = true }
+                Button(song.id == "about-you-the-1975" ? "Open video tab screenshots" : "Open original score (PDF)", systemImage: "doc.richtext") { opensPDF = true }
                     .buttonStyle(.repsPlain)
                     .fullScreenCover(isPresented: $opensPDF) { TabDocumentViewer(url: url, title: song.title) }
             }

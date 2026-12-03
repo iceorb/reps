@@ -53,7 +53,7 @@ struct TabTests {
     @Test func starterSeedsParseIntoSystems() {
         let seeds = StarterCatalog.seeds()
         #expect(seeds.map(\.id) == ["greensleeves", "ode-to-joy", "ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
-                                    "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers"])
+                                    "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers", "about-you-the-1975"])
         for song in seeds {
             for section in song.sections {
                 let score = TabReader.score(section.text)
@@ -142,5 +142,34 @@ struct MetronomeTempoTests {
         #expect(engine.bpm == 74)
         engine.tap(at: 3)
         #expect(engine.bpm == 60)
+    }
+}
+
+struct GuitarToneTests {
+    @Test func preferencesFollowTheSong() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let title = "about-you-the-1975"
+        #expect(GuitarTone.preferred(for: title, defaults: defaults) == .fingerstyle)
+        #expect(GuitarTone.preferred(for: "other", defaults: defaults) == .acoustic)
+        GuitarTone.electricLead.save(for: title, defaults: defaults)
+        #expect(GuitarTone.preferred(for: title, defaults: defaults) == .electricLead)
+        #expect(GuitarTone.preferred(for: "other", defaults: defaults) == .acoustic)
+        defaults.set("obsolete", forKey: "practice.guitarTone." + title)
+        #expect(GuitarTone.preferred(for: title, defaults: defaults) == .fingerstyle)
+    }
+
+    @Test func tonesKeepTheAcousticSignalAndShapeTheOtherAttacks() {
+        var acoustic = GuitarToneFilter(tone: .acoustic)
+        var fingerstyle = GuitarToneFilter(tone: .fingerstyle)
+        var lead = GuitarToneFilter(tone: .electricLead)
+        #expect(acoustic.process(-0.8) == -0.8)
+        #expect(fingerstyle.process(1) < 0.005)
+        let soft = (0..<480).map { _ in fingerstyle.process(1) }
+        #expect(soft.last! > 0.99)
+        let driven = (0..<480).map { _ in lead.process(1) }
+        #expect(driven.last! > 0.25 && driven.last! <= 0.33)
+        #expect(GuitarTone.fingerstyle.stringSpacing < GuitarTone.acoustic.stringSpacing)
     }
 }

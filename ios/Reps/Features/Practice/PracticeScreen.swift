@@ -59,6 +59,7 @@ struct PracticeScreen: View {
                         .zIndex(1)
                         TabViewerCard(song: song)
                             .id(Anchor.viewer)
+                        BackingVideoCard(song: song)
                         NotesCard(song: song) {
                             withAnimation(reduceMotion ? nil : Theme.Motion.reflow) { proxy.scrollTo(Anchor.notes, anchor: .bottom) }
                         }

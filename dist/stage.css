@@ -119,3 +119,23 @@ body[data-view=library] #scene-host .cd-stage { height:clamp(340px,60svh,840px) 
 .with-scene .case-spine-caption small { display:none; }
 .case-actions .bv-icon-button { width:44px; height:44px; display:grid; place-items:center; padding:0; }
 .case-actions .bv-icon-button[aria-pressed=true] { color:#fff; border-color:#aaa; }
+
+:is(#current-rating, .case-rating):not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .5rem;
+  margin-top: .25rem;
+  font-size: .81rem;
+  line-height: 1.3;
+}
+.rating-level { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 7px; border-radius: 5px; background: #232323; }
+.rating-level > span:last-child { font: inherit; color: var(--ink); }
+.rating-meter { display: inline-flex; align-items: flex-end; flex: none; gap: 2px; }
+.rating-meter i { display: block; width: 3px; height: 5px; border-radius: 1px; background: #555; }
+.rating-meter i:nth-child(2) { height: 7px; }
+.rating-meter i:nth-child(3) { height: 9px; }
+.rating-meter i:nth-child(4) { height: 11px; }
+.rating-meter i:nth-child(5) { height: 13px; }
+.rating-meter .filled { background: var(--ink); }
+.rating-style { color: var(--muted); overflow-wrap: anywhere; }

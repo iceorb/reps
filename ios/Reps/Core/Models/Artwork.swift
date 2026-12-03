@@ -24,6 +24,9 @@ struct Artwork: Hashable, Sendable {
         "seasons-wave-to-earth": Artwork(
             assetName: "cover-seasons-wave-to-earth", album: "summer flows 0.02 - EP", artist: "wave to earth",
             url: URL(string: "https://open.spotify.com/track/0aVd7QiY8BstysHb62c5Fi")!),
+        "about-you-the-1975": Artwork(
+            assetName: "cover-about-you-the-1975", album: "Being Funny In A Foreign Language", artist: "The 1975",
+            url: URL(string: "https://open.spotify.com/track/1fDFHXcykq4iw8Gg7s5hG9")!),
         "kilby-girl-the-backseat-lovers": Artwork(
             assetName: "cover-kilby-girl-the-backseat-lovers", album: "When We Were Friends", artist: "The Backseat Lovers",
             url: URL(string: "https://open.spotify.com/track/1170VohRSx6GwE6QDCHPPH")!),
@@ -35,7 +38,7 @@ struct Artwork: Hashable, Sendable {
     /// "Simplified guitar accompaniment · Hear the recording" links (web `drawScore`).
     static let recordingTracks: [String: URL] = catalog.filter { id, _ in
         ["ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
-         "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers"].contains(id)
+         "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers", "about-you-the-1975"].contains(id)
     }.mapValues(\.url)
 
     /// Spotify search for a song with no known recording.

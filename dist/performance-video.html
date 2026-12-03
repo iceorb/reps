@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>About You · Oby Robiin</title>
+<style>
+  :root { color-scheme: dark; font: 14px system-ui; background: #161616; color: #eee; }
+  body { margin: 0; }
+  #player { display: block; width: 100%; height: calc(100vh - 48px); min-height: 200px; border: 0; }
+  footer { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px; }
+  a { color: inherit; } select { font: inherit; }
+</style>
+<div id="player"></div>
+<footer>
+  <select disabled aria-label="Estimated video tempo"><option>96 BPM · 1×</option></select>
+  <a href="https://www.youtube.com/watch?v=SEWxRS8Hd8k" target="_blank" rel="noopener">Open on YouTube ↗</a>
+</footer>
+<script>
+  const originalBPM = 96;
+  const tempo = document.querySelector('select');
+  function onYouTubeIframeAPIReady() {
+    function showRates(player) {
+      const rates = player.getAvailablePlaybackRates();
+      if (!rates.length) return;
+      tempo.replaceChildren(...rates.map(rate => new Option(Math.round(originalBPM * rate) + ' BPM · ' + rate + '×', rate)));
+      tempo.value = player.getPlaybackRate();
+      tempo.disabled = rates.length < 2;
+    }
+    new YT.Player('player', {
+      videoId: 'SEWxRS8Hd8k',
+      playerVars: {playsinline: 1},
+      events: {
+        onReady({target}) {
+          showRates(target);
+          tempo.onchange = () => target.setPlaybackRate(Number(tempo.value));
+        },
+        onStateChange({data, target}) { if (data === YT.PlayerState.PLAYING) showRates(target); },
+        onPlaybackRateChange(event) { tempo.value = event.data; }
+      }
+    });
+  }
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</html>

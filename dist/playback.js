@@ -11,6 +11,16 @@
   };
   const svg = name => '<svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
   let current = null;
+  const tones = ['Acoustic', 'Fingerstyle', 'Electric lead'];
+  const tonePreferences = new Map();
+
+  function preferredTone(songId) {
+    let tone = tonePreferences.get(songId);
+    if (!tone) {
+      try { tone = localStorage.getItem('fr.guitar-tone.' + songId); } catch {}
+    }
+    return tones.includes(tone) ? tone : songId === 'about-you-the-1975' ? 'Fingerstyle' : 'Acoustic';
+  }
 
   function readScore(song, scoreElement) {
     if (!scoreElement || song.type !== 'text') {
@@ -99,31 +109,65 @@
     voice.source.stop(when + decay * 7);
   }
 
+  let driveCurve;
+  function toneNodes(ctx, tone, when) {
+    if (tone === 'Acoustic') return [];
+    const nodes = [];
+    const lead = tone === 'Electric lead';
+    if (lead) {
+      // The preamp adds harmonics before the guitar speaker rolls off high frequencies.
+      if (!driveCurve) {
+        driveCurve = Float32Array.from({length: 4097}, (_, i) => .33 * Math.tanh(6 * (2 * i / 4096 - 1)));
+      }
+      const drive = ctx.createWaveShaper();
+      drive.curve = driveCurve;
+      nodes.push(drive);
+    }
+    const cutoff = lead ? 2700 : 3400;
+    const pole = Math.exp(-2 * Math.PI * cutoff / ctx.sampleRate);
+    nodes.push(ctx.createIIRFilter([1 - pole], [1, -pole]));
+    if (!lead) {
+      const attack = ctx.createGain();
+      attack.gain.setValueAtTime(0, when);
+      attack.gain.linearRampToValueAtTime(1, when + .008);
+      nodes.push(attack);
+    }
+    return nodes;
+  }
+
   function pluck(player, note, when, level) {
     const ctx = player.context;
     const previous = player.strings[note.string];
     if (previous) release(previous, when, .009);
     const gain = ctx.createGain();
+    gain.gain.value = level * .60;
+    const nodes = toneNodes(ctx, player.tone, when);
     let source;
     if (player.bank) {
       const slot = Math.min(11, Math.max(0, Math.round((note.pitch - 40) / 3)));
       source = ctx.createBufferSource();
       source.buffer = player.bank;
       source.playbackRate.value = 2 ** ((note.pitch - 40 - slot * 3) / 12);
-      gain.gain.value = level * .60;
-      source.connect(gain);
-      source.start(when, slot * 4, 3.95);
+      const skip = player.tone === 'Acoustic' ? 0 : .015;
+      source.start(when, slot * 4 + skip, 3.95 - skip);
     } else {
       source = ctx.createOscillator();
       source.type = 'triangle';
       source.frequency.value = 440 * 2 ** ((note.pitch - 69) / 12);
-      gain.gain.setValueAtTime(.0001, when);
-      gain.gain.exponentialRampToValueAtTime(.12 * level, when + .005);
-      gain.gain.exponentialRampToValueAtTime(.0001, when + 1.5);
-      source.connect(gain);
+      const envelope = ctx.createGain();
+      envelope.gain.setValueAtTime(.0001, when);
+      envelope.gain.exponentialRampToValueAtTime(.20, when + .005);
+      envelope.gain.exponentialRampToValueAtTime(.0001, when + 1.5);
+      nodes.unshift(envelope);
       source.start(when);
       source.stop(when + 1.51);
     }
+    let previousNode = source;
+    for (const node of nodes) {
+      previousNode.connect(node);
+      previousNode = node;
+    }
+    previousNode.connect(gain);
     gain.connect(player.output);
     const voice = {source, gain};
     player.strings[note.string] = voice;
@@ -132,6 +176,7 @@
       player.voices.delete(voice);
       if (player.strings[note.string] === voice) delete player.strings[note.string];
       source.disconnect();
+      for (const node of nodes) node.disconnect();
       gain.disconnect();
     };
   }
@@ -205,9 +250,9 @@
           });
         }
         const level = (event.at % 1 === 0 ? 1 : .87) / Math.sqrt(event.notes.length);
-        // A downstroke brushes the bass strings first; single notes stay on the grid.
+        const stringSpacing = player.tone === 'Fingerstyle' ? .0015 : .008;
         [...event.notes].reverse().forEach((note, i) =>
-          pluck(player, note, Math.max(now + .002, time) + i * .008, level));
+          pluck(player, note, Math.max(now + .002, time) + i * stringSpacing, level));
 
       }
       player.next++;
@@ -307,7 +352,7 @@
   function mount(container, {song, scoreElement, getBpm, notify}) {
     unmount();
     const player = current = {
-      song, container, getBpm, notify, strings: [], voices: new Set(), score: readScore(song, scoreElement),
+      song, container, getBpm, notify, tone: preferredTone(song.id), strings: [], voices: new Set(), score: readScore(song, scoreElement),
       controller: new AbortController(), playing: false, looping: false
     };
     if (player.score.reason) {
@@ -335,9 +380,68 @@
       return {seconds:Math.max(0,context.currentTime-player.originTime),bands};
     });
     player.playButton = container.querySelector('.fr-audio-play');
-    player.speed = container.querySelector('select');
+    player.speed = container.querySelector('.fr-audio-speed select');
+    const toneLabel = document.createElement('label');
+    toneLabel.className = 'fr-audio-tone';
+    toneLabel.innerHTML = '<select aria-label="Guitar tone"></select>' + svg('chevron');
+    const toneSelect = toneLabel.querySelector('select');
+    for (const tone of tones) toneSelect.add(new Option(tone, tone));
+    toneSelect.value = player.tone;
+    container.querySelector('.fr-audio-options').append(toneLabel);
+    const baseTempo = () => Number(player.getBpm?.()) || Number(song.bpm) || 90;
+    const speedMenu = player.speed;
+    const exact = new Option('Set BPM…', 'custom');
+    speedMenu.add(exact);
+    let activeRate = Number(speedMenu.value);
+    let customOption;
+    const tempoDialog = document.createElement('dialog');
+    tempoDialog.className = 'audio-tempo-dialog';
+    tempoDialog.setAttribute('aria-label', 'Section tempo');
+    tempoDialog.innerHTML = '<form><label>Section tempo (BPM)<input type="number" min="20" max="350" step="1" required inputmode="numeric"></label>' +
+      '<div><button type="button">Cancel</button><button type="submit">Apply</button></div></form>';
+    container.append(tempoDialog);
+    const bpmField = tempoDialog.querySelector('input');
+    function updateTempoLabels() {
+      for (const option of speedMenu.options) {
+        if (option === exact) continue;
+        const rate = Number(option.value);
+        option.textContent = Math.round(baseTempo() * rate) + ' BPM · ' + Number(rate.toFixed(2)) + '×';
+      }
+    }
+    updateTempoLabels();
+    const tempoEvents = {signal: player.controller.signal};
+    document.addEventListener('practice-tempo', updateTempoLabels, tempoEvents);
+    speedMenu.addEventListener('change', () => {
+      if (speedMenu.value !== exact.value) {
+        activeRate = Number(speedMenu.value);
+        return;
+      }
+      speedMenu.value = Array.from(speedMenu.options).find(option => Number(option.value) === activeRate).value;
+      bpmField.value = Math.round(baseTempo() * activeRate);
+      tempoDialog.showModal();
+      bpmField.select();
+    }, tempoEvents);
+    tempoDialog.querySelector('[type=button]').onclick = () => tempoDialog.close();
+    tempoDialog.querySelector('form').onsubmit = event => {
+      event.preventDefault();
+      customOption?.remove();
+      activeRate = bpmField.valueAsNumber / baseTempo();
+      let selected = Array.from(speedMenu.options).find(option => Number(option.value) === activeRate);
+      if (!selected) {
+        customOption = selected = new Option('', String(activeRate));
+        speedMenu.add(selected, exact);
+      }
+      speedMenu.value = selected.value;
+      updateTempoLabels();
+      tempoDialog.close();
+    };
     const loop = container.querySelector('.fr-audio-loop');
     const options = {signal: player.controller.signal};
+    toneSelect.addEventListener('change', () => {
+      player.tone = toneSelect.value;
+      tonePreferences.set(song.id, player.tone);
+      try { localStorage.setItem('fr.guitar-tone.' + song.id, player.tone); } catch {}
+    }, options);
     updateButton(player);
     player.playButton.addEventListener('click', () => togglePlay(player), options);
     loop.addEventListener('click', () => {

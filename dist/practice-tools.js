@@ -236,6 +236,7 @@
     const value = find('.pt-bpm');
     if (!value) return;
     value.value = String(bpm);
+    document.dispatchEvent(new Event('practice-tempo'));
     find('[data-pt="reset-tempo"]').disabled = bpm === songTempo();
     find('[data-pt="slower"]').disabled = bpm <= MIN_BPM;
     find('[data-pt="faster"]').disabled = bpm >= MAX_BPM;

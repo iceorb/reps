@@ -25,6 +25,7 @@ final class TabPlayer {
 
     private struct Transport {
         var running = false
+        var tone: GuitarTone = .acoustic
         var tempo: Double = 90
         var beats = 4
         var unit = 4
@@ -101,6 +102,10 @@ final class TabPlayer {
     func setSpeed(_ value: Double) {
         speed = value
         lock.withLock { transport.speed = value }
+    }
+
+    func setTone(_ tone: GuitarTone) {
+        lock.withLock { transport.tone = tone }
     }
 
     func setLooping(_ value: Bool) {
@@ -192,9 +197,10 @@ final class TabPlayer {
                     }
                     let downbeat = event.at.truncatingRemainder(dividingBy: 1) == 0
                     let level = Float((downbeat ? 1 : 0.87) / Double(event.notes.count).squareRoot())
-                    // A downstroke brushes the bass strings first; single notes stay on the grid.
+                    let tone = transport.tone
                     for (order, note) in event.notes.reversed().enumerated() {
-                        sampler.pluck(string: note.string, pitch: note.pitch, atFrame: onset + Int64(Double(order) * 0.008 * rate), level: level)
+                        let offset = Int64(Double(order) * tone.stringSpacing * rate)
+                        sampler.pluck(string: note.string, pitch: note.pitch, atFrame: onset + offset, level: level, tone: tone)
                     }
                     strums.append((Double(onset - now) / rate, event.notes.count, downbeat))
                 }

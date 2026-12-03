@@ -72,7 +72,9 @@ struct ShelfView: View {
     private var matching: [Song] {
         let phrase = query.trimmingCharacters(in: .whitespaces).localizedLowercase
         guard !phrase.isEmpty else { return sort.apply(catalog) }
-        let named = catalog.filter { ($0.title + " " + ($0.artist ?? "")).localizedLowercase.contains(phrase) }
+        let named = catalog.filter {
+            [$0.title, $0.artist ?? "", $0.arrangementRating.summary].joined(separator: " ").localizedLowercase.contains(phrase)
+        }
         // Words read from a scan or PDF also find it, after the songs whose name matches.
         let read = catalog.filter { song in
             !named.contains { $0.id == song.id } && song.recognizedText?.localizedLowercase.contains(phrase) == true
@@ -127,7 +129,7 @@ struct ShelfView: View {
                 ShelfEmptyState(icon: .library, title: "Your song library is empty", message: "Import a tab to add a case.",
                                 actionTitle: onImport == nil ? nil : "Import tab", action: onImport)
             } else {
-                ShelfEmptyState(icon: .search, title: "No matching songs", message: "Try another title or artist.",
+                ShelfEmptyState(icon: .search, title: "No matching songs", message: "Try a title, artist, difficulty or playing style.",
                                 actionTitle: "Clear search") {
                     query = ""
                     searching = true

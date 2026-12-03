@@ -14,6 +14,7 @@ final class AudioHub {
     /// Posted on the main queue when a call, route change or engine reset stopped the audio.
     static let didStop = Notification.Name("AudioHub.didStop")
 
+    weak var backingPlayer: AVPlayer?
     let engine = AVAudioEngine()
     private(set) var sampleRate: Double = 48_000
     private var sources: [AudioHubSource] = []
@@ -69,6 +70,7 @@ final class AudioHub {
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.sources.contains(where: { $0.isSounding }) else { return }
             self.engine.pause()
+            guard self.backingPlayer == nil else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
         idleWork = work

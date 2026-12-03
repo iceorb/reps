@@ -187,6 +187,43 @@
   let histories = new Map();
   let oliviaGuide = [];
   let bundledScores = [];
+  let ratings = {difficulties: [], playingStyles: [], songs: {}};
+  function arrangementRating(song) {
+    const suggested = ratings.songs[song.id] || {};
+    const difficulty = typeof song.difficulty === 'string' && song.difficulty || suggested.difficulty;
+    const playingStyle = typeof song.playingStyle === 'string' && song.playingStyle || suggested.playingStyle;
+    return {difficulty, playingStyle, summary: [difficulty, playingStyle].filter(Boolean).join(' · ')};
+  }
+
+  function renderRating(container, song) {
+    const {difficulty, playingStyle, summary} = arrangementRating(song);
+    container.hidden = !summary;
+    container.replaceChildren();
+    if (!summary) {
+      container.removeAttribute('aria-label');
+      return;
+    }
+    const level = ratings.difficulties.indexOf(difficulty) + 1;
+    const steps = ratings.difficulties.length;
+    const spoken = [];
+    if (difficulty) {
+      const meter = level ? '<span class="rating-meter">' + ratings.difficulties.map((_, i) =>
+        '<i class="' + (i < level ? 'filled' : '') + '"></i>').join('') + '</span>' : '';
+      container.innerHTML = '<span class="rating-level" aria-hidden="true">' + meter +
+        '<span>' + escapeHTML(difficulty) + '</span></span>';
+      spoken.push((level ? 'Difficulty ' + level + ' of ' + steps : 'Difficulty') + ', ' + difficulty);
+    }
+    if (playingStyle) {
+      const style = document.createElement('span');
+      style.className = 'rating-style';
+      style.setAttribute('aria-hidden', 'true');
+      style.textContent = playingStyle;
+      container.append(style);
+      spoken.push('Playing style, ' + playingStyle);
+    }
+    container.setAttribute('role', 'img');
+    container.setAttribute('aria-label', spoken.join('. '));
+  }
   async function loadSections(resource) {
     const response = await fetch('assets/tabs/' + resource + '.txt');
     if (!response.ok) throw new Error('Could not load the starter tab: ' + resource);
@@ -194,7 +231,11 @@
   }
 
   async function seeds() {
-    const index = await fetch('assets/tabs/bundled-songs.json');
+    const [index, catalog] = await Promise.all([
+      fetch('assets/tabs/bundled-songs.json'),
+      fetch('assets/tabs/arrangement-ratings.json').then(r => r.ok ? r.json() : null).catch(() => null)
+    ]);
+    if (catalog) ratings = catalog;
     if (!index.ok) throw new Error('Could not load the song catalog.');
     bundledScores = await index.json();
     const [iveSeenItSections, heyJudeSections, guide, ...newSections] = await Promise.all(
@@ -203,7 +244,7 @@
     oliviaGuide = guide;
     histories = new Map(initialSongs().map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections)]));
     bundledScores.forEach(({resource, ...song}, i) => {
-      histories.set(song.id, [{...song, type: 'text', meter: '4/4', tuning: 'Standard', capo: 0, sections: newSections[i]}]);
+      histories.set(song.id, [{capo: 0, ...song, type: 'text', meter: '4/4', tuning: 'Standard', sections: newSections[i]}]);
     });
     return Array.from(histories.values(), versions => versions[versions.length - 1]);
   }
@@ -342,5 +383,6 @@
     return resource ? 'assets/tabs/' + resource + '.pdf' : null;
   }
 
-  window.TabReader = Object.freeze({seeds, reviseArrangement, parseSections, render, referencePDF, chordGuide});
+  window.TabReader = Object.freeze({seeds, reviseArrangement, parseSections, render, referencePDF, chordGuide,
+    arrangementRating, renderRating, get ratings() { return ratings; }});
 })();

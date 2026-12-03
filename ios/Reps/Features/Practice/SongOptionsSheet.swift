@@ -45,6 +45,11 @@ struct SongOptionsSheet: View {
                              caption: draft.capo == 0 ? "No capo" : "Fret \(draft.capo)")
                 TempoControl(bpm: $draft.bpm)
                 MeterPicker(meter: $draft.meter)
+                let catalog = ArrangementRatings.catalog
+                ratingPicker("Difficulty", selection: $draft.difficulty, choices: catalog.difficulties,
+                             suggested: catalog.songs[song.id]?.difficulty, empty: "Unrated")
+                ratingPicker("Playing style", selection: $draft.playingStyle, choices: catalog.playingStyles,
+                             suggested: catalog.songs[song.id]?.playingStyle, empty: "Unspecified")
             }
             .onChange(of: draft.title) { _, value in if value.count > SongDraft.maxLength { draft.title = String(value.prefix(SongDraft.maxLength)) } }
             .onChange(of: draft.artist) { _, value in if value.count > SongDraft.maxLength { draft.artist = String(value.prefix(SongDraft.maxLength)) } }
@@ -109,6 +114,23 @@ struct SongOptionsSheet: View {
         if router.selectedSongID == song.id { router.selectedSongID = store.songs.first?.id }
         dismiss()
     }
+
+    private func ratingPicker(_ title: String, selection: Binding<String?>, choices: [String],
+                              suggested: String?, empty: String) -> some View {
+        let extra = selection.wrappedValue.flatMap { choices.contains($0) ? nil : $0 }
+        return OptionField(label: title) {
+            Picker(title, selection: selection) {
+                Text(suggested.map { "Suggested · " + $0 } ?? empty).tag(String?.none)
+                ForEach(choices + [extra].compactMap { $0 }, id: \.self) { choice in
+                    Text(choice).tag(Optional(choice))
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .tint(Theme.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
 }
 
 /// The editable fields of a song while the sheet is open.
@@ -122,6 +144,8 @@ struct SongDraft: Equatable {
     var capo = 0
     var bpm = Song.defaultBPM
     var meter = Song.defaultMeter
+    var difficulty: String?
+    var playingStyle: String?
 
     init() {}
 
@@ -132,6 +156,8 @@ struct SongDraft: Equatable {
         capo = min(Song.capoRange.upperBound, max(Song.capoRange.lowerBound, song.capo))
         bpm = min(Song.bpmRange.upperBound, max(Song.bpmRange.lowerBound, song.bpm))
         meter = song.meter
+        difficulty = song.difficulty
+        playingStyle = song.playingStyle
     }
 
     func applied(to song: Song) -> Song {
@@ -145,6 +171,8 @@ struct SongDraft: Equatable {
         if SongDraft(song).capo != capo { edited.capo = capo }
         if SongDraft(song).bpm != bpm { edited.bpm = bpm }
         edited.meter = meter
+        edited.difficulty = difficulty
+        edited.playingStyle = playingStyle
         return edited
     }
 }

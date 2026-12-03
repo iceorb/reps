@@ -165,6 +165,7 @@ enum StarterCatalog {
         let title: String
         let artist: String
         let bpm: Int
+        let capo: Int?
         let catalogVersion: Int
         let notes: String
     }
@@ -177,7 +178,7 @@ enum StarterCatalog {
 
     private static let bundledSongs: [Song] = bundledScores.map { entry in
         Song(id: entry.id, title: entry.title, artist: entry.artist, sections: bundledSections(entry.resource),
-             bpm: entry.bpm, notes: entry.notes, catalogVersion: entry.catalogVersion)
+             capo: entry.capo ?? 0, bpm: entry.bpm, notes: entry.notes, catalogVersion: entry.catalogVersion)
     }
 
     static func referencePDF(for song: Song) -> URL? {

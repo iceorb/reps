@@ -1,6 +1,56 @@
 import AVFoundation
 import Accelerate
 
+enum GuitarTone: String, CaseIterable {
+    case acoustic = "Acoustic"
+    case fingerstyle = "Fingerstyle"
+    case electricLead = "Electric lead"
+
+    static func preferred(for songID: String, defaults: UserDefaults = .standard) -> Self {
+        defaults.string(forKey: "practice.guitarTone." + songID).flatMap(Self.init(rawValue:))
+            ?? (songID == "about-you-the-1975" ? .fingerstyle : .acoustic)
+    }
+
+    func save(for songID: String, defaults: UserDefaults = .standard) {
+        defaults.set(rawValue, forKey: "practice.guitarTone." + songID)
+    }
+
+    /// Fingerpicked chord tones are pinched together instead of brushed in a downstroke.
+    var stringSpacing: Double { self == .fingerstyle ? 0.0015 : 0.008 }
+}
+
+/// One filter per ringing string, matching playback.js. The lead stage adds harmonics
+/// before the low-pass speaker response. The fingerstyle stage softens the pick transient.
+struct GuitarToneFilter {
+    let tone: GuitarTone
+    private let smoothing: Float
+    private let attackStep: Float
+    private var attack: Float = 0
+    private var lowPass: Float = 0
+
+    init(tone: GuitarTone = .acoustic, sampleRate: Double = 48_000) {
+        self.tone = tone
+        let cutoff: Double = tone == .electricLead ? 2_700 : 3_400
+        smoothing = Float(1 - exp(-2 * .pi * cutoff / sampleRate))
+        attackStep = Float(1 / (0.008 * sampleRate))
+    }
+
+    @inline(__always) mutating func process(_ sample: Float) -> Float {
+        switch tone {
+        case .acoustic:
+            return sample
+        case .fingerstyle:
+            lowPass += smoothing * (sample - lowPass)
+            attack = min(1, attack + attackStep)
+            return lowPass * attack
+        case .electricLead:
+            let driven = 0.33 * tanhf(6 * sample)
+            lowPass += smoothing * (driven - lowPass)
+            return lowPass
+        }
+    }
+}
+
 /// Plays the bundled acoustic guitar bank: twelve recordings from E2, a minor third apart, in
 /// four-second slots. Voices are mixed on the audio thread so starts and releases are sample-accurate.
 final class GuitarSampler: AudioHubSource {
@@ -47,7 +97,9 @@ final class GuitarSampler: AudioHubSource {
         var releasing = false
         var envelope: Float = 1
         var decay: Float = 1
-        // Sine fallback when the bank could not be decoded.
+        var toneFilter = GuitarToneFilter()
+        var usesBank = false
+        // Triangle fallback when the bank could not be decoded.
         var phase: Float = 0
         var phaseStep: Float = 0
         var age: Int64 = 0
@@ -95,7 +147,7 @@ final class GuitarSampler: AudioHubSource {
                             continue
                         }
                         var sample: Float
-                        if let bank {
+                        if v.pointee.usesBank, let bank {
                             let position = v.pointee.position
                             if position >= v.pointee.end || position >= limit { v.pointee.active = false; break }
                             let whole = Int(position)
@@ -114,7 +166,7 @@ final class GuitarSampler: AudioHubSource {
                             v.pointee.envelope *= v.pointee.decay
                             if v.pointee.envelope < 0.0001 { v.pointee.active = false; break }
                         }
-                        out[frame] += sample * v.pointee.gain * v.pointee.envelope
+                        out[frame] += v.pointee.toneFilter.process(sample) * v.pointee.gain * v.pointee.envelope
                     }
                 }
                 var ringIndex = state.pointee.ringIndex
@@ -165,7 +217,7 @@ final class GuitarSampler: AudioHubSource {
     }
 
     /// Starts a note at an absolute output frame, damping whatever that string was playing.
-    func pluck(string: Int, pitch: Int, atFrame: Int64, level: Float) {
+    func pluck(string: Int, pitch: Int, atFrame: Int64, level: Float, tone: GuitarTone = .acoustic) {
         let slot = min(11, max(0, Int((Double(pitch - 40) / 3).rounded())))
         let ratio = pow(2, Double(pitch - 40 - slot * 3) / 12)
         lock.withLock {
@@ -175,6 +227,8 @@ final class GuitarSampler: AudioHubSource {
             guard let free = (0..<Self.voiceCount).first(where: { !voices[$0].active }) else { return }
             var voice = Voice()
             voice.active = true
+            voice.usesBank = state.pointee.bank != nil
+            voice.toneFilter = GuitarToneFilter(tone: tone, sampleRate: rate)
             voice.string = Int32(string)
             let slotStart = Double(slot) * Self.slotSeconds * state.pointee.bankRate
             voice.position = slotStart + Self.attackSkip * state.pointee.bankRate

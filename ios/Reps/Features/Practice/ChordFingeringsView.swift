@@ -4,6 +4,7 @@ import SwiftUI
 /// Hidden when empty. `sounding` highlights the chord under the playback cursor; tapping a
 /// diagram strums it.
 struct ChordFingeringsView: View {
+    @Environment(PracticePlayback.self) private var playback
     let chords: [ChordDiagram]
     var capo: Int = 0
     var sounding: String?
@@ -42,7 +43,7 @@ struct ChordFingeringsView: View {
     }
 
     private func strum(_ chord: ChordDiagram) {
-        ChordStrummer.shared.strum(chord, capo: capo)
+        ChordStrummer.shared.strum(chord, capo: capo, tone: playback.tone)
         tapped = chord.name
     }
 }

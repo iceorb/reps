@@ -67,7 +67,7 @@
     const search = element('label','bv-search');
     const input = element('input');
     input.type='search'; input.placeholder='Search';
-    input.setAttribute('aria-label','Search songs or artists');
+    input.setAttribute('aria-label','Search songs, artists, difficulty or playing style');
     search.append(icon('search'),input);
     const sortWrap=element('label','bv-sort'), sort=element('select');
     sort.setAttribute('aria-label','Sort songs');
@@ -82,7 +82,8 @@
     rail.setAttribute('role','group');rail.setAttribute('aria-label','Song cases');
     const detail=element('div','case-detail');
     const heading=element('div','case-caption'), title=element('strong'), artist=element('span');
-    heading.setAttribute('aria-live','polite');heading.append(title,artist);
+    const rating=element('span','case-rating');
+    heading.setAttribute('aria-live','polite');heading.append(title,artist,rating);
     const actions=element('div','case-actions');
     const use=button(options.useLabel||'Practice','case-use',()=>{if(active)onSelect(active.id);});
     actions.append(use);
@@ -98,7 +99,7 @@
     root.append(toolbar,stage,empty);
 
     let active=null, matching=[], catalogKey='';
-    const keyFor=records=>JSON.stringify(records.map(s=>[s.id,s.title,s.artist,s.bpm,s.type]));
+    const keyFor=records=>JSON.stringify(records.map(s=>[s.id,s.title,s.artist,s.bpm,s.type,s.difficulty,s.playingStyle]));
     function select(song) {
       active=song;
       detail.hidden=!song;
@@ -106,6 +107,7 @@
         if(options.actionLabel)use.textContent=options.actionLabel(song);
         title.textContent=song.title;
         artist.textContent=song.artist||'';
+        TabReader.renderRating(rating,song);
         if(pin){
           const pinned=pins.includes(song.id);
           pin.title=pinned?'Unpin song':'Pin song';
@@ -132,7 +134,8 @@
     function draw(preferred) {
       catalogKey=keyFor(songs);
       const phrase=input.value.trim().toLocaleLowerCase();
-      matching=songs.filter(s=>(s.title+' '+(s.artist||'')).toLocaleLowerCase().includes(phrase));
+      matching=songs.filter(s=>[s.title,s.artist,TabReader.arrangementRating(s).summary].filter(Boolean)
+        .join(' ').toLocaleLowerCase().includes(phrase));
       if(sort.value==='title')matching.sort((a,b)=>a.title.localeCompare(b.title));
       if(sort.value==='pins')matching.sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id)));
       const song=matching.find(s=>s.id===preferred);
@@ -152,7 +155,7 @@
       }
       stage.hidden=!matching.length;empty.replaceChildren();
       if(!matching.length){
-        empty.append(songs.length?emptyState('search','No matching songs','Try another title or artist.','Clear search',()=>{
+        empty.append(songs.length?emptyState('search','No matching songs','Try a title, artist, difficulty or playing style.','Clear search',()=>{
           input.value='';draw();input.focus();
         }):emptyState('library','Your song library is empty','Import a tab to add a case.',onImport?'Import tab':'',onImport));
       }

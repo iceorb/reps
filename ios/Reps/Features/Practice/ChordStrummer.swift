@@ -22,7 +22,7 @@ final class ChordStrummer {
 
     /// Returns false when the audio engine could not take the strum.
     @discardableResult
-    func strum(_ chord: ChordDiagram, capo: Int) -> Bool {
+    func strum(_ chord: ChordDiagram, capo: Int, tone: GuitarTone = .acoustic) -> Bool {
         do {
             try AudioHub.shared.start()
         } catch {
@@ -36,9 +36,10 @@ final class ChordStrummer {
         guard !held.isEmpty else { return false }
         let level = Float(1 / Double(held.count).squareRoot())
         sampler.damp(except: Set(held.map { 5 - $0.offset }), atFrame: start)
+        let spacing = tone == .fingerstyle ? tone.stringSpacing : Self.brush
         for (order, entry) in held.enumerated() {
             sampler.pluck(string: 5 - entry.offset, pitch: Self.openPitches[entry.offset] + capo + entry.element,
-                          atFrame: start + Int64(Double(order) * Self.brush * rate), level: level)
+                          atFrame: start + Int64(Double(order) * spacing * rate), level: level, tone: tone)
         }
         release?.cancel()
         release = Task {

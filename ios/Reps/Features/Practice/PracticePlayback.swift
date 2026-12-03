@@ -12,12 +12,14 @@ final class PracticePlayback {
 
     /// The web's reason text when this section cannot be played; nil when it can.
     private(set) var unavailable: String?
+    private(set) var tone: GuitarTone = .acoustic
     /// Chord label under the cursor, normalised as `Fingerings` names them.
     private(set) var soundingChord: String?
     /// Index (among systems) of the system the cursor is in.
     private(set) var activeSystem: Int?
     /// Counts bar downbeats while playing, for views that pulse with the music.
     private(set) var downbeats = 0
+    private(set) var baseBPM = Song.defaultBPM
     var isFocused = false {
         didSet { updateIdleTimer() }
     }
@@ -66,6 +68,10 @@ final class PracticePlayback {
         let signature = Signature(songID: song.id, section: index, text: song.sections[safe: index]?.text ?? "",
                                   tuning: song.tuning, capo: song.capo, meter: song.meter, kind: song.kind)
         if signature != loaded {
+            if signature.songID != loaded?.songID {
+                tone = GuitarTone.preferred(for: signature.songID)
+                player.setTone(tone)
+            }
             loaded = signature
             endFollowing()
             let score = tabScore(for: song)
@@ -82,6 +88,7 @@ final class PracticePlayback {
                 player.load(nil, beats: meter.beats, unit: meter.unit)
             }
         }
+        baseBPM = tempo
         player.tempo = Double(tempo)
     }
 
@@ -147,6 +154,13 @@ final class PracticePlayback {
 
     func setLooping(_ value: Bool) { player.setLooping(value) }
     func setSpeed(_ value: Double) { player.setSpeed(value) }
+
+    func setTone(_ value: GuitarTone) {
+        guard let songID = loaded?.songID else { return }
+        tone = value
+        player.setTone(value)
+        value.save(for: songID)
+    }
 
     // MARK: Frame-rate reads
 

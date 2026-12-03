@@ -101,6 +101,7 @@
     const track = {
       'ive-seen-it-olivia-dean':'1817609516',
       'seasons-wave-to-earth':'1781856632',
+      'about-you-the-1975':'1850019038',
       'kilby-girl-the-backseat-lovers':'1517139762',
       'hey-jude-the-beatles':'1440834224',
       'watchtower-jimi-hendrix':'357653191'
@@ -111,6 +112,7 @@
     const referencePDF = TabReader.referencePDF?.(song);
     const referenceLink = $('reader-reference-pdf');
     referenceLink.hidden = !referencePDF;
+    referenceLink.textContent = song.id === 'about-you-the-1975' ? 'Video tab screenshots ↗' : 'Original PDF ↗';
     if (referencePDF) referenceLink.href = referencePDF;
     else referenceLink.removeAttribute('href');
     if (song.type === 'pdf' && song.file instanceof Blob) {
@@ -164,10 +166,12 @@
     const meta = [['tuning',/tuning$/i.test(tuning) ? tuning : tuning+' tuning'],['capo',Number(song.capo) ? 'Capo '+song.capo : 'No capo'],['tempo',(song.bpm || 90)+' BPM']];
     $('current-title').textContent = song.title;
     $('current-artist').textContent = song.artist || 'Personal tab';
+    TabReader.renderRating($('current-rating'), song);
     $('song-meta').innerHTML = meta.map(([glyph,label])=>'<span class="song-chip">'+icon(glyph)+escape(label)+'</span>').join('');
     $('song-notes').value = song.notes || '';
     $('note-status').textContent = song.notes ? 'Saved' : '';
     PracticeTools.mount($('practice-tools'),song,{notify,onSession});
+    BackingVideo.mount(song);
     drawScore(song);
   }
   function renderWorld(preferred) {
@@ -225,6 +229,7 @@
     }
     else {
       clearReader();
+      BackingVideo.mount(null);
       PracticeTools.unmount();
       renderSecondary();
     }
@@ -273,8 +278,17 @@
     $('choose-song').onclick = () => {dialog.close();showShelf();};
   }
   function editSong(song) {
-    openDialog('Song details','<form id="song-form"><label>Title<input name="title" maxlength="180" required></label><label>Artist<input name="artist" maxlength="180"></label><label>Tuning<input name="tuning" maxlength="60" required></label><div class="fields-row"><label>Capo fret<input name="capo" type="number" min="0" max="18" required></label><label>Tempo (BPM)<input name="bpm" type="number" min="30" max="300" required></label><label>Time signature<select name="meter"><option>2/4</option><option>3/4</option><option>4/4</option><option>6/8</option><option>9/8</option><option>12/8</option></select></label></div><div class="dialog-buttons"><button class="primary-button" type="submit">Save changes</button></div></form>');
+    openDialog('Song details','<form id="song-form"><label>Title<input name="title" maxlength="180" required></label><label>Artist<input name="artist" maxlength="180"></label><label>Tuning<input name="tuning" maxlength="60" required></label><div class="fields-row"><label>Capo fret<input name="capo" type="number" min="0" max="18" required></label><label>Tempo (BPM)<input name="bpm" type="number" min="30" max="300" required></label><label>Time signature<select name="meter"><option>2/4</option><option>3/4</option><option>4/4</option><option>6/8</option><option>9/8</option><option>12/8</option></select></label></div><label>Difficulty<select name="difficulty"></select></label><label>Playing style<select name="playingStyle"></select></label><div class="dialog-buttons"><button class="primary-button" type="submit">Save changes</button></div></form>');
     const form = $('song-form');
+    const {difficulties, playingStyles, songs: defaults} = TabReader.ratings;
+    for (const [key, choices, empty] of [['difficulty', difficulties, 'Unrated'], ['playingStyle', playingStyles, 'Unspecified']]) {
+      const select = form.elements[key];
+      const suggested = defaults[song.id]?.[key];
+      select.add(new Option(suggested ? 'Suggested · ' + suggested : empty, ''));
+      const saved = typeof song[key] === 'string' ? song[key] : '';
+      for (const choice of new Set([...choices, ...(saved ? [saved] : [])])) select.add(new Option(choice, choice));
+      select.value = saved;
+    }
     for (const key of ['title','artist','tuning','capo','bpm','meter']) form.elements[key].value = song[key] ?? '';
     form.onsubmit = async event => {
       event.preventDefault();
@@ -282,6 +296,8 @@
       fields.title = fields.title.trim();fields.tuning = fields.tuning.trim();
       if (!fields.title || !fields.tuning) return;
       fields.capo = Number(fields.capo);fields.bpm = Number(fields.bpm);
+      fields.difficulty = fields.difficulty || null;
+      fields.playingStyle = fields.playingStyle || null;
       try {
         await update(song.id,fields);
         dialog.close();renderPage();
