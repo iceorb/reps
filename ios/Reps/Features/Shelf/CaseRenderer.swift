@@ -32,21 +32,22 @@ enum CaseRenderer {
             }
             context.stroke(waves, with: .color(ShelfPalette.Disc.stripe), lineWidth: 5)
         }
-        guard let title else { return }
-        let strip = cover == nil ? CGRect(x: 28, y: 330, width: 456, height: 96) : CGRect(x: 28, y: 352, width: 456, height: 62)
-        context.fill(Path(strip), with: .color(ShelfPalette.Disc.label))
-        let text = context.resolve(Text(title)
-            .font(.custom(Typography.bodyFamily, fixedSize: cover == nil ? 32 : 28).weight(.bold))
+        guard let title, !title.isEmpty else { return }
+        let text = context.resolve(Text(verbatim: title)
+            .font(.custom(Typography.bodyFamily, fixedSize: 28).weight(.bold))
             .foregroundStyle(ShelfPalette.Disc.title))
-        let natural = text.measure(in: CGSize(width: 4000, height: 200))
-        let room: CGFloat = strip.width - 44
-        var line = context
-        line.translateBy(x: strip.minX + 22, y: strip.midY)
-        // Canvas `fillText(maxWidth)` squeezes long titles; past 60% the tail is clipped.
-        let squeeze = max(0.6, min(1, room / max(1, natural.width)))
-        line.clip(to: Path(CGRect(x: 0, y: -40, width: room, height: 80)))
-        line.scaleBy(x: squeeze, y: 1)
-        line.draw(text, at: .zero, anchor: .leading)
+        // Keep even the lower corners of a two-line label inside the printed circle.
+        let maxWidth: CGFloat = 344
+        let lineHeight = context.resolve(Text("Ag")
+            .font(.custom(Typography.bodyFamily, fixedSize: 28).weight(.bold)))
+            .measure(in: CGSize(width: maxWidth, height: .infinity)).height
+        let size = text.measure(in: CGSize(width: maxWidth, height: .infinity))
+        let width = min(maxWidth, ceil(size.width))
+        let height = min(ceil(2 * lineHeight), ceil(size.height))
+        let bounds = CGRect(x: (side - width) / 2, y: 361 - height / 2, width: width, height: height)
+        let paper = bounds.insetBy(dx: -15, dy: -6)
+        context.fill(Path(roundedRect: paper, cornerRadius: 7), with: .color(ShelfPalette.Disc.label))
+        context.draw(text, in: bounds)
     }
 
     // MARK: Case

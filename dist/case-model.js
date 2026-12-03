@@ -1,24 +1,58 @@
 import * as T from './assets/three/three.module.min.js';
 
-function labelTexture(song) {
+function labelTexture(song, cover) {
   const paper = document.createElement('canvas');
   paper.width = paper.height = 512;
   const pen = paper.getContext('2d');
-  pen.fillStyle = '#444180';
-  pen.fillRect(0, 0, 512, 512);
-  pen.strokeStyle = '#ef7163';
-  pen.lineWidth = 5;
-  for (let y = 28; y < 512; y += 26) {
-    pen.beginPath();
-    pen.moveTo(0, y);
-    pen.bezierCurveTo(175, y + 120, 325, y - 130, 512, y);
-    pen.stroke();
+  if (cover) {
+    const crop = Math.min(cover.naturalWidth, cover.naturalHeight);
+    pen.drawImage(cover, (cover.naturalWidth - crop) / 2, (cover.naturalHeight - crop) / 2, crop, crop, 0, 0, 512, 512);
+  } else {
+    pen.fillStyle = '#444180';
+    pen.fillRect(0, 0, 512, 512);
+    pen.strokeStyle = '#ef7163';
+    pen.lineWidth = 5;
+    for (let y = 28; y < 512; y += 26) {
+      pen.beginPath();
+      pen.moveTo(0, y);
+      pen.bezierCurveTo(175, y + 120, 325, y - 130, 512, y);
+      pen.stroke();
+    }
   }
+
+  const title = song.title.trim().replace(/\s+/g, ' ');
+  if (!title) return paper;
+  pen.font = 'bold 28px sans-serif';
+  pen.textBaseline = 'middle';
+  const maxWidth = 344;
+  const measure = text => pen.measureText(text).width;
+  const lines = [];
+  let remaining = title;
+  for (let row = 0; row < 2 && remaining; row++) {
+    if (measure(remaining) <= maxWidth) {
+      lines.push(remaining);
+      break;
+    }
+    const suffix = row === 1 ? '…' : '';
+    let prefix = '';
+    for (const char of remaining) {
+      if (measure(prefix + char + suffix) > maxWidth) break;
+      prefix += char;
+    }
+    const space = prefix.lastIndexOf(' ');
+    const line = space > 0 ? prefix.slice(0, space) : prefix;
+    lines.push(line.trimEnd() + suffix);
+    remaining = remaining.slice(line.length).trimStart();
+  }
+  const width = Math.ceil(Math.max(...lines.map(measure)));
+  const left = (512 - width) / 2;
+  const top = 361 - lines.length * 16;
   pen.fillStyle = '#eeefed';
-  pen.fillRect(28, 303, 456, 102);
+  pen.beginPath();
+  pen.roundRect(left - 15, top - 6, width + 30, lines.length * 32 + 12, 7);
+  pen.fill();
   pen.fillStyle = '#343168';
-  pen.font = 'bold 32px sans-serif';
-  pen.fillText(song.title, 45, 367, 423);
+  lines.forEach((line, index) => pen.fillText(line, left, top + index * 32 + 16));
   return paper;
 }
 
@@ -95,7 +129,7 @@ export function makeCase(song, redraw) {
     const image = new Image();
     image.onload = () => {
       if (disposed) return;
-      art.image = image; art.needsUpdate = true; redraw();
+      art.image = labelTexture(song, image); art.needsUpdate = true; redraw();
     };
     image.src = record.src;
   }
