@@ -6,11 +6,9 @@ struct TabViewerCard: View {
     let song: Song
     @Environment(LibraryStore.self) private var store
     @Environment(PracticePlayback.self) private var playback
-    @Environment(\.layoutClass) private var layoutClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var zoom
     @State private var isFocused = false
-    @State private var slidesForward = true
+    @State private var jumpRequest = 0
 
     private typealias M = PracticeMetrics.Viewer
     private static let zoomSource = "tab-viewer"
@@ -27,10 +25,17 @@ struct TabViewerCard: View {
                         .padding(.bottom, Theme.Spacing.l)
                 }
                 PracticeRule()
-                sheet(score: score, index: index)
+                sheet(index: index)
                 if song.kind == .text {
                     PracticeRule()
-                    PlaybackTransport()
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let section = song.sections[safe: index] {
+                            Text("Playback · " + section.name)
+                                .repsText(.caption).foregroundStyle(Theme.muted)
+                                .padding(.top, Theme.Spacing.s)
+                        }
+                        PlaybackTransport()
+                    }
                         .padding(.horizontal, M.sectionInsets.leading)
                         .padding(.vertical, Theme.Spacing.xs)
                     let guide = ChordSheet(score: score, guide: StarterCatalog.chordGuide(for: song))
@@ -87,21 +92,17 @@ struct TabViewerCard: View {
         .padding(.bottom, Theme.Spacing.s + 2)
     }
 
-    private func sheet(score: TabScore, index: Int) -> some View {
+    private func sheet(index: Int) -> some View {
         VStack(alignment: .leading, spacing: M.captionGap) {
-            SheetCaption(song: song, index: index)
             if song.kind == .pdf {
+                SheetCaption(song: song, index: index)
                 PDFTabPanel(song: song, onOpen: openFocus)
             } else {
-                ScoreScroller(maxHeight: M.maxScoreHeight) {
-                    SectionNotation(song: song, score: score)
-                }
+                ContinuousSongSheet(song: song, jumpRequest: jumpRequest)
+                    .frame(height: M.maxScoreHeight)
             }
         }
-        .transition(SectionSlide.transition(forward: slidesForward, reduceMotion: reduceMotion))
-        .id(index)
-        .padding(layoutClass.isCompact ? M.sheetInsetsCompact : M.sheetInsets)
-        .frame(maxWidth: .infinity, minHeight: M.minSheetHeight, alignment: .topLeading)
+        .padding(song.kind == .pdf ? M.sheetInsets : EdgeInsets())
         .background(Theme.tabPaper)
         .clipped()
     }
@@ -113,15 +114,8 @@ struct TabViewerCard: View {
     }
 
     private func select(_ offset: Int) {
-        let current = song.currentSectionIndex
-        guard offset != current else { return }
-        slidesForward = offset > current
-        // The outgoing sheet has to see the new direction before it leaves.
-        DispatchQueue.main.async {
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : Theme.Motion.reflow) {
-                _ = store.updateSong(song.id) { $0.lastSection = offset }
-            }
-        }
+        if offset == song.currentSectionIndex { jumpRequest += 1 }
+        else { _ = store.updateSong(song.id) { $0.lastSection = offset } }
     }
 }
 
@@ -198,17 +192,6 @@ struct SectionChips: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Song sections")
-    }
-}
-
-/// The short cross-slide between sections: the new sheet arrives from the side you moved
-/// toward. Reduce Motion fades instead.
-enum SectionSlide {
-    static func transition(forward: Bool, reduceMotion: Bool) -> AnyTransition {
-        guard !reduceMotion else { return .opacity }
-        let distance = PracticeMetrics.Viewer.slide * (forward ? 1 : -1)
-        return .asymmetric(insertion: .offset(x: distance).combined(with: .opacity),
-                           removal: .offset(x: -distance).combined(with: .opacity))
     }
 }
 

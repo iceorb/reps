@@ -29,9 +29,6 @@ private struct FocusContent: View {
     @Environment(LibraryStore.self) private var store
     @Environment(PracticePlayback.self) private var playback
     @Environment(\.layoutClass) private var layoutClass
-    @Environment(\.windowControlsInset) private var windowControls
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var slidesForward = true
 
     private typealias M = PracticeMetrics.Focus
 
@@ -44,44 +41,19 @@ private struct FocusContent: View {
     }
 
     var body: some View {
-        let index = song.currentSectionIndex
         Group {
             if song.kind == .pdf {
                 pdf
             } else {
-                ScoreScroller {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                        heading(index: index)
-                        SectionNotation(song: song, score: playback.tabScore(for: song), style: .body, zoom: staffScale)
-                    }
-                    .transition(SectionSlide.transition(forward: slidesForward, reduceMotion: reduceMotion))
-                    .id(index)
-                    .readableContent()
-                    .padding(.vertical, Theme.Spacing.xl)
-                }
-                .scrollIndicators(.hidden)
+                ContinuousSongSheet(song: song, expanded: true, zoom: staffScale)
+                    .frame(maxWidth: Theme.Layout.maxContentWidth)
+
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             FocusBar(song: song, step: step, close: close)
                 .padding(.horizontal, Theme.Spacing.l)
                 .padding(.vertical, Theme.Spacing.s)
-        }
-    }
-
-    private func heading(index: Int) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Text(song.title)
-                .repsText(.eyebrow)
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-                // In an iPad window the system's window controls sit in the top-leading corner.
-                .padding(.leading, max(0, windowControls.width - layoutClass.gutter))
-            Text(song.sections[safe: index]?.name ?? "Tab")
-                .repsText(.pageTitle)
-                .foregroundStyle(Theme.inkBright)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -97,12 +69,7 @@ private struct FocusContent: View {
         let current = song.currentSectionIndex
         let target = current + delta
         guard song.sections.indices.contains(target) else { return }
-        slidesForward = delta > 0
-        DispatchQueue.main.async {
-            withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : Theme.Motion.reflow) {
-                _ = store.updateSong(song.id) { $0.lastSection = target }
-            }
-        }
+        _ = store.updateSong(song.id) { $0.lastSection = target }
     }
 }
 

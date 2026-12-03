@@ -6,7 +6,8 @@ struct PlaybackScore {
     struct Note: Equatable {
         /// 0 is the high e string, 5 the low E.
         let string: Int
-        let pitch: Int
+        /// A muted string has no sounding pitch.
+        let pitch: Int?
     }
 
     struct Event {
@@ -44,7 +45,7 @@ struct PlaybackScore {
     private static let row = try? NSRegularExpression(
         pattern: #"^\s*([a-g][b#♭♯]?)\s*\|([\s\S]+)\|\s*$"#, options: .caseInsensitive
     )
-    private static let allowed = CharacterSet(charactersIn: "0123456789|-‒−–").union(.whitespacesAndNewlines)
+    private static let allowed = CharacterSet(charactersIn: "0123456789xX|-‒−–").union(.whitespacesAndNewlines)
 
     /// `systems` holds the six normalised string lines of each tab system, high e first, in the
     /// form `e|--0--3--|--2--|`.
@@ -84,6 +85,11 @@ struct PlaybackScore {
                     let cells = measures[string][index]
                     var column = 0
                     while column < cells.count {
+                        if cells[column] == "x" || cells[column] == "X" {
+                            onsets[column, default: []].append(Note(string: string, pitch: nil))
+                            column += 1
+                            continue
+                        }
                         guard cells[column].isASCII, cells[column].isNumber else { column += 1; continue }
                         let first = column
                         var digits = ""

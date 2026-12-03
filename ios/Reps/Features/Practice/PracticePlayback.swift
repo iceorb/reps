@@ -25,7 +25,17 @@ final class PracticePlayback {
     }
 
     @ObservationIgnored private var loaded: Signature?
-    @ObservationIgnored private var parsed: (text: String, score: TabScore)?
+    @ObservationIgnored private var parsedSongID: String?
+    @ObservationIgnored private var parsedSections: [Int: PreparedSection] = [:]
+
+    struct PreparedSection {
+        let text: String
+        let tuning: String
+        let capo: Int
+        let kind: SongKind
+        let score: TabScore
+        let audio: Result<PlaybackScore, PlaybackScore.Unavailable>
+    }
     @ObservationIgnored private var onsets: [[[Double]]] = []
     @ObservationIgnored private var chordMarks: [[(at: Double, name: String)]] = []
     @ObservationIgnored private var meter = (beats: 4, unit: 4)
@@ -51,11 +61,22 @@ final class PracticePlayback {
 
     /// The parsed score for the song's current section; parsing is memoised on the section text.
     func tabScore(for song: Song) -> TabScore {
-        let text = song.sections[safe: song.currentSectionIndex]?.text ?? ""
-        if let parsed, parsed.text == text { return parsed.score }
+        preparedSection(for: song, index: song.currentSectionIndex).score
+    }
+
+    func preparedSection(for song: Song, index: Int) -> PreparedSection {
+        if parsedSongID != song.id {
+            parsedSections.removeAll()
+            parsedSongID = song.id
+        }
+        let text = song.sections[safe: index]?.text ?? ""
+        if let parsed = parsedSections[index], parsed.text == text, parsed.tuning == song.tuning,
+           parsed.capo == song.capo, parsed.kind == song.kind { return parsed }
         let score = TabReader.score(text)
-        parsed = (text, score)
-        return score
+        let prepared = PreparedSection(text: text, tuning: song.tuning, capo: song.capo, kind: song.kind,
+                                       score: score, audio: Self.playable(song: song, score: score))
+        parsedSections[index] = prepared
+        return prepared
     }
 
     /// Loads the section on the stand (stopping playback when it changed) and follows the live tempo.
@@ -74,12 +95,12 @@ final class PracticePlayback {
             }
             loaded = signature
             endFollowing()
-            let score = tabScore(for: song)
+            let section = preparedSection(for: song, index: index)
             meter = song.meterParts
-            switch Self.playable(song: song, score: score) {
+            switch section.audio {
             case .success(let playable):
                 unavailable = nil
-                mapNotes(score, playable)
+                mapNotes(section.score, playable)
                 player.load(playable, beats: meter.beats, unit: meter.unit)
             case .failure(let reason):
                 unavailable = reason.rawValue

@@ -148,7 +148,7 @@
     return measure(label, [chordStroke(first), null, chordStroke(chord, !second), null]);
   }
 
-  function arrangementHistory(song, iveSeenItSections, heyJudeSections) {
+  function arrangementHistory(song, iveSeenItSections, heyJudeSections, oldOlivia) {
     let changes;
     switch (song.id) {
       case 'ive-seen-it-olivia-dean': {
@@ -179,9 +179,10 @@
     const third = {...second, arrangementRevision: 3, bpm: 91, capo: 4,
       notes: "In the recording's key: capo on fret 4, so C, G, Am7, E, F and Fm sound as E, B, C♯m7, G♯, A and Am. Two chords per bar. F and Fm are barre chords; loop the turnaround until they feel easy.",
       sections: [score('Main cycle', [rhythmBar('C', 'G'), rhythmBar('Am7', 'E'), ...turnaround]), score('Turnaround', turnaround)]};
-    return [song, second, third, {...third, arrangementRevision: 4, capo: 0,
+    const fourth = {...third, arrangementRevision: 4, capo: 0,
       notes: 'Fingerpicked guitar in standard tuning. Let the notes ring. The score starts at 91 BPM and slows to 88 in bar 44 and 70 in bar 45.',
-      sections: iveSeenItSections}];
+      sections: oldOlivia};
+    return [song, second, third, fourth, {...fourth, sections: iveSeenItSections, arrangementRevision: 5}];
   }
 
   let histories = new Map();
@@ -238,14 +239,18 @@
     if (catalog) ratings = catalog;
     if (!index.ok) throw new Error('Could not load the song catalog.');
     bundledScores = await index.json();
-    const [iveSeenItSections, heyJudeSections, guide, ...newSections] = await Promise.all(
-      ['ive-seen-it', 'hey-jude', 'ive-seen-it-chords', ...bundledScores.map(song => song.resource)].map(loadSections)
+    const [iveSeenItSections, heyJudeSections, guide, oldOlivia] = await Promise.all(
+      ['ive-seen-it', 'hey-jude', 'ive-seen-it-chords', 'ive-seen-it-v4'].map(loadSections)
     );
     oliviaGuide = guide;
-    histories = new Map(initialSongs().map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections)]));
-    bundledScores.forEach(({resource, ...song}, i) => {
-      histories.set(song.id, [{capo: 0, ...song, type: 'text', meter: '4/4', tuning: 'Standard', sections: newSections[i]}]);
-    });
+    histories = new Map(initialSongs().map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections, oldOlivia)]));
+    const versions = await Promise.all(bundledScores.map(async ({resource, previousResource, previousNotes, ...song}) => {
+      const [sections, prior] = await Promise.all([loadSections(resource), previousResource && loadSections(previousResource)]);
+      const latest = {capo: 0, ...song, type: 'text', meter: '4/4', tuning: 'Standard', sections};
+      if (!prior) return [latest];
+      return [{...latest, notes: previousNotes ?? latest.notes, sections: prior}, {...latest, arrangementRevision: 2}];
+    }));
+    for (const history of versions) histories.set(history[0].id, history);
     return Array.from(histories.values(), versions => versions[versions.length - 1]);
   }
 
@@ -296,7 +301,7 @@
   function parseRow(line) {
     // Decorations beyond the last bar (such as repeat instructions) stay in raw text.
     const match = /^(\s*)([A-Ga-g][#b♯♭]?)\s*\|([0-9xoXOphbPrRsStTvV~./\\+*()<>\[\]×‒−–| -]+)\|\s*$/.exec(line);
-    if (!match || !/[-‒−–]/.test(match[3])) return null;
+    if (!match || !/[-‒−–xX]/.test(match[3])) return null;
     return {
       name: match[2], body: match[3], offset: line.indexOf('|') + 1,
       bars: Array.from(match[3].matchAll(/\|/g), m => m.index)
@@ -328,7 +333,7 @@
     const barlines = [0, ...bars.map(i => i + 0.5), width].map(index =>
       '<i class="fr-tab-bar" style="left:' + pos(index) + '"></i>').join('');
     const voices = rows.map(row => {
-      const notes = [...row.body.matchAll(/[^\s|\-‒−–]+/g)].map(note =>
+      const notes = [...row.body.matchAll(/[xX]|[^xX\s|\-‒−–]+/g)].map(note =>
         '<span class="fr-tab-fret" style="left:' + pos(note.index + 0.5) + '">' +
           escapeHTML(note[0]) + '</span>').join('');
       return '<div class="fr-tab-string"><span class="fr-tab-string-name">' +

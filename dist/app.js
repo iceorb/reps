@@ -85,6 +85,8 @@
   }
   function clearReader() {
     TabPlayback.unmount();
+    RepsAnnotations.unmountAll();
+    $('section-list').onclick = null;
     if (pdfUrl) {URL.revokeObjectURL(pdfUrl);pdfUrl = null;}
   }
   function drawScore(song) {
@@ -119,38 +121,129 @@
       pdfUrl = URL.createObjectURL(song.file);
       $('score').innerHTML = '<a class="pdf-link" target="_blank" rel="noopener" href="'+pdfUrl+'">Open full PDF</a><iframe class="pdf-viewer" title="PDF tab" src="'+pdfUrl+'"></iframe>';
     } else {
-      const guide = ChordReader.render(song,index);
-      const original = TabReader.render(song,index);
-      $('score').innerHTML = '<div id="score-guide"' + (!guide ? ' hidden' : '') + '>' +
-        (guide ? guide.html : '') + '</div><div id="score-original">' + original + '</div>';
-      if (guide && $('score-original').querySelector('.fr-tab-system')) {
+      continuousScore(song, referencePDF);
+    }
+    RepsAnnotations.mountSongNotes($('song-annotations'), {song});
+  }
+  function continuousScore(song, referencePDF) {
+    const score = $('score');
+    const toggle = $('reader-options').querySelector('.reader-mode');
+    let mode = read('reader-mode.' + song.id, 'guide');
+    let selected = -1;
+    score.replaceChildren();
+    const sheets = song.sections.map((section, index) => {
+      const guide = ChordReader.render(song, index);
+      const page = document.createElement('section');
+      page.className = 'score-section';
+      page.innerHTML = '<header class="score-section-heading"><div><small></small><h3></h3></div><button type="button" class="section-audition"></button></header>' +
+        '<div class="section-guide"></div><div class="section-staff"></div><div class="section-annotations"></div>';
+      const heading = page.querySelector('h3');
+      heading.textContent = section.name;
+      page.querySelector('small').textContent = 'Section ' + (index + 1) + ' / ' + song.sections.length;
+      const staff = page.querySelector('.section-staff');
+      const chords = page.querySelector('.section-guide');
+      staff.innerHTML = TabReader.render(song, index);
+      if (guide) chords.innerHTML = guide.html;
+      if (guide?.independent) {
         const hint = document.createElement('p');
         hint.className = 'reader-hint';
-        hint.textContent = guide.independent ? 'Chord guide · Playback follows the original fingerpicked tab.' : 'Playback follows the original tab.';
-        $('score-guide').prepend(hint);
+        hint.textContent = 'Playback follows the original fingerpicked tab.';
+        chords.prepend(hint);
       }
-      const toggle = $('reader-options').querySelector('.reader-mode');
-      toggle.hidden = !guide;
-      toggle.querySelector('[data-reader-mode="guide"]').textContent = guide?.hasLyrics ? 'Chords & lyrics' : 'Chords';
-      $('reader-options').hidden = !guide && !referencePDF;
-      const applyMode = mode => {
-        const showGuide = !!guide && mode !== 'original';
-        $('score-guide').hidden = !showGuide;
-        $('score-original').hidden = showGuide;
-        for (const button of toggle.querySelectorAll('button')) button.setAttribute('aria-pressed',String(showGuide === (button.dataset.readerMode === 'guide')));
-        $('score').scrollTop = 0;
-        Fingerings.show($('chord-fingerings'), showGuide ? $('score-guide') : $('score'), song);
-      };
-      applyMode(read('reader-mode.'+song.id,'guide'));
-      toggle.onclick = event => {
-        const button = event.target.closest('[data-reader-mode]');
-        if (!button) return;
-        write('reader-mode.'+song.id,button.dataset.readerMode);
-        applyMode(button.dataset.readerMode);
-      };
-      TabPlayback.mount($('reader-transport'),{song,sectionIndex:index,scoreElement:$('score-original'),getBpm:()=>Number(document.querySelector('.pt-bpm')?.value) || song.bpm,notify});
+      if ([...staff.querySelectorAll('.fr-tab-fret')].some(note => /^[xX]$/.test(note.textContent))) {
+        const hint = document.createElement('p');
+        hint.className = 'reader-hint';
+        hint.textContent = 'X = muted hit. Rest a finger lightly on the string, then strike it.';
+        staff.prepend(hint);
+      }
+      score.append(page);
+      const playable = TabPlayback.readScore(song, staff);
+      const button = page.querySelector('.section-audition');
+      button.hidden = !!playable.reason;
+      function transportState(playing) {
+        button.textContent = playing ? '■' : '▶';
+        button.setAttribute('aria-label', (playing ? 'Stop ' : 'Play ') + section.name);
+        button.title = button.getAttribute('aria-label');
+      }
+      transportState(false);
+      button.onclick = () => { select(index, false); TabPlayback.toggle(); };
+      RepsAnnotations.mount(page.querySelector('.section-annotations'), {song, section, sectionIndex: index, scoreElement: staff,
+        getCurrentBar: () => selected === index ? TabPlayback.currentBar() : null,
+        jumpToBar: bar => {
+          mode = 'original';
+          write('reader-mode.' + song.id, mode);
+          applyMode();
+          RepsAnnotations.gotoBar(staff, bar);
+        }});
+
+      return {page, chords, staff, guide, playable, transportState};
+    });
+    const hasGuide = sheets.some(sheet => sheet.guide);
+    $('reader-options').hidden = !hasGuide && !referencePDF;
+    toggle.hidden = !hasGuide;
+    toggle.querySelector('[data-reader-mode="guide"]').textContent = sheets.some(s => s.guide?.hasLyrics) ? 'Chords & lyrics' : 'Chords';
+    function applyMode() {
+      for (const sheet of sheets) {
+        sheet.chords.hidden = !sheet.guide || mode !== 'guide';
+        sheet.staff.hidden = !sheet.chords.hidden;
+      }
+      for (const button of toggle.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(button.dataset.readerMode === mode));
+      }
+      const active = sheets[selected];
+      if (active) Fingerings.show($('chord-fingerings'), active.chords.hidden ? active.staff : active.chords, song);
     }
+    function jump(page) {
+      score.scrollTop += page.getBoundingClientRect().top - score.getBoundingClientRect().top;
+    }
+    function select(index, shouldJump) {
+      const sheet = sheets[index];
+      if (!sheet) return;
+      if (selected !== index) {
+        const previous = sheets[selected];
+        if (previous) {
+          previous.page.removeAttribute('data-selected');
+          previous.staff.removeAttribute('id');
+          previous.chords.removeAttribute('id');
+        }
+        selected = index;
+        sheet.page.dataset.selected = '';
+        sheet.staff.id = 'score-original';
+        sheet.chords.id = 'score-guide';
+        $('section-heading').textContent = song.sections[index].name;
+        $('section-counter').textContent = 'Section ' + (index + 1) + ' / ' + sheets.length;
+        for (const chip of $('section-list').children) chip.setAttribute('aria-pressed', String(Number(chip.dataset.section) === index));
+        applyMode();
+        TabPlayback.mount($('reader-transport'), {song, scoreElement: sheet.staff, score: sheet.playable, onState: sheet.transportState,
+          getBpm: () => Number(document.querySelector('.pt-bpm')?.value) || song.bpm, notify});
+        const title = document.createElement('p');
+        title.className = 'transport-section-title';
+        title.textContent = 'Playback · ' + song.sections[index].name;
+        $('reader-transport').prepend(title);
+        if ((song.lastSection || 0) !== index) {
+          song.lastSection = index;
+          FretStore.saveSong({id: song.id, lastSection: index}).catch(() => notify('Could not save your section choice.'));
+        }
+      }
+      if (shouldJump) jump(sheet.page);
+    }
+    toggle.onclick = event => {
+      const button = event.target.closest('[data-reader-mode]');
+      if (!button) return;
+      const anchor = sheets.find(sheet => sheet.page.getBoundingClientRect().bottom > score.getBoundingClientRect().top);
+      mode = button.dataset.readerMode;
+      write('reader-mode.' + song.id, mode);
+      applyMode();
+      if (anchor) jump(anchor.page);
+    };
+    $('section-list').onclick = event => {
+      const chip = event.target.closest('[data-section]');
+      if (chip) select(Number(chip.dataset.section), true);
+    };
+    select(Math.max(0, Math.min(sheets.length - 1, Number(song.lastSection) || 0)), true);
+    if (!sheets.length) score.textContent = 'This song has no sections.';
   }
+
   function buildPractice(song) {
     const cover=window.FretArtwork[song.id];
     const banner=document.querySelector('.song-banner');
@@ -418,13 +511,6 @@
     $('viewer-home').append($('tab-viewer'));
     $('focus-tab').innerHTML=icon('expand');$('focus-tab').setAttribute('aria-label','Expand tab viewer');
     $('focus-tab').focus({preventScroll:true});
-  };
-  $('section-list').onclick = async event => {
-    const btn=event.target.closest('[data-section]'),song=current();
-    if (!btn || !song) return;
-    song.lastSection=Number(btn.dataset.section);drawScore(song);
-    try {await FretStore.saveSong({id:song.id,lastSection:song.lastSection});}
-    catch {notify('Could not save your section choice.');}
   };
   $('song-notes').oninput = async event => {
     const song=current();if (!song) return;

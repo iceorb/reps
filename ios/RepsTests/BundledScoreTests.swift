@@ -34,7 +34,37 @@ struct BundledScoreTests {
         }
         #expect(parts.map { $0.bars.count } == [1, 8, 1, 4, 8, 3])
         #expect(parts[0].events.map { $0.notes.first?.pitch } == [62, 64, 66, 62, 64, 66, 64, 66])
-        #expect(parts[4].events.flatMap(\.notes).allSatisfy { $0.pitch <= 69 })
+        for part in parts.dropFirst() {
+            let taps = part.events.filter { $0.notes.contains(.init(string: 5, pitch: nil)) }
+            #expect(taps.map(\.at) == part.bars.indices.flatMap { [Double($0) + 0.25, Double($0) + 0.75] })
+        }
+        #expect(parts[4].events.flatMap(\.notes).compactMap(\.pitch).allSatisfy { $0 <= 69 })
+    }
+
+    @Test func mutedHitsKeepTheirStringAndTiming() throws {
+        let lines = ["e|12Xx|", "B|--3-|", "G|----|", "D|----|", "A|----|", "E|----|"]
+        let staff = TabReader.score(lines.joined(separator: "\n"))
+        #expect(staff.systems.first?.strings.first?.notes.map(\.text) == ["12", "X", "x"])
+        let score = try PlaybackScore.read(systems: staff.playbackSystems, tuning: nil, capo: 2).get()
+        #expect(score.events.map(\.at) == [0, 0.5, 0.75])
+        #expect(score.events[1].notes == [.init(string: 0, pitch: nil), .init(string: 1, pitch: 64)])
+        #expect(score.events[2].notes == [.init(string: 0, pitch: nil)])
+    }
+
+    @Test func previousChartsGainMutedHitsWhileKeepingSavedEdits() throws {
+        for (id, file) in [("about-you-the-1975", "about-you-v1"), ("kilby-girl-the-backseat-lovers", "kilby-girl-v1"),
+                           ("ive-seen-it-olivia-dean", "ive-seen-it-v4")] {
+            let latest = try #require(StarterCatalog.seeds().first { $0.id == id })
+            let url = try #require(Bundle.main.url(forResource: file, withExtension: "txt"))
+            var old = latest
+            old.sections = TabReader.parseSections(try String(contentsOf: url, encoding: .utf8))
+            old.arrangementRevision = id == "ive-seen-it-olivia-dean" ? 4 : nil
+            old.notes = "My practice notes"
+            let upgraded = StarterCatalog.reviseArrangement(old)
+            #expect(upgraded.sections == latest.sections && upgraded.notes == old.notes)
+            old.sections[0].text += "\nMy fingering"
+            #expect(StarterCatalog.reviseArrangement(old).sections == old.sections)
+        }
     }
 
     @Test func seasonsOpensWithTwoSinglePlucksAfterTheRest() throws {

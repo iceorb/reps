@@ -3,6 +3,7 @@ import SwiftUI
 /// The same reader serves the practice card and its expanded sheet.
 struct SectionNotation: View {
     let song: Song
+    let sectionIndex: Int
     let score: TabScore
     var style: UIFont.TextStyle = .footnote
     var zoom: CGFloat = 1
@@ -11,7 +12,7 @@ struct SectionNotation: View {
     @State private var opensPDF = false
 
     var body: some View {
-        let guide = StarterCatalog.chordGuide(for: song)
+        let guide = StarterCatalog.chordGuide(for: song, section: sectionIndex)
         let chart = ChordSheet(score: score, guide: guide)
         VStack(alignment: .leading, spacing: Theme.Spacing.l) {
             if let chart {
@@ -27,19 +28,26 @@ struct SectionNotation: View {
                 if score.isEmpty {
                     Text("This section has no notation.").repsText(.callout).foregroundStyle(Theme.muted)
                 } else {
-                    VerbatimTab(text: song.sections[safe: song.currentSectionIndex]?.text ?? "", style: style)
+                    VerbatimTab(text: song.sections[safe: sectionIndex]?.text ?? "", style: style)
                 }
             } else {
                 // The lyric sheet and guitar accompaniment share one playable section.
                 let tab = guide == nil && chart?.hasLyrics == true
                     ? TabScore(blocks: score.systems.map(TabBlock.system)) : score
-                TabScoreView(score: tab, zoom: zoom)
+                if tab.systems.contains(where: { $0.strings.contains { $0.notes.contains(where: \.isMuted) } }) {
+                    Text("X = muted hit. Rest a finger lightly on the string, then strike it.")
+                        .repsText(.caption).foregroundStyle(Theme.muted)
+                }
+                TabScoreView(score: tab, section: sectionIndex, selected: sectionIndex == song.currentSectionIndex,
+                             zoom: zoom, annotationSong: song)
             }
-            if let url = StarterCatalog.referencePDF(for: song) {
+            if sectionIndex == song.currentSectionIndex, let url = StarterCatalog.referencePDF(for: song) {
                 Button(song.id == "about-you-the-1975" ? "Open video tab screenshots" : "Open original score (PDF)", systemImage: "doc.richtext") { opensPDF = true }
                     .buttonStyle(.repsPlain)
                     .fullScreenCover(isPresented: $opensPDF) { TabDocumentViewer(url: url, title: song.title) }
             }
+            let inlineBars = chart != nil && !showsTab ? 0 : score.systems.reduce(0) { $0 + $1.barColumns.count + 1 }
+            SectionAnnotationsView(song: song, sectionIndex: sectionIndex, inlineBarCount: inlineBars)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

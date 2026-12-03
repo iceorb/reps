@@ -135,3 +135,13 @@
   .reader-mode button { min-height:40px; padding:6px 9px; }
 }
 .reader-hint { color:var(--muted); font-size:.79rem; line-height:1.5; margin-bottom:15px; }
+
+.sheet:has(.score-section) > .sheet-caption { display: none; }
+.score-section + .score-section { border-top: 1px solid var(--border); margin-top: 1.5rem; padding-top: 1.3rem; }
+.score-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.score-section-heading small { font-size: .67rem; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; font-weight: 650; }
+.score-section-heading h3 { font-size: 1.25rem; color: var(--ink); margin: .2rem 0 0; overflow-wrap: anywhere; }
+.section-audition { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--panel); color: var(--ink); border: 1px solid var(--border); }
+.score-section[data-selected] .section-audition { background: var(--ink); color: var(--panel); }
+.section-audition:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.transport-section-title { color: var(--muted); font-size: .78rem; margin: .5rem 0 .25rem; }

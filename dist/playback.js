@@ -53,7 +53,7 @@
       if (rows.some((row, i) => row[1].toLowerCase() !== tuning[i])) {
         return {reason: 'Audio playback uses standard tuning.'};
       }
-      if (rows.some(row => /[^0-9\s|\-‒−–]/.test(row[2]))) {
+      if (rows.some(row => /[^0-9xX\s|\-‒−–]/.test(row[2]))) {
         return {reason: 'This section uses techniques outside numeric playback.'};
       }
       const measures = rows.map(row => row[2].split('|'));
@@ -64,11 +64,11 @@
         if (!width || measures.some(parts => parts[i]?.length !== width)) return {reason: aligned};
         const onsets = new Map();
         for (let string = 0; string < 6; string++) {
-          for (const token of measures[string][i].matchAll(/\d+/g)) {
+          for (const token of measures[string][i].matchAll(/\d+|[xX]/g)) {
             const fret = Number(token[0]);
             if (fret > 36) return {reason: 'This section includes an unsupported fret number.'};
             if (!onsets.has(token.index)) onsets.set(token.index, []);
-            onsets.get(token.index).push({string, pitch: pitches[string] + capo + fret});
+            onsets.get(token.index).push({string, pitch: Number.isNaN(fret) ? null : pitches[string] + capo + fret});
           }
         }
         const columns = [...onsets.keys()].sort((a, b) => a - b);
@@ -135,6 +135,21 @@
     return nodes;
   }
 
+  function mutedStrike(ctx) {
+    const buffer = ctx.createBuffer(1, 1920, 32000);
+    const samples = buffer.getChannelData(0);
+    let seed = 7, noise = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / buffer.sampleRate;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      noise += .45 * (seed / 2147483648 - 1 - noise);
+      const scrape = noise * Math.exp(-130 * t);
+      const knock = .27 * Math.sin(2 * Math.PI * 185 * t) * Math.exp(-105 * t);
+      samples[i] = Math.min(1, t / .001) * (scrape + knock);
+    }
+    return buffer;
+  }
+
   function pluck(player, note, when, level) {
     const ctx = player.context;
     const previous = player.strings[note.string];
@@ -143,7 +158,12 @@
     gain.gain.value = level * .60;
     const nodes = toneNodes(ctx, player.tone, when);
     let source;
-    if (player.bank) {
+    if (note.pitch === null) {
+      source = ctx.createBufferSource();
+      source.buffer = player.mutedStrike ??= mutedStrike(ctx);
+      source.playbackRate.value = 1 + .04 * (5 - note.string);
+      source.start(when);
+    } else if (player.bank) {
       const slot = Math.min(11, Math.max(0, Math.round((note.pitch - 40) / 3)));
       source = ctx.createBufferSource();
       source.buffer = player.bank;
@@ -187,6 +207,7 @@
     player.playButton.querySelector('.fr-audio-label').textContent = label;
     player.playButton.setAttribute('aria-label', label);
     player.playButton.title = label;
+    player.onState?.(player.playing);
   }
 
   function stop(player, decay = .009) {
@@ -349,10 +370,10 @@
     player.container.replaceChildren();
   }
 
-  function mount(container, {song, scoreElement, getBpm, notify}) {
+  function mount(container, {song, scoreElement, score, onState, getBpm, notify}) {
     unmount();
     const player = current = {
-      song, container, getBpm, notify, tone: preferredTone(song.id), strings: [], voices: new Set(), score: readScore(song, scoreElement),
+      song, container, getBpm, notify, onState, tone: preferredTone(song.id), strings: [], voices: new Set(), score: score ?? readScore(song, scoreElement),
       controller: new AbortController(), playing: false, looping: false
     };
     if (player.score.reason) {
@@ -456,5 +477,11 @@
     window.addEventListener('pagehide', () => stop(player), options);
   }
 
-  window.TabPlayback = Object.freeze({mount, unmount});
+  function currentBar() {
+    if (!current?.playing || !current.duration) return null;
+    return 1 + Math.floor(Math.max(0, position(current, current.context.currentTime)) % current.score.bars.length);
+  }
+  window.TabPlayback = Object.freeze({mount, unmount, readScore, currentBar,
+    toggle() { if (current?.playButton) togglePlay(current); }
+  });
 })();

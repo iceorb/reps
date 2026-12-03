@@ -66,7 +66,7 @@ struct TabTests {
 
     @Test func savedStartersMoveToTheLatestArrangement() throws {
         let latest = try #require(StarterCatalog.seeds().first { $0.id == "ive-seen-it-olivia-dean" })
-        #expect(latest.arrangementRevision == 4 && latest.capo == 0 && latest.bpm == 91)
+        #expect(latest.arrangementRevision == 5 && latest.capo == 0 && latest.bpm == 91)
         let original = try #require(StarterCatalog.initialSongs().first { $0.id == latest.id })
         #expect(StarterCatalog.reviseArrangement(original) == latest)
         var edited = StarterCatalog.reviseArrangement(original)
@@ -74,7 +74,7 @@ struct TabTests {
         edited.bpm = 60
         edited.sections = [TabSection(name: "Mine", text: "e|--0--|")]
         let moved = StarterCatalog.reviseArrangement(edited)
-        #expect(moved.arrangementRevision == 4 && moved.bpm == 60 && moved.sections == edited.sections)
+        #expect(moved.arrangementRevision == 5 && moved.bpm == 60 && moved.sections == edited.sections)
         let hand = try #require(StarterCatalog.seeds().first { $0.id == "greensleeves" })
         #expect(StarterCatalog.reviseArrangement(hand) == hand)
     }

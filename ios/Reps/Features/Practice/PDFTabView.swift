@@ -50,6 +50,7 @@ struct PDFTabPanel: View {
                     .repsText(.callout)
                     .foregroundStyle(Theme.muted)
             }
+            SectionAnnotationsView(song: song, sectionIndex: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

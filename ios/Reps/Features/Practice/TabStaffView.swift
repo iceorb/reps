@@ -177,8 +177,11 @@ struct TabSystemView: View {
     /// Position among the section's systems.
     let index: Int
     let count: Int
+    var selected = true
     var zoom: CGFloat = 1
     var paper: Color = Theme.tabPaper
+    var firstBar: Int = 1
+    var onBarTap: ((Int) -> Void)?
 
     @Environment(PracticePlayback.self) private var playback
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -203,18 +206,32 @@ struct TabSystemView: View {
 
     var body: some View {
         let scale = scale
-        let isActive = playback.activeSystem == index
+        let isActive = selected && playback.activeSystem == index
         ScrollView(.horizontal) {
             StaffCanvas(system: system, scale: scale, paper: paper)
                 .equatable()
                 .overlay {
-                    if isActive || lingers {
+                    if selected && (isActive || lingers) {
                         StaffPlayhead(system: system, index: index, scale: scale, paper: paper, playback: playback)
                     }
                 }
                 .frame(height: StaffGeometry.height(of: system, scale: scale))
                 .containerRelativeFrame(.horizontal) { length, _ in
                     max(length, StaffGeometry.minWidth(of: system, scale: scale))
+                }
+                .overlay {
+                    if let onBarTap {
+                        GeometryReader { proxy in
+                            Color.clear.contentShape(Rectangle()).onTapGesture { point in
+                                let gutter = PracticeMetrics.Staff.gutter * scale
+                                let fraction = Double((point.x - gutter) / max(1, proxy.size.width - gutter - Theme.Stroke.hairline))
+                                guard fraction >= 0 else { return }
+                                let boundaries = system.barFractions.dropFirst().dropLast()
+                                onBarTap(boundaries.prefix { $0 <= fraction }.count)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                    }
                 }
         }
         .scrollPosition($position)
@@ -248,6 +265,18 @@ struct TabSystemView: View {
         .accessibilityElement()
         .accessibilityLabel("System \(index + 1) of \(count)")
         .accessibilityValue(spokenContent)
+        .accessibilityActions { barNoteActions }
+        .contextMenu { barNoteActions }
+    }
+
+    @ViewBuilder private var barNoteActions: some View {
+        if let onBarTap {
+            ForEach(0...system.barColumns.count, id: \.self) { offset in
+                Button("Add note to bar \(firstBar + offset)", systemImage: "square.and.pencil") {
+                    onBarTap(offset)
+                }
+            }
+        }
     }
 
     private var edgeFades: some View {
@@ -283,7 +312,7 @@ struct TabSystemView: View {
         parts.append(bars == 1 ? "1 bar" : "\(bars) bars")
         if !system.chords.isEmpty { parts.append("Chords " + system.chords.map(\.name).joined(separator: ", ")) }
         for string in system.strings where !string.notes.isEmpty {
-            parts.append("\(string.name) string " + string.notes.map(\.text).joined(separator: " "))
+            parts.append("\(string.name) string " + string.notes.map { $0.isMuted ? "muted hit" : $0.text }.joined(separator: " "))
         }
         return parts.joined(separator: ". ")
     }

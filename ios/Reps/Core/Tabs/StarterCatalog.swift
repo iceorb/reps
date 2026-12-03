@@ -141,7 +141,7 @@ enum StarterCatalog {
 
     /// The starter songs installed on a fresh library: each at its latest arrangement.
     static func seeds() -> [Song] {
-        initialSongs().map { history(of: $0).last! } + bundledSongs
+        initialSongs().map { history(of: $0).last! } + bundledHistories.compactMap(\.last)
     }
 
     private static func bundledSections(_ name: String) -> [TabSection] {
@@ -153,14 +153,16 @@ enum StarterCatalog {
     private static let iveSeenItSections = bundledSections("ive-seen-it")
     private static let iveSeenItGuide = bundledSections("ive-seen-it-chords")
 
-    static func chordGuide(for song: Song) -> String? {
-        guard song.id == "ive-seen-it-olivia-dean", let section = song.sections[safe: song.currentSectionIndex],
+    static func chordGuide(for song: Song, section index: Int? = nil) -> String? {
+        guard song.id == "ive-seen-it-olivia-dean", let section = song.sections[safe: index ?? song.currentSectionIndex],
               iveSeenItSections.contains(section) else { return nil }
         return iveSeenItGuide.first { $0.name == section.name }?.text
     }
 
     private struct BundledScore: Decodable {
         let id: String
+        let previousResource: String?
+        let previousNotes: String?
         let resource: String
         let title: String
         let artist: String
@@ -176,9 +178,15 @@ enum StarterCatalog {
         return (try? JSONDecoder().decode([BundledScore].self, from: data)) ?? []
     }()
 
-    private static let bundledSongs: [Song] = bundledScores.map { entry in
-        Song(id: entry.id, title: entry.title, artist: entry.artist, sections: bundledSections(entry.resource),
+    private static let bundledHistories: [[Song]] = bundledScores.map { entry in
+        var latest = Song(id: entry.id, title: entry.title, artist: entry.artist, sections: bundledSections(entry.resource),
              capo: entry.capo ?? 0, bpm: entry.bpm, notes: entry.notes, catalogVersion: entry.catalogVersion)
+        guard let prior = entry.previousResource else { return [latest] }
+        var previous = latest
+        previous.sections = bundledSections(prior)
+        previous.notes = entry.previousNotes ?? entry.notes
+        latest.arrangementRevision = 2
+        return [previous, latest]
     }
 
     static func referencePDF(for song: Song) -> URL? {
@@ -228,10 +236,13 @@ enum StarterCatalog {
             versions.append(revised)
 
             if !iveSeenItSections.isEmpty {
-                revised.sections = iveSeenItSections
+                revised.sections = bundledSections("ive-seen-it-v4")
                 revised.capo = 0
                 revised.notes = "Fingerpicked guitar in standard tuning. Let the notes ring. The score starts at 91 BPM and slows to 88 in bar 44 and 70 in bar 45."
                 revised.arrangementRevision = 4
+                versions.append(revised)
+                revised.sections = iveSeenItSections
+                revised.arrangementRevision = 5
                 versions.append(revised)
             }
         }
@@ -246,8 +257,8 @@ enum StarterCatalog {
 
     /// Moves a saved starter onto its latest arrangement, keeping fields the user edited.
     static func reviseArrangement(_ saved: Song) -> Song {
-        guard let first = initialSongs().first(where: { $0.id == saved.id }) else { return saved }
-        let versions = history(of: first)
+        let versions = bundledHistories.first { $0.first?.id == saved.id }
+            ?? initialSongs().first(where: { $0.id == saved.id }).map(history(of:)) ?? []
         var result = saved
         let revision = max(1, saved.arrangementRevision ?? 1)
         guard revision < versions.count else { return saved }

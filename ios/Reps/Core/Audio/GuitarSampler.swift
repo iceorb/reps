@@ -61,6 +61,21 @@ final class GuitarSampler: AudioHubSource {
     private static let attackSkip = 0.015
     private static let fftSize = 2048
 
+    // A damped string strike combines a brief scrape with a low body knock.
+    private static let muteRate = 32_000.0
+    private static let mutedStrike: [Float] = {
+        var seed: UInt32 = 7
+        var noise = 0.0
+        return (0..<1920).map { frame in
+            let t = Double(frame) / muteRate
+            seed = seed &* 1664525 &+ 1013904223
+            noise += 0.45 * (Double(seed) / 2147483648 - 1 - noise)
+            let scrape = noise * exp(-130 * t)
+            let knock = 0.27 * sin(2 * .pi * 185 * t) * exp(-105 * t)
+            return Float(min(1, t / 0.001) * (scrape + knock))
+        }
+    }()
+
     let node: AVAudioSourceNode
     private let lock: AudioLock
     private let state: UnsafeMutablePointer<State>
@@ -98,6 +113,7 @@ final class GuitarSampler: AudioHubSource {
         var envelope: Float = 1
         var decay: Float = 1
         var toneFilter = GuitarToneFilter()
+        var muted = false
         var usesBank = false
         // Triangle fallback when the bank could not be decoded.
         var phase: Float = 0
@@ -125,6 +141,7 @@ final class GuitarSampler: AudioHubSource {
         self.state = state
         self.voices = voices
         self.ring = ring
+        let mutedStrike = Self.mutedStrike
         node = AVAudioSourceNode { _, _, frameCount, bufferList in
             let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
             guard let out = buffers.first?.mData?.assumingMemoryBound(to: Float.self) else { return noErr }
@@ -147,7 +164,12 @@ final class GuitarSampler: AudioHubSource {
                             continue
                         }
                         var sample: Float
-                        if v.pointee.usesBank, let bank {
+                        if v.pointee.muted {
+                            let index = Int(v.pointee.position)
+                            if index >= mutedStrike.count { v.pointee.active = false; break }
+                            sample = mutedStrike[index]
+                            v.pointee.position += v.pointee.step
+                        } else if v.pointee.usesBank, let bank {
                             let position = v.pointee.position
                             if position >= v.pointee.end || position >= limit { v.pointee.active = false; break }
                             let whole = Int(position)
@@ -217,9 +239,7 @@ final class GuitarSampler: AudioHubSource {
     }
 
     /// Starts a note at an absolute output frame, damping whatever that string was playing.
-    func pluck(string: Int, pitch: Int, atFrame: Int64, level: Float, tone: GuitarTone = .acoustic) {
-        let slot = min(11, max(0, Int((Double(pitch - 40) / 3).rounded())))
-        let ratio = pow(2, Double(pitch - 40 - slot * 3) / 12)
+    func pluck(string: Int, pitch: Int?, atFrame: Int64, level: Float, tone: GuitarTone = .acoustic) {
         lock.withLock {
             let rate = state.pointee.sampleRate
             let delay = max(0, atFrame - state.pointee.clock)
@@ -230,13 +250,20 @@ final class GuitarSampler: AudioHubSource {
             voice.usesBank = state.pointee.bank != nil
             voice.toneFilter = GuitarToneFilter(tone: tone, sampleRate: rate)
             voice.string = Int32(string)
-            let slotStart = Double(slot) * Self.slotSeconds * state.pointee.bankRate
-            voice.position = slotStart + Self.attackSkip * state.pointee.bankRate
-            voice.end = slotStart + Self.slotLength * state.pointee.bankRate
-            voice.step = ratio * state.pointee.bankRate / rate
             voice.gain = level * 0.6
             voice.delay = delay
-            voice.phaseStep = Float(2 * .pi * 440 * pow(2, Double(pitch - 69) / 12) / rate)
+            if let pitch {
+                let slot = min(11, max(0, Int((Double(pitch - 40) / 3).rounded())))
+                let ratio = pow(2, Double(pitch - 40 - slot * 3) / 12)
+                let slotStart = Double(slot) * Self.slotSeconds * state.pointee.bankRate
+                voice.position = slotStart + Self.attackSkip * state.pointee.bankRate
+                voice.end = slotStart + Self.slotLength * state.pointee.bankRate
+                voice.step = ratio * state.pointee.bankRate / rate
+                voice.phaseStep = Float(2 * .pi * 440 * pow(2, Double(pitch - 69) / 12) / rate)
+            } else {
+                voice.muted = true
+                voice.step = Self.muteRate / rate * (1 + 0.04 * Double(5 - string))
+            }
             voices[free] = voice
         }
     }

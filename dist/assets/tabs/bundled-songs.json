@@ -15,7 +15,8 @@
     "artist": "The Backseat Lovers",
     "bpm": 165,
     "catalogVersion": 3,
-    "notes": "Palm-mute the opening riff. The score starts at 165 BPM, slows to 144 BPM in Outro 1, and marks 122 BPM for the silent guitar part in Outro 2."
+    "notes": "Palm-mute the opening riff. The score starts at 165 BPM, slows to 144 BPM in Outro 1, and marks 122 BPM for the silent guitar part in Outro 2.",
+    "previousResource": "kilby-girl-v1"
   },
   {
     "id": "about-you-the-1975",
@@ -25,6 +26,8 @@
     "capo": 2,
     "bpm": 96,
     "catalogVersion": 4,
-    "notes": "Fingerstyle excerpts from Oby Robiin’s arrangement. Standard tuning, capo 2. Fret numbers start at the capo. The muted taps are silent in numeric playback."
+    "notes": "Fingerstyle excerpts from Oby Robiin’s arrangement. Standard tuning, capo 2. Fret numbers start at the capo. Tap the low string on beats two and four wherever the tab shows X.",
+    "previousResource": "about-you-v1",
+    "previousNotes": "Fingerstyle excerpts from Oby Robiin’s arrangement. Standard tuning, capo 2. Fret numbers start at the capo. The muted taps are silent in numeric playback."
   }
 ]

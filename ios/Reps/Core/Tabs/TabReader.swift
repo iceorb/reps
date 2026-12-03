@@ -20,8 +20,8 @@ enum TabReader {
     private static let bracket = regex(#"^\[([^\[\]]{1,100})\]\s*:?$"#)
     private static let row = regex(
         #"^(\s*)([A-Ga-g][#b♯♭]?)\s*\|([0-9xoXOphbPrRsStTvV~./\\+*()<>\[\]×‒−–| -]+)\|\s*$"#)
-    private static let dash = regex("[-‒−–]")
-    private static let token = regex(#"[^\s|\-‒−–]+"#)
+    private static let dashOrMute = regex("[-‒−–xX]")
+    private static let token = regex(#"[xX]|[^xX\s|\-‒−–]+"#)
     private static let word = regex(#"\S+"#)
     private static let tabLike = regex(#"^\s*(?:[a-g][#b♭♯]?)?\s*\|?[-|]{2,}|^\s*[a-g][#b♭♯]?\s*\|"#,
                                        [.caseInsensitive, .anchorsMatchLines])
@@ -125,7 +125,7 @@ enum TabReader {
         let ns = line as NSString
         guard let match = row.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { return nil }
         let body = ns.substring(with: match.range(at: 3))
-        guard matches(dash, body) else { return nil }
+        guard matches(dashOrMute, body) else { return nil }
         let bodyNS = body as NSString
         var bars: [Int] = []
         for index in 0..<bodyNS.length where bodyNS.character(at: index) == 0x7C { bars.append(index) }

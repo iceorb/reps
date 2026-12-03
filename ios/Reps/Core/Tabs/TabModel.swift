@@ -63,6 +63,7 @@ struct TabString: Hashable, Sendable {
 struct TabNote: Hashable, Sendable {
     var text: String
     var column: Int
+    var isMuted: Bool { text == "x" || text == "X" }
     var fret: Int? { Int(text) }
 }
 

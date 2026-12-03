@@ -11,14 +11,17 @@
 		7E0000000000000000000069 /* seasons.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000068 /* seasons.txt */; };
 		7E000000000000000000006B /* seasons.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E000000000000000000006A /* seasons.pdf */; };
 		7E000000000000000000006D /* kilby-girl.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E000000000000000000006C /* kilby-girl.txt */; };
+		7E0000000000000000000083 /* kilby-girl-v1.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000082 /* kilby-girl-v1.txt */; };
 		7E0000000000000000000075 /* performance-video.html in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000074 /* performance-video.html */; };
 		7E0000000000000000000073 /* about-you.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000072 /* about-you.txt */; };
+		7E0000000000000000000081 /* about-you-v1.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000080 /* about-you-v1.txt */; };
 		7E000000000000000000006F /* kilby-girl.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E000000000000000000006E /* kilby-girl.pdf */; };
 		7E0000000000000000000077 /* about-you.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000076 /* about-you.pdf */; };
 		7E0000000000000000000079 /* arrangement-ratings.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000078 /* arrangement-ratings.json */; };
 		7E0000000000000000000071 /* bundled-songs.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000070 /* bundled-songs.json */; };
 		7E0000000000000000000065 /* hey-jude.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000064 /* hey-jude.pdf */; };
 		7E0000000000000000000061 /* ive-seen-it.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000060 /* ive-seen-it.txt */; };
+		7E0000000000000000000085 /* ive-seen-it-v4.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000084 /* ive-seen-it-v4.txt */; };
 		7E0000000000000000000067 /* ive-seen-it-chords.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000066 /* ive-seen-it-chords.txt */; };
 		7E0000000000000000000042 /* SpotifyiOS in Frameworks */ = {isa = PBXBuildFile; productRef = 7E0000000000000000000041 /* SpotifyiOS */; };
 		7E000000000000000000005E /* RepsWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000050 /* RepsWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -60,14 +63,17 @@
 		7E0000000000000000000068 /* seasons.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/seasons.txt"; sourceTree = SOURCE_ROOT; };
 		7E000000000000000000006A /* seasons.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/seasons.pdf"; sourceTree = SOURCE_ROOT; };
 		7E000000000000000000006C /* kilby-girl.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/kilby-girl.txt"; sourceTree = SOURCE_ROOT; };
+		7E0000000000000000000082 /* kilby-girl-v1.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/kilby-girl-v1.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000074 /* performance-video.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "../dist/performance-video.html"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000072 /* about-you.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/about-you.txt"; sourceTree = SOURCE_ROOT; };
+		7E0000000000000000000080 /* about-you-v1.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/about-you-v1.txt"; sourceTree = SOURCE_ROOT; };
 		7E000000000000000000006E /* kilby-girl.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/kilby-girl.pdf"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000076 /* about-you.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/about-you.pdf"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000078 /* arrangement-ratings.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/tabs/arrangement-ratings.json"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000070 /* bundled-songs.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/tabs/bundled-songs.json"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000064 /* hey-jude.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/hey-jude.pdf"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000060 /* ive-seen-it.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/ive-seen-it.txt"; sourceTree = SOURCE_ROOT; };
+		7E0000000000000000000084 /* ive-seen-it-v4.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/ive-seen-it-v4.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000066 /* ive-seen-it-chords.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/ive-seen-it-chords.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000002 /* Reps.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Reps.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7E0000000000000000000021 /* RepsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RepsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -130,13 +136,16 @@
 			isa = PBXGroup;
 			children = (
 				7E0000000000000000000060 /* ive-seen-it.txt */,
+				7E0000000000000000000084 /* ive-seen-it-v4.txt */,
 				7E0000000000000000000066 /* ive-seen-it-chords.txt */,
 				7E0000000000000000000062 /* hey-jude.txt */,
 				7E0000000000000000000068 /* seasons.txt */,
 				7E000000000000000000006A /* seasons.pdf */,
 				7E000000000000000000006C /* kilby-girl.txt */,
+				7E0000000000000000000082 /* kilby-girl-v1.txt */,
 				7E0000000000000000000074 /* performance-video.html */,
 				7E0000000000000000000072 /* about-you.txt */,
+				7E0000000000000000000080 /* about-you-v1.txt */,
 				7E000000000000000000006E /* kilby-girl.pdf */,
 				7E0000000000000000000076 /* about-you.pdf */,
 				7E0000000000000000000078 /* arrangement-ratings.json */,
@@ -290,13 +299,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				7E0000000000000000000061 /* ive-seen-it.txt in Resources */,
+				7E0000000000000000000085 /* ive-seen-it-v4.txt in Resources */,
 				7E0000000000000000000067 /* ive-seen-it-chords.txt in Resources */,
 				7E0000000000000000000063 /* hey-jude.txt in Resources */,
 				7E0000000000000000000069 /* seasons.txt in Resources */,
 				7E000000000000000000006B /* seasons.pdf in Resources */,
 				7E000000000000000000006D /* kilby-girl.txt in Resources */,
+				7E0000000000000000000083 /* kilby-girl-v1.txt in Resources */,
 				7E0000000000000000000075 /* performance-video.html in Resources */,
 				7E0000000000000000000073 /* about-you.txt in Resources */,
+				7E0000000000000000000081 /* about-you-v1.txt in Resources */,
 				7E000000000000000000006F /* kilby-girl.pdf in Resources */,
 				7E0000000000000000000077 /* about-you.pdf in Resources */,
 				7E0000000000000000000079 /* arrangement-ratings.json in Resources */,
@@ -416,7 +428,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -449,7 +461,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -480,7 +492,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -498,7 +510,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -515,7 +527,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";
@@ -541,7 +553,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 16;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";

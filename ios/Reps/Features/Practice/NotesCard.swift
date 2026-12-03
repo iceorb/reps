@@ -10,6 +10,7 @@ struct NotesCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var text = ""
     @State private var status = Status.idle
+    @State private var showsAnnotations = false
     @State private var pending: Task<Void, Never>?
     @FocusState private var isEditing: Bool
     @State private var editingSince = Date.distantFuture
@@ -39,6 +40,15 @@ struct NotesCard: View {
                 .focused($isEditing)
                 .frame(maxWidth: .infinity, minHeight: PracticeMetrics.Notes.minHeight, alignment: .topLeading)
                 .accessibilityLabel("Notes for the current song")
+            if let notes = song.annotations, !notes.isEmpty {
+                Button {
+                    showsAnnotations = true
+                } label: {
+                    Label("View tab notes (\(notes.count))", systemImage: "text.bubble")
+                        .frame(minHeight: Theme.Size.minTouch)
+                }
+                .buttonStyle(.repsPlain)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture { isEditing = true }
@@ -46,6 +56,7 @@ struct NotesCard: View {
             text = song.notes ?? ""
             status = text.isEmpty ? .idle : .saved
         }
+        .sheet(isPresented: $showsAnnotations) { SongAnnotationsSheet(songID: song.id) }
         .onChange(of: text) { _, value in schedule(value) }
         .onChange(of: song.notes) { _, saved in
             // A restore or another window changed the notes underneath an idle field.

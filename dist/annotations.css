@@ -1,0 +1,48 @@
+/* Small, score-adjacent notebook. Keep the notation itself uncluttered. */
+.ann-panel{--ann-accent:#e7c88c;min-width:0;font-size:.84rem;line-height:1.5;font-family:inherit;color:var(--ink,#eee)}
+.ann-section{padding:.6rem 0 .75rem;border-top:1px solid var(--border,#343434);margin-top:.7rem}
+.ann-summary{margin-top:1rem;border-top:1px solid var(--border,#343434);padding-top:.75rem}
+.ann-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.ann-title{display:flex;align-items:center;gap:.45rem;font-size:.81rem;font-weight:650;color:var(--muted,#aaa);margin:0}
+.ann-summary .ann-title{font-size:.9rem;color:var(--ink,#eee)}
+.ann-icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}.ann-icon svg{width:16px;height:16px}
+.ann-count{font-size:.7rem;line-height:1.45;padding:1px 6px;border-radius:999px;color:var(--muted,#aaa);background:#252525;font-variant-numeric:tabular-nums}
+.ann-add,.ann-secondary,.ann-primary,.ann-danger{min-height:34px;border-radius:7px;padding:5px 10px;font-weight:650;font-size:.78rem;white-space:nowrap}
+.ann-add{border:1px solid #53504a;background:transparent;color:var(--ann-accent)}
+.ann-add:hover{background:#29241b;border-color:var(--ann-accent)}
+.ann-list{list-style:none;padding:0;margin:.6rem 0 0;display:grid;gap:5px}
+.ann-list[hidden],.ann-bar-field[hidden]{display:none}
+.ann-item{display:flex;justify-content:space-between;align-items:flex-start;gap:.7rem;min-width:0;border-left:2px solid #8a7045;background:#191715;padding:.6rem .7rem;border-radius:0 6px 6px 0}
+.ann-copy{flex:1;min-width:0}
+.ann-location{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
+.ann-section-label{font-weight:680;color:var(--muted,#aaa);font-size:.72rem;overflow-wrap:anywhere}
+.ann-anchor{display:inline-flex;align-items:center;color:var(--ann-accent);background:#2c261c;border-radius:5px;padding:2px 6px;font-size:.68rem;font-weight:700;line-height:1.5;max-width:100%}
+button.ann-anchor{border:1px solid #665234;min-height:28px}button.ann-anchor:hover{border-color:var(--ann-accent);background:#403321}
+.ann-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:.22rem 0 0;font-size:.85rem;line-height:1.5;color:var(--ink,#eee)}
+.ann-item-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;flex-shrink:0}
+.ann-icon-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;background:transparent;color:var(--muted,#aaa);height:34px;width:34px;border-radius:6px}
+.ann-icon-btn:hover{color:var(--ink,#eee);border-color:var(--border,#343434);background:#282828}
+.ann-delete-prompt{font-size:.72rem;color:var(--muted,#aaa)}
+.ann-status,.ann-error{font-size:.75rem;margin:.3rem 0 0;color:var(--muted,#aaa)}
+.ann-status:empty,.ann-error:empty{display:none}
+.ann-error{color:#ffafaa}
+.ann-form{background:#161616;border:1px solid #4a453c;border-radius:9px;padding:.85rem;display:grid;gap:.65rem;margin-top:.65rem}
+.ann-form-head{font-size:.9rem;font-weight:700;color:var(--ink,#eee)}
+.ann-target-fields{display:flex;align-items:flex-end;gap:.6rem;flex-wrap:wrap}
+.ann-field{display:flex;flex-direction:column;gap:.25rem;min-width:0;color:var(--muted,#aaa);font-weight:600;font-size:.72rem}
+.ann-field select,.ann-field input,.ann-field textarea{font:inherit;font-size:.83rem;font-weight:400;color:var(--ink,#eee);border:1px solid var(--border,#343434);border-radius:6px;background:#0e0e0e;padding:.45rem .55rem;min-height:36px;max-width:100%}
+.ann-bar{width:6rem}.ann-textarea{width:100%;resize:vertical;min-height:5.3rem}
+.ann-form-actions{display:flex;justify-content:flex-end;gap:.5rem}
+.ann-primary{background:var(--ann-accent);color:#17110a;border:1px solid transparent}.ann-primary:hover{background:#f3dba8}
+.ann-secondary{background:#252525;border:1px solid var(--border,#343434);color:var(--ink,#eee)}
+.ann-danger{background:#3f2526;color:#ffb8b5;border:1px solid #7a4345}
+.ann-panel button:disabled{opacity:.48;cursor:not-allowed}
+.ann-target{animation:ann-notice 1.6s ease-out}
+@keyframes ann-notice{0%,20%{box-shadow:inset 0 0 0 1px #c4a164;background:#2b251b}100%{box-shadow:none;background:transparent}}
+@media (prefers-reduced-motion:reduce){.ann-target{animation:none;outline:1px solid #c4a164}}
+@media(max-width:460px){.ann-item{gap:.35rem;padding:.5rem}.ann-item-actions{flex-wrap:wrap;max-width:6rem}.ann-icon-btn{width:34px}.ann-target-fields{gap:.5rem}.ann-field select{max-width:13rem}.ann-form{padding:.7rem}}
+.ann-tip{margin:.25rem 0 0;font-size:.68rem;color:var(--muted,#aaa)}
+.ann-tappable .fr-tab-voices{cursor:crosshair}
+.ann-bar-highlight{position:absolute;top:-.1rem;bottom:-.1rem;pointer-events:none;border:1px solid #c4a164;border-radius:3px;background:#d2ae6922;z-index:3;animation:ann-spotlight 1.6s ease-out forwards}
+@keyframes ann-spotlight{0%,40%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.ann-bar-highlight{animation:none}}
