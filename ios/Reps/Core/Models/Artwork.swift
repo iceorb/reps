@@ -1,0 +1,44 @@
+import Foundation
+
+/// Recording artwork for the starter songs (web `artwork.js`). Images live in the asset
+/// catalog as `cover-<song id>`; links open the recording on Spotify.
+struct Artwork: Hashable, Sendable {
+    let assetName: String
+    let album: String
+    let artist: String
+    let url: URL
+
+    static let catalog: [String: Artwork] = [
+        "ive-seen-it-olivia-dean": Artwork(
+            assetName: "cover-ive-seen-it-olivia-dean", album: "The Art of Loving", artist: "Olivia Dean",
+            url: URL(string: "https://open.spotify.com/track/6tHVEMyRfxGgQuXRzl2yOF")!),
+        "hey-jude-the-beatles": Artwork(
+            assetName: "cover-hey-jude-the-beatles", album: "1", artist: "The Beatles",
+            url: URL(string: "https://open.spotify.com/track/0aym2LBJBk9DAYuHHutrIl")!),
+        "watchtower-jimi-hendrix": Artwork(
+            assetName: "cover-watchtower-jimi-hendrix", album: "Electric Ladyland", artist: "The Jimi Hendrix Experience",
+            url: URL(string: "https://open.spotify.com/track/2aoo2jlRnM3A0NyLQqMN2f")!),
+        "ode-to-joy": Artwork(
+            assetName: "cover-ode-to-joy", album: "Ode to Joy (From Beethoven's Symphony No. 9, Op. 125) - Single", artist: "Igor Levit",
+            url: URL(string: "https://open.spotify.com/track/7IQGIwHP35AZUfqP8zZf0N")!),
+        "greensleeves": Artwork(
+            assetName: "cover-greensleeves", album: "The Ultimate Guitar Collection", artist: "Julian Bream",
+            url: URL(string: "https://open.spotify.com/track/2cbuL8X3QSPUvyG8zaSgRm")!),
+    ]
+
+    /// "Simplified guitar accompaniment · Hear the recording" links (web `drawScore`).
+    static let recordingTracks: [String: URL] = [
+        "ive-seen-it-olivia-dean": URL(string: "https://open.spotify.com/track/6tHVEMyRfxGgQuXRzl2yOF")!,
+        "hey-jude-the-beatles": URL(string: "https://open.spotify.com/track/0aym2LBJBk9DAYuHHutrIl")!,
+        "watchtower-jimi-hendrix": URL(string: "https://open.spotify.com/track/2aoo2jlRnM3A0NyLQqMN2f")!,
+    ]
+
+    /// Spotify search for a song with no known recording.
+    static func spotifySearch(title: String, artist: String?) -> URL? {
+        let phrase = [title, artist ?? ""].joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        guard !phrase.isEmpty,
+              let path = phrase.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/")))
+        else { return nil }
+        return URL(string: "https://open.spotify.com/search/" + path)
+    }
+}

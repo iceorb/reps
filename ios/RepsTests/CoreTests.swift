@@ -1,0 +1,114 @@
+import Foundation
+import Testing
+@testable import Reps
+
+struct StatsTests {
+    let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        return calendar
+    }()
+
+    func date(_ day: String, _ hour: Int = 12) -> Date {
+        let day = LocalDay(key: day)!
+        return calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: hour))!
+    }
+
+    func session(_ day: String, minutes: Int, song: String = "a") -> PracticeSession {
+        let end = date(day)
+        return PracticeSession(songId: song, songTitle: song, startedAt: end.addingTimeInterval(-Double(minutes * 60)), endedAt: end, seconds: minutes * 60)
+    }
+
+    @Test func streakContinuesThroughYesterday() {
+        let sessions = [session("2026-11-28", minutes: 5), session("2026-11-29", minutes: 5), session("2026-11-30", minutes: 5)]
+        #expect(PracticeStats.streak(sessions, now: date("2026-12-01", 9), calendar: calendar) == 3)
+        #expect(PracticeStats.streak(sessions + [session("2026-12-01", minutes: 1)], now: date("2026-12-01", 13), calendar: calendar) == 4)
+        #expect(PracticeStats.streak(sessions, now: date("2026-12-02"), calendar: calendar) == 0)
+    }
+
+    @Test func summaryRanges() {
+        let sessions = [session("2026-12-01", minutes: 10), session("2026-11-30", minutes: 20), session("2026-11-15", minutes: 30), session("2026-10-01", minutes: 40)]
+        let now = date("2026-12-01", 18)
+        #expect(PracticeStats.summary(sessions, range: .all, now: now, calendar: calendar) == RangeSummary(seconds: 6000, sessions: 4, daysPracticed: 4))
+        // Monday Nov 30 starts the week.
+        #expect(PracticeStats.summary(sessions, range: .week, now: now, calendar: calendar).seconds == 1800)
+        #expect(PracticeStats.summary(sessions, range: .month, now: now, calendar: calendar).seconds == 600)
+    }
+
+    @Test func heatLevelsAndDuration() {
+        #expect([0, 1, 899, 900, 1799, 1800, 3599, 3600].map(PracticeStats.heatLevel) == [0, 1, 1, 2, 2, 3, 3, 4])
+        #expect(PracticeStats.formatDuration(3900) == "1 hr 5 min")
+        #expect(PracticeStats.formatDuration(723) == "12 min 3 sec")
+        #expect(PracticeStats.formatDuration(0) == "0 min")
+    }
+
+    @Test func rollingHeatmapHasThirteenWeeks() {
+        let weeks = PracticeStats.heatmap([], period: .rolling13Weeks, now: date("2026-12-01"), calendar: calendar)
+        #expect(weeks.count == 13)
+        #expect(weeks.last?.days.compactMap { $0 }.last?.isToday == true)
+    }
+}
+
+struct TabTests {
+    @Test func starterSeedsParseIntoSystems() {
+        let seeds = StarterCatalog.seeds()
+        #expect(seeds.map(\.id) == ["greensleeves", "ode-to-joy", "ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix"])
+        for song in seeds {
+            for section in song.sections {
+                let score = TabReader.score(section.text)
+                #expect(!score.systems.isEmpty, "\(song.id) \(section.name)")
+                #expect(!score.hasUnalignedTab)
+                #expect(score.systems.allSatisfy { $0.strings.count == 6 && $0.playbackLines.count == 6 })
+            }
+        }
+    }
+
+    @Test func savedStartersMoveToTheLatestArrangement() throws {
+        let latest = try #require(StarterCatalog.seeds().first { $0.id == "ive-seen-it-olivia-dean" })
+        #expect(latest.arrangementRevision == 3 && latest.capo == 4 && latest.bpm == 91)
+        let original = try #require(StarterCatalog.initialSongs().first { $0.id == latest.id })
+        #expect(StarterCatalog.reviseArrangement(original) == latest)
+        var edited = StarterCatalog.reviseArrangement(original)
+        edited.arrangementRevision = 2
+        edited.bpm = 60
+        edited.sections = [TabSection(name: "Mine", text: "e|--0--|")]
+        let moved = StarterCatalog.reviseArrangement(edited)
+        #expect(moved.arrangementRevision == 3 && moved.bpm == 60 && moved.sections == edited.sections)
+        let hand = try #require(StarterCatalog.seeds().first { $0.id == "greensleeves" })
+        #expect(StarterCatalog.reviseArrangement(hand) == hand)
+    }
+
+    @Test func systemLayout() {
+        let lines = StarterCatalog.seeds()[0].sections[0].text.components(separatedBy: "\n")
+        #expect(lines[0].trimmingCharacters(in: .whitespaces).hasPrefix("Am"))
+        #expect(lines[1] == "e|--------------------|--------------------|")
+        #expect(lines[5] == "A|-0------------------|-3------------------|")
+    }
+
+    @Test func sectionsSplitOnHeadings() {
+        let sections = TabReader.parseSections("[Intro]\ne|--0--|\n\nVerse 2:\nla la\n[Am]\nmore")
+        #expect(sections.map(\.name) == ["Intro", "Verse 2"])
+        #expect(sections[1].text == "la la\n[Am]\nmore")
+    }
+
+    @Test func chordDiagrams() {
+        let score = TabReader.score(StarterCatalog.seeds()[4].sections[1].text)
+        #expect(Fingerings.diagrams(for: score, tuning: "Standard").map(\.name) == ["Am", "G", "F"])
+        #expect(Fingerings.diagram("Eb")?.baseFret == 6)
+        #expect(Fingerings.diagrams(for: score, tuning: "Drop D").isEmpty)
+    }
+}
+
+@MainActor
+struct StoreTests {
+    /// Text read from a scan is saved with the song, and songs saved before the field existed still decode.
+    @Test func recognizedTextRoundTrip() throws {
+        let scan = Song(id: "scan", title: "Scan", kind: .text, sections: [TabSection(name: "Tab", text: "e|--0--|")],
+                        recognizedText: "Opening cycle\u{0C}Turnaround")
+        let copy = try RepsJSON.decoder().decode(Song.self, from: RepsJSON.encoder().encode(scan))
+        #expect(copy.recognizedText == "Opening cycle\u{0C}Turnaround")
+
+        let old = Data(#"{"id":"old","title":"Old","type":"text","sections":[]}"#.utf8)
+        #expect(try RepsJSON.decoder().decode(Song.self, from: old).recognizedText == nil)
+    }
+}

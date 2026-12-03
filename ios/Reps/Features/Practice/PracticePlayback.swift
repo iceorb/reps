@@ -1,0 +1,264 @@
+import SwiftUI
+import UIKit
+
+/// The practice room's player: owns the `TabPlayer`, loads the section on the stand, and
+/// publishes only what views need at a human pace (the chord sounding, the system the cursor
+/// is in). Frame-rate positions are read straight from the player inside `TimelineView`s.
+@MainActor
+@Observable
+final class PracticePlayback {
+    /// Created on first use so discarded `@State` initial values never build an audio graph.
+    @ObservationIgnored private(set) lazy var player: TabPlayer = makePlayer()
+
+    /// The web's reason text when this section cannot be played; nil when it can.
+    private(set) var unavailable: String?
+    /// Chord label under the cursor, normalised as `Fingerings` names them.
+    private(set) var soundingChord: String?
+    /// Index (among systems) of the system the cursor is in.
+    private(set) var activeSystem: Int?
+    /// Counts bar downbeats while playing, for views that pulse with the music.
+    private(set) var downbeats = 0
+    var isFocused = false {
+        didSet { updateIdleTimer() }
+    }
+
+    @ObservationIgnored private var loaded: Signature?
+    @ObservationIgnored private var parsed: (text: String, score: TabScore)?
+    @ObservationIgnored private var onsets: [[[Double]]] = []
+    @ObservationIgnored private var chordMarks: [[(at: Double, name: String)]] = []
+    @ObservationIgnored private var meter = (beats: 4, unit: 4)
+    @ObservationIgnored private var follower: Task<Void, Never>?
+    @ObservationIgnored private var stoppedByUser = false
+    @ObservationIgnored private var heldIdleTimer = false
+    @ObservationIgnored private var spectrum: (at: TimeInterval, bands: [Float]) = (0, [])
+
+    private struct Signature: Equatable {
+        var songID: String
+        var section: Int
+        var text: String
+        var tuning: String
+        var capo: Int
+        var meter: String
+        var kind: SongKind
+    }
+
+    var isPlaying: Bool { player.isPlaying }
+    var canPlay: Bool { unavailable == nil && player.score != nil }
+
+    // MARK: Loading
+
+    /// The parsed score for the song's current section; parsing is memoised on the section text.
+    func tabScore(for song: Song) -> TabScore {
+        let text = song.sections[safe: song.currentSectionIndex]?.text ?? ""
+        if let parsed, parsed.text == text { return parsed.score }
+        let score = TabReader.score(text)
+        parsed = (text, score)
+        return score
+    }
+
+    /// Loads the section on the stand (stopping playback when it changed) and follows the live tempo.
+    func configure(song: Song?, tempo: Int) {
+        guard let song else {
+            unload()
+            return
+        }
+        let index = song.currentSectionIndex
+        let signature = Signature(songID: song.id, section: index, text: song.sections[safe: index]?.text ?? "",
+                                  tuning: song.tuning, capo: song.capo, meter: song.meter, kind: song.kind)
+        if signature != loaded {
+            loaded = signature
+            endFollowing()
+            let score = tabScore(for: song)
+            meter = song.meterParts
+            switch Self.playable(song: song, score: score) {
+            case .success(let playable):
+                unavailable = nil
+                mapNotes(score, playable)
+                player.load(playable, beats: meter.beats, unit: meter.unit)
+            case .failure(let reason):
+                unavailable = reason.rawValue
+                onsets = []
+                chordMarks = []
+                player.load(nil, beats: meter.beats, unit: meter.unit)
+            }
+        }
+        player.tempo = Double(tempo)
+    }
+
+    private func unload() {
+        guard loaded != nil else { return }
+        loaded = nil
+        endFollowing()
+        unavailable = PlaybackScore.Unavailable.empty.rawValue
+        onsets = []
+        chordMarks = []
+        player.load(nil, beats: 4, unit: 4)
+    }
+
+    /// Mirrors `readScore` in playback.js, checks in the same order.
+    private static func playable(song: Song, score: TabScore) -> Result<PlaybackScore, PlaybackScore.Unavailable> {
+        guard song.kind == .text else { return .failure(.notText) }
+        if case .failure(let reason) = PlaybackScore.read(systems: [], tuning: song.tuning, capo: song.capo),
+           reason != .alignment { return .failure(reason) }
+        if score.hasUnalignedTab { return .failure(.alignment) }
+        return PlaybackScore.read(systems: score.playbackSystems, tuning: song.tuning, capo: song.capo)
+    }
+
+    /// Works out when each drawn note sounds (in bars) and where each chord label sits.
+    private func mapNotes(_ score: TabScore, _ playable: PlaybackScore) {
+        let systems = score.systems
+        onsets = systems.enumerated().map { systemIndex, system in
+            let bars = playable.bars.enumerated().filter { $0.element.system == systemIndex }
+            return system.strings.map { string in
+                string.notes.map { note in
+                    let x = system.fraction(ofColumn: Double(note.column) + 0.5)
+                    guard let bar = bars.last(where: { $0.element.from <= x + 1e-6 }) ?? bars.first,
+                          bar.element.length > 0 else { return -1 }
+                    return Double(bar.offset) + (x - bar.element.from) / bar.element.length
+                }
+            }
+        }
+        chordMarks = systems.map { system in
+            system.chords.map { (system.fraction(ofColumn: Double($0.column) + 0.5), Fingerings.normalizedName($0.name)) }
+        }
+    }
+
+    // MARK: Transport
+
+    func toggle() {
+        isPlaying ? stop() : play()
+    }
+
+    func play() {
+        guard canPlay, !isPlaying else { return }
+        stoppedByUser = false
+        downbeats = 0
+        player.play()
+        guard player.isPlaying else { return }
+        updateIdleTimer()
+        follow()
+    }
+
+    func stop() {
+        stoppedByUser = true
+        player.stop()
+        endFollowing()
+    }
+
+    func setLooping(_ value: Bool) { player.setLooping(value) }
+    func setSpeed(_ value: Double) { player.setSpeed(value) }
+
+    // MARK: Frame-rate reads
+
+    struct Cursor {
+        /// Position in bars from the start of the section.
+        var progress: Double
+        var system: Int
+        /// Horizontal position within that system's tab body, 0...1.
+        var x: Double
+        /// Seconds since playback started.
+        var elapsed: Double
+        var barSeconds: Double
+        var barCount: Int
+
+        /// Seconds since a note at `onset` bars last sounded, wrapping around a loop; nil if it has not yet.
+        func age(ofOnset onset: Double) -> Double? {
+            guard onset >= 0 else { return nil }
+            let total = Double(barCount)
+            let bars = (progress - onset).truncatingRemainder(dividingBy: total)
+            let age = (bars < 0 ? bars + total : bars) * barSeconds
+            return age <= elapsed + 0.06 ? age : nil
+        }
+    }
+
+    /// Where the playhead is right now, nil when stopped.
+    func cursor() -> Cursor? {
+        guard let bars = player.score?.bars, !bars.isEmpty, let progress = player.position else { return nil }
+        let bar = bars[min(bars.count - 1, Int(progress))]
+        let within = progress - progress.rounded(.down)
+        return Cursor(progress: progress, system: bar.system, x: min(1, bar.from + within * bar.length),
+                      elapsed: player.elapsed, barSeconds: barSeconds, barCount: bars.count)
+    }
+
+    /// The sampler's 24 spectrum bands, read at most once per pattern frame so several views
+    /// can listen without speeding up the analyser's smoothing.
+    func levels() -> [Float] {
+        guard player.isPlaying else { return [] }
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - spectrum.at >= Theme.Motion.patternFrame * 0.9 || spectrum.bands.isEmpty {
+            spectrum = (now, player.levels())
+        }
+        return spectrum.bands
+    }
+
+    /// When each note of a system sounds, per string, in bars from the section start.
+    func onsets(inSystem index: Int) -> [[Double]] {
+        onsets[safe: index] ?? []
+    }
+
+    private var barSeconds: Double {
+        let compound = meter.unit == 8 && meter.beats >= 6 && meter.beats % 3 == 0
+        return 60 / min(350, max(20, player.tempo)) * Double(meter.beats) / (compound ? 3 : 1) / player.speed
+    }
+
+    // MARK: Following
+
+    private func makePlayer() -> TabPlayer {
+        let player = TabPlayer()
+        player.onStrum = { [weak self] _, downbeat in
+            MainActor.assumeIsolated { self?.strummed(downbeat: downbeat) }
+        }
+        player.onFailure = {
+            MainActor.assumeIsolated { Haptics.shared.error() }
+        }
+        return player
+    }
+
+    private func strummed(downbeat: Bool) {
+        guard downbeat else { return }
+        downbeats += 1
+        let firstBar = player.position.map { Int($0 + 0.25) % max(1, player.score?.bars.count ?? 1) == 0 } ?? false
+        Haptics.shared.stepTick(intensity: firstBar ? 0.62 : 0.18)
+    }
+
+    private func follow() {
+        follower?.cancel()
+        follower = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.track() else { return }
+                try? await Task.sleep(for: .milliseconds(33))
+            }
+        }
+    }
+
+    /// Publishes the active system and chord when they change; false once playback has ended.
+    private func track() -> Bool {
+        guard player.isPlaying, let cursor = cursor() else {
+            let finished = !stoppedByUser
+            endFollowing()
+            if finished { Haptics.shared.stepTick(intensity: 0.3) }
+            return false
+        }
+        if activeSystem != cursor.system { activeSystem = cursor.system }
+        if let mark = chordMarks[safe: cursor.system]?.last(where: { $0.at <= cursor.x + 0.001 }), mark.name != soundingChord {
+            soundingChord = mark.name
+        }
+        return true
+    }
+
+    private func endFollowing() {
+        follower?.cancel()
+        follower = nil
+        if soundingChord != nil { soundingChord = nil }
+        if activeSystem != nil { activeSystem = nil }
+        updateIdleTimer()
+    }
+
+    /// Keeps the screen awake while playing or reading in focus mode.
+    private func updateIdleTimer() {
+        let wanted = isFocused || (loaded != nil && player.isPlaying)
+        guard wanted != heldIdleTimer else { return }
+        heldIdleTimer = wanted
+        KeepAwake.set(wanted, for: ObjectIdentifier(self))
+    }
+}
