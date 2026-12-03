@@ -1,6 +1,6 @@
 # Reps
 
-Reps is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. Five starter songs are included, with simplified picking studies for I’ve Seen It, Hey Jude, and All Along the Watchtower.
+Reps is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. The seven starter songs include “I’ve Seen It”, “Hey Jude”, “Seasons”, and “Kilby Girl”. “Hey Jude”, “Seasons”, and “Kilby Girl” each have a playable guitar part, a beginner song sheet, and the original score PDF.
 
 ## Practice journal
 

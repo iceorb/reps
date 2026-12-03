@@ -183,6 +183,7 @@
 .pt-beats i.pt-beat-on { background: var(--pt-accent); }
 .pt-metro-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -200,9 +201,11 @@
 }
 .pt-metro-footer button::after { content: ''; position: absolute; inset: -6px -4px; }
 .pt-wrap .pt-metro-footer button:hover { color: var(--pt-white); }
+.pt-wrap .pt-metro-footer button:disabled { opacity: .5; }
 .pt-metro-footer .pt-tapped { animation: pt-tap .38s ease-out; }
 @keyframes pt-tap { from { color: var(--pt-accent); } }
-@media (prefers-reduced-motion: reduce) { .pt-metro-footer .pt-tapped { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pt-wrap .pt-metro-footer button:disabled { opacity: .5; }
+.pt-metro-footer .pt-tapped { animation: none; } }
 @media (min-width: 1100px) {
   .pt-card { padding: 19px 22px 21px; }
 }

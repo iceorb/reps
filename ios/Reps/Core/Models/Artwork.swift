@@ -21,17 +21,22 @@ struct Artwork: Hashable, Sendable {
         "ode-to-joy": Artwork(
             assetName: "cover-ode-to-joy", album: "Ode to Joy (From Beethoven's Symphony No. 9, Op. 125) - Single", artist: "Igor Levit",
             url: URL(string: "https://open.spotify.com/track/7IQGIwHP35AZUfqP8zZf0N")!),
+        "seasons-wave-to-earth": Artwork(
+            assetName: "cover-seasons-wave-to-earth", album: "summer flows 0.02 - EP", artist: "wave to earth",
+            url: URL(string: "https://open.spotify.com/track/0aVd7QiY8BstysHb62c5Fi")!),
+        "kilby-girl-the-backseat-lovers": Artwork(
+            assetName: "cover-kilby-girl-the-backseat-lovers", album: "When We Were Friends", artist: "The Backseat Lovers",
+            url: URL(string: "https://open.spotify.com/track/1170VohRSx6GwE6QDCHPPH")!),
         "greensleeves": Artwork(
             assetName: "cover-greensleeves", album: "The Ultimate Guitar Collection", artist: "Julian Bream",
             url: URL(string: "https://open.spotify.com/track/2cbuL8X3QSPUvyG8zaSgRm")!),
     ]
 
     /// "Simplified guitar accompaniment · Hear the recording" links (web `drawScore`).
-    static let recordingTracks: [String: URL] = [
-        "ive-seen-it-olivia-dean": URL(string: "https://open.spotify.com/track/6tHVEMyRfxGgQuXRzl2yOF")!,
-        "hey-jude-the-beatles": URL(string: "https://open.spotify.com/track/0aym2LBJBk9DAYuHHutrIl")!,
-        "watchtower-jimi-hendrix": URL(string: "https://open.spotify.com/track/2aoo2jlRnM3A0NyLQqMN2f")!,
-    ]
+    static let recordingTracks: [String: URL] = catalog.filter { id, _ in
+        ["ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
+         "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers"].contains(id)
+    }.mapValues(\.url)
 
     /// Spotify search for a song with no known recording.
     static func spotifySearch(title: String, artist: String?) -> URL? {

@@ -9,7 +9,16 @@
     Gm:['355333','134111'], A7:['x02020','002030'], B7:['x21202','021304'],
     C7:['x32310','032410'], D7:['xx0212','000213'], E7:['020100','020100'],
     G7:['320001','320001'], Am7:['x02010','002010'], Em7:['020000','020000'],
-    Cm6:['x31213','031214'], Csus4:['x33011','034011'], F7:['131211','131211']
+    Cm6:['x31213','031214'], Csus4:['x33011','034011'], F7:['131211','131211'],
+    'Dmaj7':['xx0222','000111'], 'Gmaj7':['320002','310002'], 'Gm(maj7)':['3x0332','200341'],
+    'D9sus4':['xx0010','000010'], 'Eaug':['032110','032110'], 'Em/A':['x02000','002000'],
+    'F#m7':['242222','131111'], 'Bdim7/F':['1x0101','100203'], 'Em9':['020002','020001'],
+    'A6':['x02222','001111'], 'F#7':['242322','131211'], 'Amaj7':['x02120','002130'],
+    'C#m7':['x46454','013121'], 'C#m':['x46654','013421'],
+    'G#':['466544','134211'], 'G#/C':['x311xx','021100'],
+    'C#sus4':['x46674','012341'], 'F#5':['244xxx','134000'],
+    Bsus4:['x24452','012341'], 'A/E':['002220','001230'],
+    'F#':['244322','134211'], 'F#m':['244222','134111']
   };
   const strings = ['E','A','D','G','B','e'];
   function frets(name) {
@@ -33,7 +42,7 @@
     return '<figure><figcaption>'+name+'</figcaption><svg viewBox="0 0 97 90" text-anchor="middle" font-size="11" aria-label="'+name+': '+alt+'" role="img">'+art+'</svg></figure>';
   }
   function show(target, score, song) {
-    const names = [...score.querySelectorAll('.fr-tab-chords span')].map(el=>el.textContent.trim().replaceAll('♭','b').replaceAll('♯','#'));
+    const names = [...score.querySelectorAll('.fr-tab-chords span, .fr-guide-chord')].map(el=>el.textContent.trim().replaceAll('♭','b').replaceAll('♯','#'));
     const supported = [...new Set(names)].filter(name => Object.hasOwn(voicings,name));
     target.hidden = !supported.length || !/^standard( tuning)?$|^E[ -]?A[ -]?D[ -]?G[ -]?B[ -]?E$/i.test(song.tuning || 'Standard');
     target.innerHTML = target.hidden ? '' : '<h3>Chord fingerings</h3><div class="fingering-shapes">'+supported.map(diagram).join('')+'</div><p>Low E on the left · ○ open · × mute · 1–4 index to pinky'+(Number(song.capo)>0?' · Frets from capo '+Number(song.capo):'')+'</p>';

@@ -30,6 +30,7 @@ struct MetronomeCard: View {
 
     private var metronome: MetronomeController { .shared }
     private var range: ClosedRange<Int> { MetronomeEngine.bpmRange }
+    private var songTempo: Int { min(range.upperBound, max(range.lowerBound, defaultBPM)) }
     private var savedTempo: Int { min(range.upperBound, max(range.lowerBound, store.prefs.tempos[songID] ?? defaultBPM)) }
     private var isMine: Bool { metronome.songID == songID }
     private var bpm: Int { isMine ? metronome.engine.bpm : savedTempo }
@@ -51,9 +52,23 @@ struct MetronomeCard: View {
                     .contentTransition(.interpolate)
                     .animation(Theme.Motion.fade, value: metronome.hapticsOnly)
                     .fixedSize()
-                TapTempoPad(tap: tapTempo)
+                Spacer(minLength: 0)
+                Button {
+                    adopt()
+                    metronome.engine.resetTempo(to: songTempo)
+                    commitTempo()
+                } label: {
+                    Text("Reset to \(songTempo) BPM")
+                        .repsText(.callout)
+                        .foregroundStyle(Theme.ink)
+                        .frame(minHeight: Theme.Size.minTouch)
+                }
+                .buttonStyle(.repsBare)
+                .disabled(bpm == songTempo)
+                .accessibilityHint("Restores the song’s saved tempo")
             }
             .fixedSize(horizontal: false, vertical: true)
+            TapTempoPad(tap: tapTempo)
             if metronome.failed, isMine {
                 Text("Metronome audio could not start. Check audio access and try again.")
                     .repsText(.caption)

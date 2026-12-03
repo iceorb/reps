@@ -96,21 +96,57 @@
     $('section-heading').textContent = song.type === 'pdf' ? 'PDF tab' : sections[index]?.name || 'Tab';
     $('section-counter').textContent = song.type === 'pdf' ? '' : 'Section '+String(index+1).padStart(2,'0')+' / '+String(sections.length).padStart(2,'0');
     $('reader-transport').replaceChildren();
+    $('reader-options').hidden = true;
     $('chord-fingerings').hidden = true;
     const track = {
       'ive-seen-it-olivia-dean':'1817609516',
+      'seasons-wave-to-earth':'1781856632',
+      'kilby-girl-the-backseat-lovers':'1517139762',
       'hey-jude-the-beatles':'1440834224',
       'watchtower-jimi-hendrix':'357653191'
     }[song.id];
     $('arrangement-info').hidden = !track;
-    $('arrangement-info').innerHTML = track ? 'Simplified guitar accompaniment <a target="_blank" rel="noopener" href="https://music.apple.com/us/song/'+track+'">Hear the recording</a>' : '';
+    const adaptation = ['hey-jude-the-beatles','seasons-wave-to-earth','watchtower-jimi-hendrix'].includes(song.id);
+    $('arrangement-info').innerHTML = track ? (adaptation ? 'Simplified guitar accompaniment ' : '') + '<a target="_blank" rel="noopener" href="https://music.apple.com/us/song/'+track+'">Hear the recording</a>' : '';
+    const referencePDF = TabReader.referencePDF?.(song);
+    const referenceLink = $('reader-reference-pdf');
+    referenceLink.hidden = !referencePDF;
+    if (referencePDF) referenceLink.href = referencePDF;
+    else referenceLink.removeAttribute('href');
     if (song.type === 'pdf' && song.file instanceof Blob) {
       pdfUrl = URL.createObjectURL(song.file);
       $('score').innerHTML = '<a class="pdf-link" target="_blank" rel="noopener" href="'+pdfUrl+'">Open full PDF</a><iframe class="pdf-viewer" title="PDF tab" src="'+pdfUrl+'"></iframe>';
     } else {
-      $('score').innerHTML = TabReader.render(song,index);
-      Fingerings.show($('chord-fingerings'), $('score'), song);
-      TabPlayback.mount($('reader-transport'),{song,sectionIndex:index,scoreElement:$('score'),getBpm:()=>Number(document.querySelector('.pt-bpm')?.value) || song.bpm,notify});
+      const guide = ChordReader.render(song,index);
+      const original = TabReader.render(song,index);
+      $('score').innerHTML = '<div id="score-guide"' + (!guide ? ' hidden' : '') + '>' +
+        (guide ? guide.html : '') + '</div><div id="score-original">' + original + '</div>';
+      if (guide && $('score-original').querySelector('.fr-tab-system')) {
+        const hint = document.createElement('p');
+        hint.className = 'reader-hint';
+        hint.textContent = guide.independent ? 'Chord guide · Playback follows the original fingerpicked tab.' : 'Playback follows the original tab.';
+        $('score-guide').prepend(hint);
+      }
+      const toggle = $('reader-options').querySelector('.reader-mode');
+      toggle.hidden = !guide;
+      toggle.querySelector('[data-reader-mode="guide"]').textContent = guide?.hasLyrics ? 'Chords & lyrics' : 'Chords';
+      $('reader-options').hidden = !guide && !referencePDF;
+      const applyMode = mode => {
+        const showGuide = !!guide && mode !== 'original';
+        $('score-guide').hidden = !showGuide;
+        $('score-original').hidden = showGuide;
+        for (const button of toggle.querySelectorAll('button')) button.setAttribute('aria-pressed',String(showGuide === (button.dataset.readerMode === 'guide')));
+        $('score').scrollTop = 0;
+        Fingerings.show($('chord-fingerings'), showGuide ? $('score-guide') : $('score'), song);
+      };
+      applyMode(read('reader-mode.'+song.id,'guide'));
+      toggle.onclick = event => {
+        const button = event.target.closest('[data-reader-mode]');
+        if (!button) return;
+        write('reader-mode.'+song.id,button.dataset.readerMode);
+        applyMode(button.dataset.readerMode);
+      };
+      TabPlayback.mount($('reader-transport'),{song,sectionIndex:index,scoreElement:$('score-original'),getBpm:()=>Number(document.querySelector('.pt-bpm')?.value) || song.bpm,notify});
     }
   }
   function buildPractice(song) {
@@ -391,7 +427,7 @@
   window.addEventListener('hashchange',() => {renderPage();window.scrollTo(0,0);});
   (async () => {
     try {
-      await FretStore.ready(TabReader.seeds());
+      await FretStore.ready(await TabReader.seeds());
       [songs,sessions]=await Promise.all([FretStore.listSongs(),FretStore.listSessions()]);
       if (!current()) selectedId=(songs.find(song=>song.id==='ive-seen-it-olivia-dean')||songs[0])?.id || '';
       ready=true;

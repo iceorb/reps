@@ -52,7 +52,8 @@ struct StatsTests {
 struct TabTests {
     @Test func starterSeedsParseIntoSystems() {
         let seeds = StarterCatalog.seeds()
-        #expect(seeds.map(\.id) == ["greensleeves", "ode-to-joy", "ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix"])
+        #expect(seeds.map(\.id) == ["greensleeves", "ode-to-joy", "ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
+                                    "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers"])
         for song in seeds {
             for section in song.sections {
                 let score = TabReader.score(section.text)
@@ -65,7 +66,7 @@ struct TabTests {
 
     @Test func savedStartersMoveToTheLatestArrangement() throws {
         let latest = try #require(StarterCatalog.seeds().first { $0.id == "ive-seen-it-olivia-dean" })
-        #expect(latest.arrangementRevision == 3 && latest.capo == 4 && latest.bpm == 91)
+        #expect(latest.arrangementRevision == 4 && latest.capo == 0 && latest.bpm == 91)
         let original = try #require(StarterCatalog.initialSongs().first { $0.id == latest.id })
         #expect(StarterCatalog.reviseArrangement(original) == latest)
         var edited = StarterCatalog.reviseArrangement(original)
@@ -73,9 +74,23 @@ struct TabTests {
         edited.bpm = 60
         edited.sections = [TabSection(name: "Mine", text: "e|--0--|")]
         let moved = StarterCatalog.reviseArrangement(edited)
-        #expect(moved.arrangementRevision == 3 && moved.bpm == 60 && moved.sections == edited.sections)
+        #expect(moved.arrangementRevision == 4 && moved.bpm == 60 && moved.sections == edited.sections)
         let hand = try #require(StarterCatalog.seeds().first { $0.id == "greensleeves" })
         #expect(StarterCatalog.reviseArrangement(hand) == hand)
+    }
+
+    @Test func iveSeenItPlaysEveryPrintedBar() throws {
+        let song = try #require(StarterCatalog.seeds().first { $0.id == "ive-seen-it-olivia-dean" })
+        #expect(song.sections.map(\.name) == ["Intro", "Verse 1", "Verse 2", "Chorus", "Verse 3", "Verse 4"])
+        let parts = try song.sections.map { section in
+            try PlaybackScore.read(systems: TabReader.score(section.text).playbackSystems,
+                                   tuning: song.tuning, capo: song.capo).get()
+        }
+        #expect(parts.map { $0.bars.count } == [5, 8, 8, 8, 8, 8])
+        let opening = try #require(parts.first?.events.first)
+        #expect(opening.at == 1 && opening.notes == [.init(string: 4, pitch: 52)])
+        let ending = try #require(parts.last?.events.last)
+        #expect(ending.at == 7 && ending.notes.map(\.pitch) == [68, 64, 59, 52])
     }
 
     @Test func systemLayout() {
@@ -110,5 +125,22 @@ struct StoreTests {
 
         let old = Data(#"{"id":"old","title":"Old","type":"text","sections":[]}"#.utf8)
         #expect(try RepsJSON.decoder().decode(Song.self, from: old).recognizedText == nil)
+    }
+}
+
+@MainActor
+struct MetronomeTempoTests {
+    @Test func resetStartsANewTapSequence() {
+        let engine = MetronomeEngine()
+        engine.tap(at: 1)
+        engine.tap(at: 1.5)
+        #expect(engine.bpm == 120)
+
+        engine.resetTempo(to: 74)
+        #expect(engine.bpm == 74)
+        engine.tap(at: 2)
+        #expect(engine.bpm == 74)
+        engine.tap(at: 3)
+        #expect(engine.bpm == 60)
     }
 }

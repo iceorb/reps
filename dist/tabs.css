@@ -78,3 +78,60 @@
   white-space: pre;
 }
 .fr-tab-empty { margin: 0; color: var(--muted); font: .925rem/1.6 system-ui, sans-serif; }
+
+/* The same reader moves into the focus dialog; keep controls and both notation
+   layouts responsive without maintaining a second copy of the score. */
+#reader-options {
+  display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:9px; margin-bottom:17px;
+}
+.reader-mode {
+  display:inline-flex; padding:3px; gap:3px; max-width:100%;
+  background:#151515; border:1px solid var(--border); border-radius:9px;
+}
+.reader-mode button {
+  color:var(--muted); background:transparent; font-size:.78rem;
+  font-weight:640; border-radius:6px; padding:7px 12px; min-height:36px;
+}
+.reader-mode [aria-pressed="true"] { background:#e7e7e7; color:#111; }
+.reader-mode button:not([aria-pressed="true"]):hover { color:var(--ink); background:#262626; }
+.reader-pdf {
+  font-size:.81rem; font-weight:580; color:var(--ink);
+  text-decoration:underline; text-underline-offset:3px;
+  display:inline-flex; align-items:center; min-height:44px;
+}
+.fr-chord-guide {
+  display:grid; gap:.9rem; padding:.1rem .15rem .55rem;
+  min-width:0; font-size:clamp(1rem,1.7vw,1.2rem); line-height:1.55;
+}
+.fr-guide-line { min-width:0; overflow-wrap:break-word; }
+.fr-guide-word {
+  display:inline-flex; vertical-align:bottom;
+  max-width:100%; flex-wrap:nowrap;
+}
+.fr-guide-part { display:inline-flex; flex-direction:column; min-width:0; }
+.fr-guide-word-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.fr-guide-chord-row { display:none; align-items:baseline; gap:.35em; }
+.fr-guide-line.with-chords .fr-guide-chord-row {
+  display:flex; min-height:1.4em; line-height:1.35;
+}
+.fr-guide-chord {
+  color:#e5d1a0; font-family:'IBM Plex Mono', 'SFMono-Regular', Consolas, monospace;
+  font-weight:700; font-size:.9em; white-space:nowrap; letter-spacing:-.025em;
+}
+.fr-guide-progression { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
+.fr-guide-progression .fr-guide-chord {
+  min-width:2.2rem; text-align:center; padding:.45rem .6rem;
+  border:1px solid #565044; border-radius:6px; background:#211e19;
+}
+.fr-guide-progression .fr-guide-divider { color:var(--muted); }
+.fr-guide-annotation { font-size:.84rem; color:var(--muted); }
+.fr-guide-gap { height:.25rem; }
+.fr-guide-chord.sounding { color:#fff; text-shadow:0 0 8px #e5d1a0; }
+#focus-dialog .fr-chord-guide { font-size:clamp(1.1rem,2vw,1.38rem); }
+#focus-dialog #reader-options { position:relative; }
+@media(max-width:620px) {
+  .fr-chord-guide { font-size:1rem; }
+  .reader-mode button { min-height:40px; padding:6px 9px; }
+}
+.reader-hint { color:var(--muted); font-size:.79rem; line-height:1.5; margin-bottom:15px; }

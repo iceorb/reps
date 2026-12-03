@@ -148,39 +148,76 @@
     return measure(label, [chordStroke(first), null, chordStroke(chord, !second), null]);
   }
 
-  const initialCatalog = initialSongs();
-  function seeds() {
-    return initialCatalog.map(song => {
-      let changes;
-      switch (song.id) {
-        case 'ive-seen-it-olivia-dean': {
-          const turnaround = [rhythmBar('C','Cm6'), rhythmBar('G')];
-          changes = {bpm:88, notes:'Count four beats per bar. The opening changes twice per bar, then settles on G. Loop the turnaround to hear the major-to-minor color change.',
-            sections:[score('Opening cycle',[rhythmBar('G','D'),rhythmBar('Em7','B7'),...turnaround]), score('Turnaround',turnaround)]};
-          break;
-        }
-        case 'hey-jude-the-beatles':
-          changes = {bpm:74, notes:'Use a relaxed four-beat pulse in F. Practice the verse changes first, then loop the four-bar coda. The guitar part supports the vocal melody.',
-            sections:[score('Verse chords',['F','C','C7','F','Bb','F','C','F'].map(c=>rhythmBar(c))),
-              score('Coda',['F','Eb','Bb','F'].map(c=>rhythmBar(c)))]};
-          break;
-        case 'watchtower-jimi-hendrix':
-          changes = {bpm:113,capo:3, notes:'For the studio recording, put a capo on fret 3 in standard tuning. Am, G and F shapes then sound as Cm, B♭ and A♭. Practice the two-bar rhythm cycle under the lead guitar.',
-            sections:[song.sections[0],score('Rhythm chords',[rhythmBar('Am','G'),rhythmBar('F','G')])]};
-          break;
-        default: return song;
+  function arrangementHistory(song, iveSeenItSections, heyJudeSections) {
+    let changes;
+    switch (song.id) {
+      case 'ive-seen-it-olivia-dean': {
+        const turnaround = [rhythmBar('C','Cm6'), rhythmBar('G')];
+        changes = {bpm:88, notes:'Count four beats per bar. The opening changes twice per bar, then settles on G. Loop the turnaround to hear the major-to-minor color change.',
+          sections:[score('Opening cycle',[rhythmBar('G','D'),rhythmBar('Em7','B7'),...turnaround]), score('Turnaround',turnaround)]};
+        break;
       }
-      return {...song,...changes,arrangementRevision:2};
+      case 'hey-jude-the-beatles':
+        changes = {bpm:74, notes:'Use a relaxed four-beat pulse in F. Practice the verse changes first, then loop the four-bar coda. The guitar part supports the vocal melody.',
+          sections:[score('Verse chords',['F','C','C7','F','Bb','F','C','F'].map(c=>rhythmBar(c))),
+            score('Coda',['F','Eb','Bb','F'].map(c=>rhythmBar(c)))]};
+        break;
+      case 'watchtower-jimi-hendrix':
+        changes = {bpm:113,capo:3, notes:'For the studio recording, put a capo on fret 3 in standard tuning. Am, G and F shapes then sound as Cm, B♭ and A♭. Practice the two-bar rhythm cycle under the lead guitar.',
+          sections:[song.sections[0],score('Rhythm chords',[rhythmBar('Am','G'),rhythmBar('F','G')])]};
+        break;
+      default: return [song];
+    }
+    const second = {...song, ...changes, arrangementRevision: 2};
+    if (song.id === 'hey-jude-the-beatles') return [song, second, {...second, arrangementRevision: 3,
+      notes: 'Beginner guitar adaptation in F at 74 BPM. The source PDF is piano notation, not guitar tab; the playable accompaniment uses simplified chords and rhythms. Loop the four-bar outro as desired (18 cycles in the source score).',
+      sections: heyJudeSections}];
+    if (song.id !== 'ive-seen-it-olivia-dean') return [song, second];
+
+    // Revision 3 shipped on iOS and can arrive in a web backup.
+    const turnaround = [rhythmBar('F', 'Fm'), rhythmBar('C')];
+    const third = {...second, arrangementRevision: 3, bpm: 91, capo: 4,
+      notes: "In the recording's key: capo on fret 4, so C, G, Am7, E, F and Fm sound as E, B, C♯m7, G♯, A and Am. Two chords per bar. F and Fm are barre chords; loop the turnaround until they feel easy.",
+      sections: [score('Main cycle', [rhythmBar('C', 'G'), rhythmBar('Am7', 'E'), ...turnaround]), score('Turnaround', turnaround)]};
+    return [song, second, third, {...third, arrangementRevision: 4, capo: 0,
+      notes: 'Fingerpicked guitar in standard tuning. Let the notes ring. The score starts at 91 BPM and slows to 88 in bar 44 and 70 in bar 45.',
+      sections: iveSeenItSections}];
+  }
+
+  let histories = new Map();
+  let oliviaGuide = [];
+  let bundledScores = [];
+  async function loadSections(resource) {
+    const response = await fetch('assets/tabs/' + resource + '.txt');
+    if (!response.ok) throw new Error('Could not load the starter tab: ' + resource);
+    return parseSections(await response.text());
+  }
+
+  async function seeds() {
+    const index = await fetch('assets/tabs/bundled-songs.json');
+    if (!index.ok) throw new Error('Could not load the song catalog.');
+    bundledScores = await index.json();
+    const [iveSeenItSections, heyJudeSections, guide, ...newSections] = await Promise.all(
+      ['ive-seen-it', 'hey-jude', 'ive-seen-it-chords', ...bundledScores.map(song => song.resource)].map(loadSections)
+    );
+    oliviaGuide = guide;
+    histories = new Map(initialSongs().map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections)]));
+    bundledScores.forEach(({resource, ...song}, i) => {
+      histories.set(song.id, [{...song, type: 'text', meter: '4/4', tuning: 'Standard', capo: 0, sections: newSections[i]}]);
     });
+    return Array.from(histories.values(), versions => versions[versions.length - 1]);
   }
 
   function reviseArrangement(saved) {
-    const previous = initialCatalog.find(song => song.id === saved.id && song.catalogVersion === 2);
-    if (!previous || saved.arrangementRevision >= 2) return saved;
-    const revised = seeds().find(song => song.id === saved.id);
-    const result = {...saved, arrangementRevision:2};
-    for (const key of ['sections','bpm','capo','notes']) {
-      if (JSON.stringify(saved[key]) === JSON.stringify(previous[key])) result[key] = revised[key];
+    const versions = histories.get(saved.id);
+    const revision = Math.max(1, saved.arrangementRevision || 1);
+    if (!versions || revision >= versions.length) return saved;
+    const result = {...saved};
+    for (let i = revision; i < versions.length; i++) {
+      for (const key of ['sections','bpm','capo','notes']) {
+        if (JSON.stringify(result[key]) === JSON.stringify(versions[i - 1][key])) result[key] = versions[i][key];
+      }
+      result.arrangementRevision = versions[i].arrangementRevision;
     }
     return result;
   }
@@ -293,5 +330,17 @@
     return '<div class="fr-tab-score">' + output.join('') + '</div>';
   }
 
-  window.TabReader = Object.freeze({seeds, reviseArrangement, parseSections, render});
+  function chordGuide(song, index) {
+    if (song.id !== 'ive-seen-it-olivia-dean') return null;
+    const section = song.sections?.[index];
+    const original = histories.get(song.id)?.at(-1)?.sections.find(part => part.name === section?.name);
+    return original && original.text === section.text ? oliviaGuide.find(part => part.name === section.name)?.text : null;
+  }
+
+  function referencePDF(song) {
+    const resource = song?.id === 'hey-jude-the-beatles' ? 'hey-jude' : bundledScores.find(entry => entry.id === song?.id)?.resource;
+    return resource ? 'assets/tabs/' + resource + '.pdf' : null;
+  }
+
+  window.TabReader = Object.freeze({seeds, reviseArrangement, parseSections, render, referencePDF, chordGuide});
 })();

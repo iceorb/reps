@@ -116,6 +116,11 @@ final class MetronomeEngine: AudioHubSource {
         push()
     }
 
+    func resetTempo(to value: Int) {
+        taps.removeAll()
+        setTempo(value)
+    }
+
     func setMeter(beats: Int, unit: Int) {
         self.beats = min(max(beats, 1), 16)
         self.unit = unit

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The five starter songs, generated exactly as `tabs.js` builds them so web backups of
+/// The starter songs, generated exactly as `tabs.js` builds them so web backups of
 /// untouched starters compare equal.
 enum StarterCatalog {
     /// One pulse: nothing, or (string, fret) pairs where string 1 is high e.
@@ -141,8 +141,52 @@ enum StarterCatalog {
 
     /// The starter songs installed on a fresh library: each at its latest arrangement.
     static func seeds() -> [Song] {
-        initialSongs().map { history(of: $0).last! }
+        initialSongs().map { history(of: $0).last! } + bundledSongs
     }
+
+    private static func bundledSections(_ name: String) -> [TabSection] {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return TabReader.parseSections(text)
+    }
+
+    private static let iveSeenItSections = bundledSections("ive-seen-it")
+    private static let iveSeenItGuide = bundledSections("ive-seen-it-chords")
+
+    static func chordGuide(for song: Song) -> String? {
+        guard song.id == "ive-seen-it-olivia-dean", let section = song.sections[safe: song.currentSectionIndex],
+              iveSeenItSections.contains(section) else { return nil }
+        return iveSeenItGuide.first { $0.name == section.name }?.text
+    }
+
+    private struct BundledScore: Decodable {
+        let id: String
+        let resource: String
+        let title: String
+        let artist: String
+        let bpm: Int
+        let catalogVersion: Int
+        let notes: String
+    }
+
+    private static let bundledScores: [BundledScore] = {
+        guard let url = Bundle.main.url(forResource: "bundled-songs", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [] }
+        return (try? JSONDecoder().decode([BundledScore].self, from: data)) ?? []
+    }()
+
+    private static let bundledSongs: [Song] = bundledScores.map { entry in
+        Song(id: entry.id, title: entry.title, artist: entry.artist, sections: bundledSections(entry.resource),
+             bpm: entry.bpm, notes: entry.notes, catalogVersion: entry.catalogVersion)
+    }
+
+    static func referencePDF(for song: Song) -> URL? {
+        let name = song.id == "hey-jude-the-beatles" ? "hey-jude" : bundledScores.first { $0.id == song.id }?.resource
+        guard let name else { return nil }
+        return Bundle.main.url(forResource: name, withExtension: "pdf")
+    }
+
+    private static let heyJudeSections = bundledSections("hey-jude")
 
     /// Every arrangement of a starter, oldest first; one entry for a starter never revised.
     private static func history(of song: Song) -> [Song] {
@@ -181,6 +225,20 @@ enum StarterCatalog {
                                 score("Turnaround", turnaround)]
             revised.arrangementRevision = 3
             versions.append(revised)
+
+            if !iveSeenItSections.isEmpty {
+                revised.sections = iveSeenItSections
+                revised.capo = 0
+                revised.notes = "Fingerpicked guitar in standard tuning. Let the notes ring. The score starts at 91 BPM and slows to 88 in bar 44 and 70 in bar 45."
+                revised.arrangementRevision = 4
+                versions.append(revised)
+            }
+        }
+        if song.id == "hey-jude-the-beatles", !heyJudeSections.isEmpty {
+            revised.sections = heyJudeSections
+            revised.notes = "Beginner guitar adaptation in F at 74 BPM. The source PDF is piano notation, not guitar tab; the playable accompaniment uses simplified chords and rhythms. Loop the four-bar outro as desired (18 cycles in the source score)."
+            revised.arrangementRevision = 3
+            versions.append(revised)
         }
         return versions
     }
@@ -190,7 +248,9 @@ enum StarterCatalog {
         guard let first = initialSongs().first(where: { $0.id == saved.id }) else { return saved }
         let versions = history(of: first)
         var result = saved
-        for index in max(1, saved.arrangementRevision ?? 1)..<max(1, versions.count) {
+        let revision = max(1, saved.arrangementRevision ?? 1)
+        guard revision < versions.count else { return saved }
+        for index in revision..<versions.count {
             let previous = versions[index - 1], next = versions[index]
             if result.sections == previous.sections { result.sections = next.sections }
             if result.bpm == previous.bpm { result.bpm = next.bpm }

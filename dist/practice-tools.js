@@ -220,6 +220,10 @@
       : { beats: 4, unit: 4 };
   }
 
+  function songTempo() {
+    return clamp(Number(song.bpm) || 90, MIN_BPM, MAX_BPM);
+  }
+
   function setTempo(value) {
     if (!Number.isFinite(value)) return;
     bpm = clamp(value, MIN_BPM, MAX_BPM);
@@ -232,6 +236,7 @@
     const value = find('.pt-bpm');
     if (!value) return;
     value.value = String(bpm);
+    find('[data-pt="reset-tempo"]').disabled = bpm === songTempo();
     find('[data-pt="slower"]').disabled = bpm <= MIN_BPM;
     find('[data-pt="faster"]').disabled = bpm >= MAX_BPM;
   }
@@ -347,6 +352,10 @@
       case 'metronome': toggleMetro(); break;
       case 'slower': setTempo(bpm - 1); break;
       case 'faster': setTempo(bpm + 1); break;
+      case 'reset-tempo':
+        taps = [];
+        setTempo(songTempo());
+        break;
       case 'tap': tapTempo(); break;
     }
   }
@@ -390,7 +399,7 @@
     if (!Array.isArray(state.pending)) state.pending = [];
     deliverSessions();
     container = target;
-    bpm = clamp(Number(settings.tempos?.[song.id]) || Number(song.bpm) || 90, MIN_BPM, MAX_BPM);
+    bpm = clamp(Number(settings.tempos?.[song.id]) || songTempo(), MIN_BPM, MAX_BPM);
     meter = readMeter(song.meter);
     taps = [];
     const timeSignature = meter.beats + '/' + meter.unit;
@@ -424,7 +433,7 @@
             <button class="pt-step" type="button" data-pt="faster" aria-label="Increase tempo">${icon('plus')}</button>
           </div>
           <div class="pt-beats" aria-hidden="true">${'<i></i>'.repeat(meter.beats)}</div>
-          <div class="pt-metro-footer"><span>${timeSignature} time</span><button type="button" data-pt="tap">Tap tempo</button></div>
+          <div class="pt-metro-footer"><span>${timeSignature} time</span><button type="button" data-pt="reset-tempo">Reset to ${songTempo()} BPM</button><button type="button" data-pt="tap">Tap tempo</button></div>
         </section>
       </div>`;
     pattern=FretPattern.mount(find('.pt-visual canvas'),()=>{
@@ -448,7 +457,7 @@
       scheduleClock();
     } else if (event.key === SETTINGS_KEY) {
       settings = read(SETTINGS_KEY, settings);
-      if (song) bpm = clamp(Number(settings.tempos?.[song.id]) || Number(song.bpm) || 90, MIN_BPM, MAX_BPM);
+      if (song) bpm = clamp(Number(settings.tempos?.[song.id]) || songTempo(), MIN_BPM, MAX_BPM);
       showTempo();
       updateClock();
     }

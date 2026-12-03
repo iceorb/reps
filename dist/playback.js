@@ -229,7 +229,7 @@
       if (player.cursor.parentNode !== bar.element) bar.element.append(player.cursor);
       const x = bar.from + (progress % 1) * bar.length;
       const mark = bar.chordMarks.filter(chord => chord.at <= x + .001).pop();
-      if (mark && player.activeChord !== mark.name) {
+      if (mark && (player.activeChord !== mark.name || !player.activeDiagram?.isConnected)) {
         player.activeDiagram?.classList.remove('sounding');
         player.activeChord = mark.name;
         player.activeDiagram = [...document.querySelectorAll('#chord-fingerings figure')]

@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="typography.css">
 <link rel="stylesheet" href="collection.css">
 <link rel="stylesheet" href="stage.css">
-<script defer src="pattern.js"></script><script defer src="artwork.js"></script><script defer src="icons.js"></script><script defer src="fingerings.js"></script><script defer src="tabs.js"></script><script defer src="library-store.js"></script>
+<script defer src="pattern.js"></script><script defer src="artwork.js"></script><script defer src="icons.js"></script><script defer src="fingerings.js"></script><script defer src="tabs.js"></script><script defer src="chord-reader.js"></script><script defer src="library-store.js"></script>
 <script defer src="import-dialog.js"></script><script defer src="playback.js"></script><script defer src="practice-tools.js"></script>
 <script defer src="browse.js"></script><script defer src="app.js"></script>
 </head>
@@ -68,7 +68,7 @@
           <section class="tab-viewer card" id="tab-viewer" aria-labelledby="tab-title">
             <div class="card-header"><h2 id="tab-title"><i data-icon="tab"></i>Tab viewer</h2><button id="focus-tab" class="icon-button" aria-label="Expand tab viewer" title="Expand tab viewer"><i data-icon="expand"></i></button></div>
             <div id="section-list" class="section-list" aria-label="Song sections"></div>
-            <div class="sheet"><div class="sheet-caption"><strong id="section-heading">Intro</strong><span id="section-counter"></span></div><div id="score"></div></div>
+            <div class="sheet"><div id="reader-options" hidden><div class="reader-mode" role="group" aria-label="Notation view"><button type="button" data-reader-mode="guide" aria-controls="score-guide">Chords &amp; lyrics</button><button type="button" data-reader-mode="original" aria-controls="score-original">Original tab</button></div><a class="reader-pdf" id="reader-reference-pdf" target="_blank" rel="noopener" hidden>Original PDF ↗</a></div><div class="sheet-caption"><strong id="section-heading">Intro</strong><span id="section-counter"></span></div><div id="score"></div></div>
             <div id="reader-transport"></div><section id="chord-fingerings" hidden></section><div id="arrangement-info" hidden></div>
           </section>
         </div>

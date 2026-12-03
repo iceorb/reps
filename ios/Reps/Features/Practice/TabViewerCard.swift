@@ -33,7 +33,8 @@ struct TabViewerCard: View {
                     PlaybackTransport()
                         .padding(.horizontal, M.sectionInsets.leading)
                         .padding(.vertical, Theme.Spacing.xs)
-                    let chords = Fingerings.diagrams(for: score, tuning: song.tuning)
+                    let guide = ChordSheet(score: score, guide: StarterCatalog.chordGuide(for: song))
+                    let chords = Fingerings.diagrams(for: guide?.chordNames ?? score.chordNames, tuning: song.tuning)
                     if !chords.isEmpty {
                         PracticeRule()
                         ChordFingeringsView(chords: chords, capo: song.capo, sounding: playback.soundingChord)
@@ -42,7 +43,8 @@ struct TabViewerCard: View {
                 }
                 if let recording = Artwork.recordingTracks[song.id] {
                     PracticeRule()
-                    ArrangementNote(recording: recording)
+                    ArrangementNote(recording: recording, showsAccompanimentLabel: ["hey-jude-the-beatles", "seasons-wave-to-earth",
+                                                  "watchtower-jimi-hendrix"].contains(song.id))
                         .padding(M.sectionInsets)
                 }
             }
@@ -74,7 +76,7 @@ struct TabViewerCard: View {
     }
 
     private var header: some View {
-        SectionHeader(title: "Tab viewer", icon: .tab) {
+        SectionHeader(title: "Song sheet", icon: .tab) {
             Button(action: openFocus) { RepsIconView(.expand, size: 17) }
                 .buttonStyle(.repsIcon)
                 .accessibilityLabel("Expand tab viewer")
@@ -213,12 +215,15 @@ enum SectionSlide {
 /// "Simplified guitar accompaniment · Hear it on Spotify" (web `#arrangement-info`).
 struct ArrangementNote: View {
     let recording: URL
+    var showsAccompanimentLabel = true
 
     var body: some View {
         FlowLayout(spacing: Theme.Spacing.s + 1, lineSpacing: Theme.Spacing.xxs) {
-            Text("Simplified guitar accompaniment")
-                .repsText(.caption)
-                .foregroundStyle(Theme.muted)
+            if showsAccompanimentLabel {
+                Text("Simplified guitar accompaniment")
+                    .repsText(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
             Link(destination: recording) {
                 Text("Hear it on Spotify")
                     .repsText(.caption)

@@ -37,6 +37,14 @@ enum Fingerings {
         "Gm": ("355333", "134111"), "A7": ("x02020", "002030"), "B7": ("x21202", "021304"),
         "C7": ("x32310", "032410"), "D7": ("xx0212", "000213"), "E7": ("020100", "020100"),
         "G7": ("320001", "320001"), "Am7": ("x02010", "002010"), "Em7": ("020000", "020000"),
+        "Dmaj7": ("xx0222", "000111"), "Gmaj7": ("320002", "310002"), "Gm(maj7)": ("3x0332", "200341"),
+        "D9sus4": ("xx0010", "000010"), "Eaug": ("032110", "032110"), "Em/A": ("x02000", "002000"),
+        "F#m7": ("242222", "131111"), "Bdim7/F": ("1x0101", "100203"), "Em9": ("020002", "020001"),
+        "A6": ("x02222", "001111"), "F#7": ("242322", "131211"), "Amaj7": ("x02120", "002130"),
+        "C#m7": ("x46454", "013121"), "C#m": ("x46654", "013421"), "G#": ("466544", "134211"),
+        "G#/C": ("x311xx", "021100"), "C#sus4": ("x46674", "012341"), "F#5": ("244xxx", "134000"),
+        "Bsus4": ("x24452", "012341"), "A/E": ("002220", "001230"),
+        "F#": ("244322", "134211"), "F#m": ("244222", "134111"),
         "Cm6": ("x31213", "031214"), "Csus4": ("x33011", "034011"), "F7": ("131211", "131211"),
     ]
 
@@ -66,8 +74,12 @@ enum Fingerings {
 
     /// Diagrams for the supported chords a score names; empty outside standard tuning.
     static func diagrams(for score: TabScore, tuning: String?) -> [ChordDiagram] {
+        diagrams(for: score.chordNames, tuning: tuning)
+    }
+
+    static func diagrams(for names: [String], tuning: String?) -> [ChordDiagram] {
         guard isStandardTuning(tuning) else { return [] }
         var seen = Set<String>()
-        return score.chordNames.map(normalizedName).filter { seen.insert($0).inserted }.compactMap(diagram)
+        return names.map(normalizedName).filter { seen.insert($0).inserted }.compactMap(diagram)
     }
 }

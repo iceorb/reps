@@ -1,0 +1,20 @@
+[
+  {
+    "id": "seasons-wave-to-earth",
+    "resource": "seasons",
+    "title": "Seasons",
+    "artist": "wave to earth",
+    "bpm": 61,
+    "catalogVersion": 3,
+    "notes": "Guitar adaptation of the piano score. Rest for two beats, then pluck fret 5 on the high E string and fret 7 on the B string. Let each note ring. The guitar sheet combines bars 62 and 63 (both in 2/4) into a single bar. Slow to 52 BPM at the sustained Gm(maj7) in the ending."
+  },
+  {
+    "id": "kilby-girl-the-backseat-lovers",
+    "resource": "kilby-girl",
+    "title": "Kilby Girl",
+    "artist": "The Backseat Lovers",
+    "bpm": 165,
+    "catalogVersion": 3,
+    "notes": "Palm-mute the opening riff. The score starts at 165 BPM, slows to 144 BPM in Outro 1, and marks 122 BPM for the silent guitar part in Outro 2."
+  }
+]

@@ -1,38 +1,88 @@
 import SwiftUI
 
-enum PracticeFeatures {
-    /// Off: sections show the user's tab text verbatim. On: aligned systems are redrawn as a
-    /// staff with a playhead (`TabScoreView`). Debug runs can flip it with `-RepsPracticeStaff 1`.
-    static var drawsStaff: Bool {
-        #if DEBUG
-        if UserDefaults.standard.bool(forKey: "RepsPracticeStaff") { return true }
-        #endif
-        return false
-    }
-}
-
-/// A section's notation as the practice room shows it: the text exactly as written, in the
-/// fixed-pitch face, shrunk to fit the sheet where it can and scrolling sideways where it cannot.
+/// The same reader serves the practice card and its expanded sheet.
 struct SectionNotation: View {
     let song: Song
     let score: TabScore
-    /// The largest size the text is shown at.
     var style: UIFont.TextStyle = .footnote
-    /// Staff zoom when the drawn staff is switched on.
     var zoom: CGFloat = 1
 
+    @AppStorage("practiceShowsTab") private var showsTab = false
+    @State private var opensPDF = false
+
     var body: some View {
-        let text = song.sections[safe: song.currentSectionIndex]?.text ?? ""
-        if PracticeFeatures.drawsStaff {
-            TabScoreView(score: score, zoom: zoom)
-        } else if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Text("This section has no notation.")
-                .repsText(.callout)
-                .foregroundStyle(Theme.muted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            VerbatimTab(text: text, style: style)
+        let guide = StarterCatalog.chordGuide(for: song)
+        let chart = ChordSheet(score: score, guide: guide)
+        VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+            if let chart {
+                Picker("Notation", selection: $showsTab) {
+                    Text(chart.hasLyrics ? "Chords & lyrics" : "Chords").tag(false)
+                    Text(score.systems.isEmpty ? "Original" : "Guitar tab").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            if let chart, !showsTab {
+                ChordSheetView(sheet: chart)
+            } else if score.systems.isEmpty {
+                if score.isEmpty {
+                    Text("This section has no notation.").repsText(.callout).foregroundStyle(Theme.muted)
+                } else {
+                    VerbatimTab(text: song.sections[safe: song.currentSectionIndex]?.text ?? "", style: style)
+                }
+            } else {
+                // The lyric sheet and guitar accompaniment share one playable section.
+                let tab = guide == nil && chart?.hasLyrics == true
+                    ? TabScore(blocks: score.systems.map(TabBlock.system)) : score
+                TabScoreView(score: tab, zoom: zoom)
+            }
+            if let url = StarterCatalog.referencePDF(for: song) {
+                Button("Open original score (PDF)", systemImage: "doc.richtext") { opensPDF = true }
+                    .buttonStyle(.repsPlain)
+                    .fullScreenCover(isPresented: $opensPDF) { TabDocumentViewer(url: url, title: song.title) }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ChordSheetView: View {
+    let sheet: ChordSheet
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+            ForEach(Array(sheet.lines.enumerated()), id: \.offset) { _, line in
+                let hasWords = line.contains { $0.contains { !$0.lyric.isEmpty } }
+                let hasChords = line.contains { $0.contains { $0.chord != nil } }
+                FlowLayout(spacing: hasWords ? 4 : 10, lineSpacing: 6) {
+                    ForEach(Array(line.enumerated()), id: \.offset) { _, word in
+                        HStack(alignment: .bottom, spacing: 0) {
+                            ForEach(Array(word.enumerated()), id: \.offset) { _, part in
+                                VStack(alignment: .leading, spacing: 3) {
+                                    if hasChords {
+                                        Text(part.chord ?? " ")
+                                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                            .foregroundStyle(Theme.inkBright)
+                                            .padding(.horizontal, part.chord == nil ? 0 : 4)
+                                            .padding(.vertical, 2)
+                                            .background(part.chord == nil ? Color.clear : Theme.track,
+                                                        in: RoundedRectangle(cornerRadius: 4))
+                                    }
+                                    if hasWords {
+                                        Text(part.lyric.isEmpty ? " " : part.lyric)
+                                            .font(.body).foregroundStyle(Theme.ink)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(line.map { word in
+                    word.map { part in part.chord.map { "\($0), " + part.lyric } ?? part.lyric }.joined()
+                }.joined(separator: " "))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

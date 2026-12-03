@@ -23,6 +23,18 @@ window.FretArtwork = Object.freeze({
     "artist": "Igor Levit",
     "url": "https://music.apple.com/us/album/ode-to-joy-from-beethovens-symphony-no-9-op-125-arr/1542826071?i=1542826072"
   },
+  "seasons-wave-to-earth": {
+    "src": "assets/covers/seasons.webp",
+    "album": "summer flows 0.02 - EP",
+    "artist": "wave to earth",
+    "url": "https://music.apple.com/us/album/seasons/1781856626?i=1781856632"
+  },
+  "kilby-girl-the-backseat-lovers": {
+    "src": "assets/covers/kilby-girl.webp",
+    "album": "When We Were Friends",
+    "artist": "The Backseat Lovers",
+    "url": "https://music.apple.com/us/album/kilby-girl/1517139758?i=1517139762"
+  },
   "greensleeves": {
     "src": "assets/covers/greensleeves.webp",
     "album": "The Ultimate Guitar Collection",
