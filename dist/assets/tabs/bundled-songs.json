@@ -38,5 +38,14 @@
     "bpm": 60,
     "catalogVersion": 5,
     "notes": "A twelve-lesson course for fingerpicking, open chords and changes. Spend six minutes on one lesson each day. A clean run earns a check. Revisit any lesson whenever you like. Open the method booklet in the song sheet for the original Carcassi scans."
+  },
+  {
+    "id": "moving-voices",
+    "resource": "moving-voices",
+    "title": "Moving Voices",
+    "artist": "Reps Guitar Studies · Book II",
+    "bpm": 76,
+    "catalogVersion": 6,
+    "notes": "Eight six-minute intermediate fingerstyle studies. Begin with an alternating thumb and finish with an eight-bar étude using offbeat melody, bass connections and position changes. Use the Carcassi pages for related examples."
   }
 ]

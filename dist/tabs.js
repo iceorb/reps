@@ -231,6 +231,16 @@
     return parseSections(await response.text());
   }
 
+  const retiredIDs = ['greensleeves', 'ode-to-joy'];
+  const retiredOriginals = initialSongs().filter(song => retiredIDs.includes(song.id));
+  function isRetiredOriginal(song) {
+    const original = retiredOriginals.find(s => s.id === song.id);
+    if (!original) return false;
+    const ignored = ['libraryOrder', 'lastSection', 'createdAt', 'updatedAt', 'pinned'];
+    return Object.keys({...original, ...song}).every(key =>
+      ignored.includes(key) || JSON.stringify(original[key] ?? null) === JSON.stringify(song[key] ?? null));
+  }
+
   async function seeds() {
     const [index, catalog] = await Promise.all([
       fetch('assets/tabs/bundled-songs.json'),
@@ -243,7 +253,7 @@
       ['ive-seen-it', 'hey-jude', 'ive-seen-it-chords', 'ive-seen-it-v4'].map(loadSections)
     );
     oliviaGuide = guide;
-    histories = new Map(initialSongs().map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections, oldOlivia)]));
+    histories = new Map(initialSongs().filter(song => !retiredIDs.includes(song.id)).map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections, oldOlivia)]));
     const versions = await Promise.all(bundledScores.map(async ({resource, previousResource, previousNotes, ...song}) => {
       const [sections, prior] = await Promise.all([loadSections(resource), previousResource && loadSections(previousResource)]);
       const latest = {capo: 0, ...song, type: 'text', meter: '4/4', tuning: 'Standard', sections};
@@ -388,6 +398,6 @@
     return resource ? 'assets/tabs/' + resource + '.pdf' : null;
   }
 
-  window.TabReader = Object.freeze({seeds, reviseArrangement, parseSections, render, referencePDF, chordGuide,
+  window.TabReader = Object.freeze({seeds, retiredIDs, isRetiredOriginal, reviseArrangement, parseSections, render, referencePDF, chordGuide,
     arrangementRating, renderRating, get ratings() { return ratings; }});
 })();

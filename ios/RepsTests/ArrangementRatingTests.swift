@@ -5,7 +5,7 @@ struct ArrangementRatingTests {
     @Test func starterDefaultsAreCompleteAndKeepSongsUnedited() {
         let catalog = ArrangementRatings.catalog
         let starters = StarterCatalog.seeds()
-        #expect(Set(catalog.songs.keys) == Set(starters.map(\.id)))
+        #expect(Set(catalog.songs.keys).subtracting(StarterCatalog.retiredIDs) == Set(starters.map(\.id)))
         for song in starters {
             #expect(catalog.difficulties.contains(song.arrangementRating.difficulty ?? ""))
             #expect(catalog.playingStyles.contains(song.arrangementRating.playingStyle ?? ""))

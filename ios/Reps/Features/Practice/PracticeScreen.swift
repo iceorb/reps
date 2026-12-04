@@ -51,10 +51,10 @@ struct PracticeScreen: View {
                         .id(Anchor.banner)
                     AdaptiveColumns(secondaryLeads: true) {
                         VStack(spacing: Theme.Spacing.cardGap) {
-                            if song.id == DailyDrill.songID {
+                            if DailyDrill.isCourse(song.id) {
                                 DailyDrillCard(song: song) { proxy.scrollTo(Anchor.viewer, anchor: .top) }
                             }
-                            if song.id != DailyDrill.songID || clock.timer.map({ $0.drill == nil || $0.songId != song.id }) == true {
+                            if !DailyDrill.isCourse(song.id) || clock.timer.map({ $0.drill == nil || $0.songId != song.id }) == true {
                                 PracticeTimerCard(song: song)
                             }
                             MetronomeCard(song: song)

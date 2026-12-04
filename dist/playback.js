@@ -86,7 +86,7 @@
         start += width + 1;
       }
     }
-    return events.length ? {events, bars} : {reason: 'This section has no fret numbers to play.'};
+    return {events, bars};
   }
 
   // Twelve recordings from E2, spaced by minor thirds in four-second slots.
@@ -207,6 +207,8 @@
     player.playButton.querySelector('.fr-audio-label').textContent = label;
     player.playButton.setAttribute('aria-label', label);
     player.playButton.title = label;
+    player.throughButton.hidden = player.playing || player.sequence.length < 2;
+    player.container.querySelector('.fr-audio-loop').disabled = player.playing && player.through;
     player.onState?.(player.playing);
   }
 
@@ -255,7 +257,7 @@
       stop(player, .08);
       return;
     }
-    while (player.cycle <= player.lastCycle) {
+    while (events.length && player.cycle <= player.lastCycle) {
       const event = events[player.next];
       const eventBar = player.cycle * bars.length + event.at;
       const time = player.originTime + (eventBar - player.originBar) * duration;
@@ -286,6 +288,10 @@
     const bars = player.score.bars;
     const progress = Math.max(0, position(player, player.context.currentTime)) % bars.length;
     const bar = bars[Math.floor(progress)];
+    if (player.through && bar && player.section !== bar.section) {
+      player.section = bar.section;
+      player.onSection?.(bar.section);
+    }
     if (bar?.element) {
       if (!player.cursor) {
         player.cursor = document.createElement('i');
@@ -314,11 +320,27 @@
     player.frame = requestAnimationFrame(() => draw(player));
   }
 
-  async function togglePlay(player) {
+  async function togglePlay(player, through = false) {
     if (player.playing) { stop(player); return; }
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) { player.notify?.('Audio is unavailable in this browser.'); return; }
     try {
+      player.through = through;
+      player.section = undefined;
+      player.score = player.sequence[0];
+      if (through) {
+        const events = [], bars = [];
+        for (const [section, score] of player.sequence.entries()) {
+          if (score.reason) {
+            player.notify?.('Playback ends before “' + player.song.sections[player.song.sections.length - player.sequence.length + section].name + '”. Its tab has no supported timing.');
+            break;
+          }
+          const offset = bars.length;
+          for (const event of score.events) events.push({...event, at: event.at + offset});
+          score.bars.forEach((bar, local) => bars.push({...bar, section, local}));
+        }
+        player.score = {events, bars};
+      }
       player.playing = true;
       updateButton(player);
       if (!player.context) {
@@ -343,7 +365,7 @@
       if (current !== player || !player.playing || player.interval) return;
       player.next = 0;
       player.cycle = 0;
-      player.lastCycle = player.looping ? Infinity : 0;
+      player.lastCycle = player.looping && !through ? Infinity : 0;
       player.originBar = 0;
       player.originTime = player.context.currentTime + .045;
       player.duration = barDuration(player);
@@ -370,12 +392,14 @@
     player.container.replaceChildren();
   }
 
-  function mount(container, {song, scoreElement, score, onState, getBpm, notify}) {
+  function mount(container, {song, scoreElement, score, sequence, onSection, onState, getBpm, notify}) {
     unmount();
     const player = current = {
       song, container, getBpm, notify, onState, tone: preferredTone(song.id), strings: [], voices: new Set(), score: score ?? readScore(song, scoreElement),
       controller: new AbortController(), playing: false, looping: false
     };
+    player.sequence = sequence ?? [player.score];
+    player.onSection = onSection;
     if (player.score.reason) {
       const message = document.createElement('p');
       message.className = 'fr-audio-unavailable';
@@ -385,6 +409,7 @@
     }
     container.innerHTML = '<div class="fr-audio-visual"><canvas aria-hidden="true"></canvas></div><div class="fr-audio-controls" role="group" aria-label="Section playback">' +
       '<button class="fr-audio-play" type="button" title="Play this section"><span class="fr-audio-disc"></span><span class="fr-audio-label"></span></button>' +
+      '<button type="button" class="fr-audio-through" title="Play from this section to the end">Play through</button>' +
       '<div class="fr-audio-options"><button class="fr-audio-loop" type="button" aria-label="Loop section" aria-pressed="false" title="Loop section">' + svg('loop') + '<span>Loop</span></button>' +
       '<label class="fr-audio-speed"><select aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option></select>' + svg('chevron') + '</label></div></div>';
     player.pattern=FretPattern.mount(container.querySelector('canvas'),()=>{
@@ -401,6 +426,7 @@
       return {seconds:Math.max(0,context.currentTime-player.originTime),bands};
     });
     player.playButton = container.querySelector('.fr-audio-play');
+    player.throughButton = container.querySelector('.fr-audio-through');
     player.speed = container.querySelector('.fr-audio-speed select');
     const toneLabel = document.createElement('label');
     toneLabel.className = 'fr-audio-tone';
@@ -465,6 +491,7 @@
     }, options);
     updateButton(player);
     player.playButton.addEventListener('click', () => togglePlay(player), options);
+    player.throughButton.addEventListener('click', () => togglePlay(player, true), options);
     loop.addEventListener('click', () => {
       player.looping = !player.looping;
       loop.setAttribute('aria-pressed', String(player.looping));
@@ -479,7 +506,8 @@
 
   function currentBar() {
     if (!current?.playing || !current.duration) return null;
-    return 1 + Math.floor(Math.max(0, position(current, current.context.currentTime)) % current.score.bars.length);
+    const index = Math.floor(Math.max(0, position(current, current.context.currentTime)) % current.score.bars.length);
+    return 1 + (current.score.bars[index].local ?? index);
   }
   window.TabPlayback = Object.freeze({mount, unmount, readScore, currentBar, isPlaying: () => !!current?.playing,
     toggle() { if (current?.playButton) togglePlay(current); }

@@ -12,7 +12,7 @@
   let goal = Math.max(1, Math.min(480, Number(read('daily-goal',30)) || 30));
   let pdfUrl, toastTimer, noteVersion = 0;
   const current = () => songs.find(song => song.id === selectedId);
-  const pinned = song => song.pinned ?? ['ive-seen-it-olivia-dean','greensleeves'].includes(song.id);
+  const pinned = song => song.pinned ?? (song.id === 'ive-seen-it-olivia-dean');
   function notify(message) {
     $('toast').textContent = message;
     $('toast').classList.add('visible');
@@ -115,7 +115,7 @@
     const referencePDF = TabReader.referencePDF?.(song);
     const referenceLink = $('reader-reference-pdf');
     referenceLink.hidden = !referencePDF;
-    referenceLink.textContent = song.id === DailyDrills.songID ? 'Carcassi method booklet ↗' : song.id === 'about-you-the-1975' ? 'Video tab screenshots ↗' : 'Original PDF ↗';
+    referenceLink.textContent = DailyDrills.isCourse(song.id) ? 'Carcassi method booklet ↗' : song.id === 'about-you-the-1975' ? 'Video tab screenshots ↗' : 'Original PDF ↗';
     if (referencePDF) referenceLink.href = referencePDF;
     else referenceLink.removeAttribute('href');
     if (song.type === 'pdf' && song.file instanceof Blob) {
@@ -130,15 +130,15 @@
     const score = $('score');
     const toggle = $('reader-options').querySelector('.reader-mode');
     let mode = read('reader-mode.' + song.id, 'guide');
-    let selected = -1;
+    let selected = -1, startIndex = -1;
     score.replaceChildren();
     const sheets = song.sections.map((section, index) => {
-      const guide = song.id === DailyDrills.songID ? null : ChordReader.render(song, index);
+      const guide = DailyDrills.isCourse(song.id) ? null : ChordReader.render(song, index);
       const page = document.createElement('section');
       page.className = 'score-section';
-      page.innerHTML = '<header class="score-section-heading"><div><small></small><h3></h3></div><button type="button" class="section-audition"></button></header>' +
+      page.innerHTML = '<header class="score-section-heading"><h3><button class="select-section" type="button"><small></small><span></span></button></h3></header>' +
         '<div class="section-guide"></div><div class="section-staff"></div><div class="section-annotations"></div>';
-      const heading = page.querySelector('h3');
+      const heading = page.querySelector('.select-section span');
       heading.textContent = section.name;
       page.querySelector('small').textContent = 'Section ' + (index + 1) + ' / ' + song.sections.length;
       const staff = page.querySelector('.section-staff');
@@ -159,16 +159,9 @@
       }
       score.append(page);
       const playable = TabPlayback.readScore(song, staff);
-      const button = page.querySelector('.section-audition');
-      button.hidden = !!playable.reason;
-      function transportState(playing) {
-        button.textContent = playing ? '■' : '▶';
-        button.setAttribute('aria-label', (playing ? 'Stop ' : 'Play ') + section.name);
-        button.title = button.getAttribute('aria-label');
-        if (song.id === DailyDrills.songID) PracticeTools.refresh();
-      }
-      transportState(false);
-      button.onclick = () => { select(index, false); TabPlayback.toggle(); };
+      const button = page.querySelector('.select-section');
+      button.setAttribute('aria-label', 'Select ' + section.name);
+      button.onclick = () => select(index, true);
       RepsAnnotations.mount(page.querySelector('.section-annotations'), {song, section, sectionIndex: index, scoreElement: staff,
         getCurrentBar: () => selected === index ? TabPlayback.currentBar() : null,
         jumpToBar: bar => {
@@ -178,7 +171,7 @@
           RepsAnnotations.gotoBar(staff, bar);
         }});
 
-      return {page, chords, staff, guide, playable, transportState};
+      return {page, chords, staff, guide, playable, button};
     });
     const hasGuide = sheets.some(sheet => sheet.guide);
     $('reader-options').hidden = !hasGuide && !referencePDF;
@@ -198,28 +191,47 @@
     function jump(page) {
       score.scrollTop += page.getBoundingClientRect().top - score.getBoundingClientRect().top;
     }
-    function select(index, shouldJump) {
+    function show(index, shouldJump) {
       const sheet = sheets[index];
-      if (!sheet) return;
-      if (selected !== index) {
-        const previous = sheets[selected];
-        if (previous) {
-          previous.page.removeAttribute('data-selected');
-          previous.staff.removeAttribute('id');
-          previous.chords.removeAttribute('id');
-        }
-        selected = index;
-        sheet.page.dataset.selected = '';
-        sheet.staff.id = 'score-original';
-        sheet.chords.id = 'score-guide';
-        $('section-heading').textContent = song.sections[index].name;
-        $('section-counter').textContent = 'Section ' + (index + 1) + ' / ' + sheets.length;
-        for (const chip of $('section-list').children) chip.setAttribute('aria-pressed', String(Number(chip.dataset.section) === index));
-        applyMode();
-        TabPlayback.mount($('reader-transport'), {song, scoreElement: sheet.staff, score: sheet.playable, onState: sheet.transportState,
-          getBpm: () => Number(document.querySelector('.pt-bpm')?.value) || song.bpm, notify});
+      const previous = sheets[selected];
+      if (previous) {
+        previous.page.removeAttribute('data-selected');
+        previous.staff.removeAttribute('id');
+        previous.chords.removeAttribute('id');
+        previous.button.setAttribute('aria-pressed', 'false');
+      }
+      selected = index;
+      sheet.page.dataset.selected = '';
+      sheet.staff.id = 'score-original';
+      sheet.chords.id = 'score-guide';
+      sheet.button.setAttribute('aria-pressed', 'true');
+      $('section-heading').textContent = song.sections[index].name;
+      $('section-counter').textContent = 'Section ' + (index + 1) + ' / ' + sheets.length;
+      for (const chip of $('section-list').children) chip.setAttribute('aria-pressed', String(Number(chip.dataset.section) === index));
+      applyMode();
+      if (shouldJump) jump(sheet.page);
+    }
+    function select(index, shouldJump) {
+      if (!sheets[index]) return;
+      if (index !== startIndex || TabPlayback.isPlaying()) {
+        startIndex = index;
+        const sheet = sheets[index];
         const title = document.createElement('p');
         title.className = 'transport-section-title';
+        const sequence = sheets.slice(index).map(s => s.playable);
+        TabPlayback.mount($('reader-transport'), {song, score: sheet.playable, sequence,
+          onSection: offset => {
+            const target = index + offset;
+            show(target, true);
+            title.textContent = 'Playing through · ' + song.sections[target].name;
+          },
+          onState: playing => {
+            if (!playing && startIndex === index) {
+              if (selected !== index) show(index, true);
+              title.textContent = 'Playback · ' + song.sections[index].name;
+            }
+          },
+          getBpm: () => Number(document.querySelector('.pt-bpm')?.value) || song.bpm, notify});
         title.textContent = 'Playback · ' + song.sections[index].name;
         $('reader-transport').prepend(title);
         if ((song.lastSection || 0) !== index) {
@@ -227,8 +239,8 @@
           FretStore.saveSong({id: song.id, lastSection: index}).catch(() => notify('Could not save your section choice.'));
         }
       }
-      if (song.id === DailyDrills.songID) PracticeTools.refresh();
-      if (shouldJump) jump(sheet.page);
+      show(index, shouldJump);
+      if (DailyDrills.isCourse(song.id)) PracticeTools.refresh();
     }
     toggle.onclick = event => {
       const button = event.target.closest('[data-reader-mode]');
@@ -258,7 +270,7 @@
   }
   function buildPractice(song) {
     const cover=window.FretArtwork[song.id];
-    $('practice-view').classList.toggle('course-record', song.id === DailyDrills.songID);
+    $('practice-view').classList.toggle('course-record', DailyDrills.isCourse(song.id));
     const banner=document.querySelector('.song-banner');
     banner.classList.toggle('has-cover',!!cover);
     $('record-cover').hidden=!cover;
@@ -270,7 +282,7 @@
     }
     const tuning = String(song.tuning || 'Standard');
     const meta = [['tuning',/tuning$/i.test(tuning) ? tuning : tuning+' tuning'],['capo',Number(song.capo) ? 'Capo '+song.capo : 'No capo'],['tempo',(song.bpm || 90)+' BPM']];
-    $('stand-kind').textContent = song.id === DailyDrills.songID ? 'Guitar course' : 'On the stand';
+    $('stand-kind').textContent = DailyDrills.isCourse(song.id) ? 'Guitar course' : 'On the stand';
     $('current-title').textContent = song.title;
     $('current-artist').textContent = song.artist || 'Personal tab';
     TabReader.renderRating($('current-rating'), song);

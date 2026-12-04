@@ -49,7 +49,7 @@ struct PlaybackScore {
 
     /// `systems` holds the six normalised string lines of each tab system, high e first, in the
     /// form `e|--0--3--|--2--|`.
-    static func read(systems: [[String]], tuning: String?, capo: Int) -> Result<PlaybackScore, Unavailable> {
+    static func read(systems: [[String]], tuning: String?, capo: Int, includeRests: Bool = false) -> Result<PlaybackScore, Unavailable> {
         let name = (tuning?.isEmpty == false ? tuning : nil) ?? "Standard"
         let range = NSRange(name.startIndex..., in: name)
         guard standardTuning?.firstMatch(in: name, range: range) != nil else { return .failure(.tuning) }
@@ -116,6 +116,6 @@ struct PlaybackScore {
                 start += width + 1
             }
         }
-        return events.isEmpty ? .failure(.empty) : .success(PlaybackScore(events: events, bars: bars))
+        return events.isEmpty && !includeRests ? .failure(.empty) : .success(PlaybackScore(events: events, bars: bars))
     }
 }

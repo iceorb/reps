@@ -158,7 +158,7 @@
     const display = find('.pt-clock');
     if (!display) return;
     const timer = state.timer;
-    find('.pt-timer').hidden = song?.id === DailyDrills.songID && (!timer || (timer.songId === song.id && !!timer.drill));
+    find('.pt-timer').hidden = DailyDrills.isCourse(song?.id) && (!timer || (timer.songId === song.id && !!timer.drill));
     const stopwatch = timer ? timer.kind === 'stopwatch' : !!callbacks.stopwatch;
     const running=Boolean(timer?.resumedAt || timer?.deadline);
     const stateKey=timer ? timer.id + (running ? '-running' : '-paused') : 'idle';
@@ -412,7 +412,7 @@
     const timeSignature = meter.beats + '/' + meter.unit;
     target.innerHTML = `
       <div class="pt-wrap">
-        ${song.id === DailyDrills.songID && handlers.getSessions ? '<section class="pt-card pt-drill" hidden aria-label="Guitar course"></section>' : ''}
+        ${DailyDrills.isCourse(song.id) && handlers.getSessions ? '<section class="pt-card pt-drill" hidden aria-label="Guitar course"></section>' : ''}
         <section class="pt-card pt-timer" aria-label="Practice timer">
           <header class="pt-header">
             <h2>${icon('timer')}<span class="pt-timer-title">Practice timer</span></h2>
@@ -444,7 +444,7 @@
           <div class="pt-metro-footer"><span>${timeSignature} time</span><button type="button" data-pt="reset-tempo">Reset to ${songTempo()} BPM</button><button type="button" data-pt="tap">Tap tempo</button></div>
         </section>
       </div>`;
-    if (song.id === DailyDrills.songID && handlers.getSessions) {
+    if (DailyDrills.isCourse(song.id) && handlers.getSessions) {
       dailyDrill = DailyDrills.mount(find('.pt-drill'), {
         song, getSessions: handlers.getSessions, rate: handlers.rateDrill, notify: handlers.notify,
         select: handlers.selectLesson, openTab: handlers.openLesson, finish: () => finishSession(),

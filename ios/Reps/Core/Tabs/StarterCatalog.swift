@@ -139,9 +139,22 @@ enum StarterCatalog {
         ]
     }
 
+    static let retiredIDs: Set<String> = ["greensleeves", "ode-to-joy"]
+    private static let retiredOriginals = initialSongs().filter { retiredIDs.contains($0.id) }
+
+    static func isRetiredOriginal(_ song: Song) -> Bool {
+        guard var original = retiredOriginals.first(where: { $0.id == song.id }) else { return false }
+        original.libraryOrder = song.libraryOrder
+        original.lastSection = song.lastSection
+        original.createdAt = song.createdAt
+        original.updatedAt = song.updatedAt
+        original.pinned = song.pinned
+        return original == song
+    }
+
     /// The starter songs installed on a fresh library: each at its latest arrangement.
     static func seeds() -> [Song] {
-        initialSongs().map { history(of: $0).last! } + bundledHistories.compactMap(\.last)
+        initialSongs().filter { !retiredIDs.contains($0.id) }.map { history(of: $0).last! } + bundledHistories.compactMap(\.last)
     }
 
     private static func bundledSections(_ name: String) -> [TabSection] {

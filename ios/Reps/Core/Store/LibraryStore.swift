@@ -194,7 +194,11 @@ final class LibraryStore {
     func applySync(_ changes: SyncLibrary) -> Int {
         guard !changes.isEmpty else { return 0 }
         let current = syncLibrary()
-        let songEdits = Self.resolve(changes.songs, over: current.songs, merge: SyncMerge.song)
+        let incomingSongs = changes.songs.filter { record in
+            guard let song = record.value.value else { return true }
+            return !StarterCatalog.isRetiredOriginal(song)
+        }
+        let songEdits = Self.resolve(incomingSongs, over: current.songs, merge: SyncMerge.song)
         let sessionEdits = Self.resolve(changes.sessions, over: current.sessions, merge: SyncMerge.session)
 
         if !songEdits.isEmpty {
@@ -305,7 +309,9 @@ final class LibraryStore {
     private func install(_ seeds: [Song]) {
         let previous = prefs.installedCatalogVersion
         var latest = previous
-        var changed = false
+        let priorCount = songs.count
+        songs.removeAll(where: StarterCatalog.isRetiredOriginal)
+        var changed = songs.count != priorCount
         for (index, seed) in seeds.enumerated() {
             let version = seed.catalogVersion ?? 1
             latest = max(latest, version)

@@ -24,6 +24,16 @@ final class PracticePlayback {
         didSet { updateIdleTimer() }
     }
 
+    private(set) var playingSection: Int?
+    private(set) var throughNotice: String?
+    @ObservationIgnored private var sourceSong: Song?
+    private struct Passage {
+        let index: Int
+        let firstBar: Int
+        let notation: TabScore
+        let audio: PlaybackScore
+    }
+    @ObservationIgnored private var passage: [Passage] = []
     @ObservationIgnored private var loaded: Signature?
     @ObservationIgnored private var parsedSongID: String?
     @ObservationIgnored private var parsedSections: [Int: PreparedSection] = [:]
@@ -61,7 +71,7 @@ final class PracticePlayback {
 
     /// The parsed score for the song's current section; parsing is memoised on the section text.
     func tabScore(for song: Song) -> TabScore {
-        preparedSection(for: song, index: song.currentSectionIndex).score
+        preparedSection(for: song, index: playingSection ?? song.currentSectionIndex).score
     }
 
     func preparedSection(for song: Song, index: Int) -> PreparedSection {
@@ -85,10 +95,14 @@ final class PracticePlayback {
             unload()
             return
         }
+        if !passage.isEmpty && song.sections != sourceSong?.sections { stop() }
+        sourceSong = song
         let index = song.currentSectionIndex
         let signature = Signature(songID: song.id, section: index, text: song.sections[safe: index]?.text ?? "",
                                   tuning: song.tuning, capo: song.capo, meter: song.meter, kind: song.kind)
         if signature != loaded {
+            stop()
+            throughNotice = nil
             if signature.songID != loaded?.songID {
                 tone = GuitarTone.preferred(for: signature.songID)
                 player.setTone(tone)
@@ -115,7 +129,10 @@ final class PracticePlayback {
 
     private func unload() {
         guard loaded != nil else { return }
+        stop()
+        sourceSong = nil
         loaded = nil
+        throughNotice = nil
         endFollowing()
         unavailable = PlaybackScore.Unavailable.empty.rawValue
         onsets = []
@@ -129,7 +146,7 @@ final class PracticePlayback {
         if case .failure(let reason) = PlaybackScore.read(systems: [], tuning: song.tuning, capo: song.capo),
            reason != .alignment { return .failure(reason) }
         if score.hasUnalignedTab { return .failure(.alignment) }
-        return PlaybackScore.read(systems: score.playbackSystems, tuning: song.tuning, capo: song.capo)
+        return PlaybackScore.read(systems: score.playbackSystems, tuning: song.tuning, capo: song.capo, includeRests: true)
     }
 
     /// Works out when each drawn note sounds (in bars) and where each chord label sits.
@@ -157,12 +174,31 @@ final class PracticePlayback {
         isPlaying ? stop() : play()
     }
 
-    func play() {
-        guard canPlay, !isPlaying else { return }
+    func play(through: Bool = false) {
+        guard canPlay, !isPlaying, let song = sourceSong else { return }
+        restoreSection()
+        throughNotice = nil
+        if through {
+            var events: [PlaybackScore.Event] = [], bars: [PlaybackScore.Bar] = []
+            for index in song.currentSectionIndex..<song.sections.count {
+                let section = preparedSection(for: song, index: index)
+                guard case .success(let audio) = section.audio else {
+                    throughNotice = "Playback ends before “" + song.sections[index].name + "”. Its tab has no supported timing."
+                    break
+                }
+                let offset = bars.count
+                passage.append(Passage(index: index, firstBar: offset, notation: section.score, audio: audio))
+                events += audio.events.map { .init(at: $0.at + Double(offset), notes: $0.notes) }
+                bars += audio.bars
+            }
+            guard let first = passage.first else { return }
+            playingSection = first.index
+            player.load(PlaybackScore(events: events, bars: bars), beats: meter.beats, unit: meter.unit)
+        }
         stoppedByUser = false
         downbeats = 0
-        player.play()
-        guard player.isPlaying else { return }
+        player.play(repeatRange: through ? false : nil)
+        guard player.isPlaying else { restoreSection(); return }
         updateIdleTimer()
         follow()
     }
@@ -170,7 +206,16 @@ final class PracticePlayback {
     func stop() {
         stoppedByUser = true
         player.stop()
+        restoreSection()
         endFollowing()
+    }
+
+    private func restoreSection() {
+        guard let first = passage.first else { return }
+        passage.removeAll()
+        playingSection = nil
+        mapNotes(first.notation, first.audio)
+        player.load(first.audio, beats: meter.beats, unit: meter.unit)
     }
 
     func setLooping(_ value: Bool) { player.setLooping(value) }
@@ -211,8 +256,10 @@ final class PracticePlayback {
         guard let bars = player.score?.bars, !bars.isEmpty, let progress = player.position else { return nil }
         let bar = bars[min(bars.count - 1, Int(progress))]
         let within = progress - progress.rounded(.down)
-        return Cursor(progress: progress, system: bar.system, x: min(1, bar.from + within * bar.length),
-                      elapsed: player.elapsed, barSeconds: barSeconds, barCount: bars.count)
+        let part = passage.last { Double($0.firstBar) <= progress }
+        let local = progress - Double(part?.firstBar ?? 0)
+        return Cursor(progress: local, system: bar.system, x: min(1, bar.from + within * bar.length),
+                      elapsed: part == nil ? player.elapsed : local * barSeconds, barSeconds: barSeconds, barCount: part?.audio.bars.count ?? bars.count)
     }
 
     /// The sampler's 24 spectrum bands, read at most once per pattern frame so several views
@@ -270,9 +317,15 @@ final class PracticePlayback {
     private func track() -> Bool {
         guard player.isPlaying, let cursor = cursor() else {
             let finished = !stoppedByUser
+            restoreSection()
             endFollowing()
             if finished { Haptics.shared.stepTick(intensity: 0.3) }
             return false
+        }
+        if let position = player.position, let part = passage.last(where: { Double($0.firstBar) <= position }), part.index != playingSection {
+            mapNotes(part.notation, part.audio)
+            playingSection = part.index
+            soundingChord = nil
         }
         if activeSystem != cursor.system { activeSystem = cursor.system }
         if let mark = chordMarks[safe: cursor.system]?.last(where: { $0.at <= cursor.x + 0.001 }), mark.name != soundingChord {

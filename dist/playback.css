@@ -78,3 +78,6 @@
 .audio-tempo-dialog label { display: grid; gap: .5rem; }
 .audio-tempo-dialog input { font: inherit; padding: .45rem; }
 .audio-tempo-dialog form > div { display: flex; justify-content: flex-end; gap: .75rem; margin-top: 1rem; }
+.fr-audio-controls .fr-audio-through { padding-inline:.8rem; border:1px solid var(--border); }
+.fr-audio-through[hidden] { display:none; }
+.fr-audio-controls .fr-audio-options { margin-left:auto; }

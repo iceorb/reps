@@ -52,8 +52,8 @@ struct StatsTests {
 struct TabTests {
     @Test func starterSeedsParseIntoSystems() {
         let seeds = StarterCatalog.seeds()
-        #expect(seeds.map(\.id) == ["greensleeves", "ode-to-joy", "ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
-                                    "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers", "about-you-the-1975", "first-position"])
+        #expect(seeds.map(\.id) == ["ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
+                                    "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers", "about-you-the-1975", "first-position", "moving-voices"])
         for song in seeds {
             for section in song.sections {
                 let score = TabReader.score(section.text)
@@ -75,7 +75,7 @@ struct TabTests {
         edited.sections = [TabSection(name: "Mine", text: "e|--0--|")]
         let moved = StarterCatalog.reviseArrangement(edited)
         #expect(moved.arrangementRevision == 5 && moved.bpm == 60 && moved.sections == edited.sections)
-        let hand = try #require(StarterCatalog.seeds().first { $0.id == "greensleeves" })
+        let hand = try #require(StarterCatalog.initialSongs().first { $0.id == "greensleeves" })
         #expect(StarterCatalog.reviseArrangement(hand) == hand)
     }
 
@@ -94,7 +94,7 @@ struct TabTests {
     }
 
     @Test func systemLayout() {
-        let lines = StarterCatalog.seeds()[0].sections[0].text.components(separatedBy: "\n")
+        let lines = StarterCatalog.initialSongs()[0].sections[0].text.components(separatedBy: "\n")
         #expect(lines[0].trimmingCharacters(in: .whitespaces).hasPrefix("Am"))
         #expect(lines[1] == "e|--------------------|--------------------|")
         #expect(lines[5] == "A|-0------------------|-3------------------|")
@@ -106,8 +106,9 @@ struct TabTests {
         #expect(sections[1].text == "la la\n[Am]\nmore")
     }
 
-    @Test func chordDiagrams() {
-        let score = TabReader.score(StarterCatalog.seeds()[4].sections[1].text)
+    @Test func chordDiagrams() throws {
+        let song = try #require(StarterCatalog.seeds().first { $0.id == "watchtower-jimi-hendrix" })
+        let score = TabReader.score(song.sections[1].text)
         #expect(Fingerings.diagrams(for: score, tuning: "Standard").map(\.name) == ["Am", "G", "F"])
         #expect(Fingerings.diagram("Eb")?.baseFret == 6)
         #expect(Fingerings.diagrams(for: score, tuning: "Drop D").isEmpty)

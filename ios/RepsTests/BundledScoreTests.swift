@@ -8,15 +8,16 @@ struct BundledScoreTests {
     @Test func previousLibraryAddsNewScoresOnce() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let seeds = StarterCatalog.seeds()
-        let old = LibraryStore(directory: folder, seeds: seeds.filter { ($0.catalogVersion ?? 1) < 3 })
+        let old = LibraryStore(directory: folder, seeds: StarterCatalog.initialSongs())
         old.updateSong("hey-jude-the-beatles") { $0.notes = "My practice notes" }
-        old.deleteSong(id: "greensleeves")
+        old.updateSong("greensleeves") { $0.lastSection = 1 }
+        old.updateSong("ode-to-joy") { $0.notes = "My personal arrangement" }
 
         let upgraded = LibraryStore(directory: folder)
         #expect(upgraded.song(id: "hey-jude-the-beatles")?.notes == "My practice notes")
         #expect(upgraded.song(id: "greensleeves") == nil)
-        for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6), ("about-you-the-1975", 2), (DailyDrill.songID, 8)] {
+        #expect(upgraded.song(id: "ode-to-joy")?.notes == "My personal arrangement")
+        for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6), ("about-you-the-1975", 2), (DailyDrill.songID, 8), ("moving-voices", 5)] {
             let song = try #require(upgraded.song(id: id))
             let url = try #require(StarterCatalog.referencePDF(for: song))
             #expect(PDFDocument(url: url)?.pageCount == pages)

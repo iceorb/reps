@@ -41,6 +41,12 @@ window.FretArtwork = Object.freeze({
     "artist": "The Backseat Lovers",
     "url": "https://music.apple.com/us/album/kilby-girl/1517139758?i=1517139762"
   },
+  "moving-voices": {
+    "src": "assets/covers/moving-voices.webp",
+    "album": "Moving Voices",
+    "artist": "Reps Guitar Studies",
+    "url": "assets/tabs/moving-voices.pdf"
+  },
   "first-position": {
     "src": "assets/covers/first-position.webp",
     "album": "First Position",

@@ -2,14 +2,15 @@
   'use strict';
   const songID = 'first-position', seconds = 360;
   const phases = ['Find the notes', 'Work on the movement', 'Try from memory', 'Play the phrase'];
-  let catalog;
+  const books = new Map([[songID, 'daily-drills'], ['moving-voices', 'moving-voices-lessons']]);
+  const catalogs = new Map();
 
-  function progress(sessions, level, count) {
+  function progress(sessions, level, count, courseID = songID) {
     const passed = new Set();
     let latest;
     for (const s of sessions) {
       const i = s.drill?.level;
-      if (s.songId !== songID || s.seconds < seconds || !Number.isInteger(i) || i < 0 || i >= count) continue;
+      if (s.songId !== courseID || s.seconds < seconds || !Number.isInteger(i) || i < 0 || i >= count) continue;
       if (s.drill.steady === true) passed.add(i);
       if (i === level && (!latest || Date.parse(s.endedAt) > Date.parse(latest.endedAt) ||
           (s.endedAt === latest.endedAt && s.id > latest.id))) latest = s;
@@ -22,13 +23,13 @@
       '<div class="drill-stage" hidden><progress max="360" aria-label="Lesson progress"></progress><strong></strong></div>' +
       '<p class="drill-cue" aria-live="polite"></p><div class="drill-actions"><button class="pt-start" type="button"></button>' +
       '<button class="pt-finish" type="button" hidden></button></div><div class="drill-links"><button type="button" data-lesson="tab">Open lesson tab</button>' +
-      '<button type="button" data-lesson="audio">Hear example</button><button type="button" data-lesson="next" hidden></button></div>' +
+      '<button type="button" data-lesson="next" hidden></button></div>' +
       '<label class="drill-placement">Choose lesson<select></select></label><small class="drill-detail"></small> <a class="drill-source" target="_blank" rel="noopener"></a>';
     const find = s => panel.querySelector(s);
     const main = find('.pt-start'), secondary = find('.pt-finish'), picker = find('select'), nextButton = find('[data-lesson="next"]');
     const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
     let levels, timer, elapsed = 0, index = -1, latest, next, saving = false, alive = true;
-    const active = () => timer?.songId === songID && !!timer.drill;
+    const active = () => timer?.songId === song.id && !!timer.drill;
     const selected = () => song.sections[song.lastSection || 0]?.name;
     function draw() {
       if (!levels || !alive) return;
@@ -36,7 +37,7 @@
       const lesson = levels[index];
       panel.hidden = !lesson;
       if (!lesson) return;
-      const plan = progress(getSessions(), index, levels.length);
+      const plan = progress(getSessions(), index, levels.length, song.id);
       latest = plan.latest;
       const grade = !active() && latest && typeof latest.drill.steady !== 'boolean';
       const available = levels.filter(l => song.sections.some(s => s.name === l.title));
@@ -48,7 +49,7 @@
       put(find('.drill-detail'), plan.passed.size + ' of ' + levels.length + ' complete');
       const source = find('.drill-source');
       put(source, 'Read Carcassi · p. ' + lesson.sourcePage);
-      source.href = 'assets/tabs/first-position.pdf#page=' + lesson.bookletPage;
+      source.href = 'assets/tabs/' + song.id + '.pdf#page=' + lesson.bookletPage;
       find('.drill-stage').hidden = !active();
       picker.parentElement.hidden = active();
       picker.value = lesson.title;
@@ -70,9 +71,6 @@
         put(main, grade ? 'Played it cleanly' : timer ? 'Practice timer in use' : 'Start 6-minute lesson');
         put(secondary, 'Keep practicing');
       }
-      const audition = find('[data-lesson="audio"]');
-      audition.hidden = selected() !== lesson.title;
-      put(audition, TabPlayback.isPlaying() ? 'Stop example' : 'Hear example');
     }
     async function check(steady) {
       if (saving || !latest) return;
@@ -90,11 +88,11 @@
     picker.onchange = () => select(picker.value);
     nextButton.onclick = () => { if (next) select(next.title); };
     find('[data-lesson="tab"]').onclick = () => { select(levels[index].title); openTab(); };
-    find('[data-lesson="audio"]').onclick = () => TabPlayback.toggle();
-    catalog ??= fetch('assets/daily-drills.json').then(r => {
+    const catalog = catalogs.get(song.id) ?? fetch('assets/' + books.get(song.id) + '.json').then(r => {
       if (!r.ok) throw new Error('Course unavailable');
       return r.json();
-    }).catch(e => { catalog = undefined; throw e; });
+    }).catch(e => { catalogs.delete(song.id); throw e; });
+    catalogs.set(song.id, catalog);
     catalog.then(value => {
       if (!alive) return;
       levels = value;
@@ -110,5 +108,5 @@
       destroy() { alive = false; }
     };
   }
-  window.DailyDrills = {mount, progress, seconds, songID};
+  window.DailyDrills = {mount, progress, seconds, songID, isCourse: id => books.has(id)};
 })();

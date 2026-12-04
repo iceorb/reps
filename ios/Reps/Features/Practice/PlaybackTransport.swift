@@ -4,6 +4,7 @@ import SwiftUI
 /// the guitar, then play/stop, loop and speed. Shows the web's reason text when the section
 /// cannot be played.
 struct PlaybackTransport: View {
+    let song: Song
     @Environment(PracticePlayback.self) private var playback
 
     private typealias M = PracticeMetrics.Transport
@@ -26,19 +27,17 @@ struct PlaybackTransport: View {
                             .strokeBorder(Theme.border, lineWidth: Theme.Stroke.hairline))
                         .padding(.top, M.stripTop)
                         .padding(.bottom, M.stripBottom)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Theme.Spacing.s + 2) {
-                            PlayButton()
-                            Spacer(minLength: Theme.Spacing.s)
-                            HStack(spacing: M.optionGap) { options }.fixedSize()
+                    HStack(spacing: Theme.Spacing.m) {
+                        PlayButton(song: song)
+                        if song.currentSectionIndex + 1 < song.sections.count && !playback.isPlaying {
+                            PlayThroughButton(song: song)
                         }
-                        VStack(alignment: .leading, spacing: 0) {
-                            PlayButton()
-                            FlowLayout(spacing: M.optionGap, lineSpacing: 0) { options }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Spacer(minLength: 0)
                     }
-                    .frame(minHeight: M.rowHeight)
+                    FlowLayout(spacing: M.optionGap, lineSpacing: 0) { options }
+                    if let notice = playback.throughNotice {
+                        Text(notice).repsText(.caption).foregroundStyle(Theme.muted)
+                    }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Section playback")
@@ -49,7 +48,7 @@ struct PlaybackTransport: View {
     }
 
     @ViewBuilder private var options: some View {
-        LoopButton()
+        LoopButton().disabled(playback.playingSection != nil)
         SpeedMenu()
         Menu {
             Picker("Guitar tone", selection: Binding(get: { playback.tone }, set: {
@@ -85,6 +84,8 @@ struct PlaybackPattern: View {
 /// Play / stop: the light disc from the web with the glyph morphing between states and a ring
 /// that breathes out on every downbeat.
 struct PlayButton: View {
+    let song: Song
+    @Environment(LibraryStore.self) private var store
     var showsLabel = true
     var discSize: CGFloat = PracticeMetrics.Transport.disc
     var iconSize: CGFloat = PracticeMetrics.Transport.discIcon
@@ -92,7 +93,13 @@ struct PlayButton: View {
 
     var body: some View {
         let isPlaying = playback.isPlaying
-        Button { playback.toggle() } label: {
+        Button {
+            if playback.isPlaying { playback.stop() }
+            else {
+                playback.configure(song: song, tempo: store.prefs.tempo(for: song))
+                playback.play()
+            }
+        } label: {
             HStack(spacing: Theme.Spacing.s + 2) {
                 PlayDisc(isPlaying: isPlaying, size: discSize, iconSize: iconSize, pulse: playback.downbeats)
                 if showsLabel {
@@ -108,8 +115,30 @@ struct PlayButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.reps(.bare, haptic: .toggle))
-        .disabled(!playback.canPlay)
         .accessibilityLabel(isPlaying ? "Stop playback" : "Play section")
+    }
+}
+
+struct PlayThroughButton: View {
+    let song: Song
+    @Environment(LibraryStore.self) private var store
+    var compact = false
+    @Environment(PracticePlayback.self) private var playback
+
+    var body: some View {
+        Button {
+            playback.configure(song: song, tempo: store.prefs.tempo(for: song))
+            playback.play(through: true)
+        } label: {
+            HStack(spacing: Theme.Spacing.s) {
+                Image(systemName: "play.rectangle.on.rectangle")
+                if !compact { Text("Play through").repsText(.button) }
+            }
+            .frame(minWidth: Theme.Size.minTouch, minHeight: Theme.Size.minTouch)
+        }
+        .buttonStyle(.repsPlain)
+        .accessibilityLabel("Play through")
+        .accessibilityHint("Play from this section through the following sections.")
     }
 }
 

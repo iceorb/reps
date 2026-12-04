@@ -299,11 +299,11 @@ struct SyncFolderTests {
         }
 
         // Both devices already have data before either syncs.
-        a.store.updateSong("greensleeves") { $0.notes = "slow down bar 9" }
+        a.store.updateSong("seasons-wave-to-earth") { $0.notes = "slow down bar 9" }
         let riff = a.store.importText(title: "Riff", artist: nil, text: "e|--0-3-5--|")
         let scan = try #require(a.store.importPDF(title: "Etude", artist: "Sor", data: pdfBytes, fileName: "Etude No 1.pdf"))
         a.store.recordSession(session("a1", ended: Date().addingTimeInterval(-86_400)))
-        b.store.updateSong("ode-to-joy") { $0.bpm = 72 }
+        b.store.updateSong("kilby-girl-the-backseat-lovers") { $0.bpm = 72 }
         b.store.deleteSong(id: "hey-jude-the-beatles")
         let chart = try #require(b.store.importPDF(title: "Chart", artist: nil, data: pdfBytes + Data("b".utf8), fileName: nil))
         b.store.recordSession(session("b1", minutes: 20))
@@ -311,16 +311,16 @@ struct SyncFolderTests {
         try await passes(4)
 
         // Then they keep editing between passes: the same song, deletes, tempos, sessions.
-        a.store.updateSong("ode-to-joy") { $0.notes = "from A" }
+        a.store.updateSong("kilby-girl-the-backseat-lovers") { $0.notes = "from A" }
         a.store.deleteSong(id: "watchtower-jimi-hendrix")
-        a.store.prefs.tempos["greensleeves"] = 66
+        a.store.prefs.tempos["seasons-wave-to-earth"] = 66
         a.store.deleteSession(id: "a1")
         try await passes(3)
-        b.store.updateSong("ode-to-joy") { $0.notes = "from B, later" }
+        b.store.updateSong("kilby-girl-the-backseat-lovers") { $0.notes = "from B, later" }
         b.store.updateSong(riff.id) { $0.title = "Riff in E" }
         b.store.deleteSong(id: chart.id)
         b.store.recordSession(session("b2", minutes: 5, at: Date()))
-        b.store.prefs.tempos["greensleeves"] = 70
+        b.store.prefs.tempos["seasons-wave-to-earth"] = 70
         try await passes(5)
         try await a.pass()
         try await b.pass()
@@ -328,14 +328,14 @@ struct SyncFolderTests {
 
         try await expectConverged(a, b)
         for store in [a.store, b.store] {
-            #expect(store.song(id: "greensleeves")?.notes == "slow down bar 9")
-            #expect(store.song(id: "ode-to-joy")?.notes == "from B, later")
+            #expect(store.song(id: "seasons-wave-to-earth")?.notes == "slow down bar 9")
+            #expect(store.song(id: "kilby-girl-the-backseat-lovers")?.notes == "from B, later")
             #expect(store.song(id: "hey-jude-the-beatles") == nil && store.song(id: "watchtower-jimi-hendrix") == nil)
             #expect(store.song(id: chart.id) == nil)
             #expect(store.song(id: riff.id)?.title == "Riff in E")
             #expect(store.sessions.map(\.id).sorted() == ["b1", "b2"])
             #expect(store.prefs.dailyGoalMinutes == 45)
-            #expect(store.prefs.tempos["greensleeves"] == 70)
+            #expect(store.prefs.tempos["seasons-wave-to-earth"] == 70)
         }
         #expect(b.pdf(scan.id) == pdfBytes)
         // The folder holds a readable copy of the kept PDF and nothing for the deleted one.

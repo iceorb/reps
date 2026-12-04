@@ -105,7 +105,7 @@ struct ContinuousSongSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let index = song.currentSectionIndex
+        let index = playback.playingSection ?? song.currentSectionIndex
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.Spacing.xl) {
@@ -149,38 +149,27 @@ struct ContinuousSongSheet: View {
 
     private func section(_ index: Int) -> some View {
         let prepared = playback.preparedSection(for: song, index: index)
-        let selected = song.currentSectionIndex == index
-        let playing = selected && playback.isPlaying
+        let selected = (playback.playingSection ?? song.currentSectionIndex) == index
         let name = song.sections[index].name
         return VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             if index > 0 { PracticeRule() }
-            HStack(alignment: .center, spacing: Theme.Spacing.m) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text(SheetCaption.counter(index, of: song.sections.count))
-                        .repsText(.eyebrow).foregroundStyle(Theme.muted)
-                    Text(name).repsText(expanded ? .pageTitle : .title)
-                        .foregroundStyle(Theme.inkBright).accessibilityAddTraits(.isHeader)
-                }
-                Spacer(minLength: 0)
-                if case .success = prepared.audio {
-                    Button {
-                        if selected {
-                            playback.toggle()
-                        } else if let target = store.updateSong(song.id, { $0.lastSection = index }) {
-                            playback.configure(song: target, tempo: store.prefs.tempo(for: target))
-                            playback.play()
-                        }
-                    } label: {
-                        Image(systemName: playing ? "stop.fill" : "play.fill")
-                            .font(.body.weight(.semibold))
-                            .frame(width: Theme.Size.minTouch, height: Theme.Size.minTouch)
-                            .foregroundStyle(selected ? Theme.onPrimary : Theme.inkBright)
-                            .background(selected ? Theme.inkBright : Theme.track, in: Circle())
+            Button {
+                playback.stop()
+                _ = store.updateSong(song.id) { $0.lastSection = index }
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text(SheetCaption.counter(index, of: song.sections.count)).repsText(.eyebrow).foregroundStyle(Theme.muted)
+                        Text(name).repsText(expanded ? .pageTitle : .title).foregroundStyle(Theme.inkBright)
                     }
-                    .buttonStyle(.repsBare)
-                    .accessibilityLabel(playing ? "Stop \(name)" : "Play \(name)")
+                    Spacer()
+                    if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.muted) }
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.repsBare)
+            .accessibilityLabel("Select " + name)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             SectionNotation(song: song, sectionIndex: index, score: prepared.score, inkSection: $inkSection, style: expanded ? .body : .footnote, zoom: zoom)
         }
     }

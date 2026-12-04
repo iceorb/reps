@@ -141,7 +141,10 @@
 .score-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .score-section-heading small { font-size: .67rem; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; font-weight: 650; }
 .score-section-heading h3 { font-size: 1.25rem; color: var(--ink); margin: .2rem 0 0; overflow-wrap: anywhere; }
-.section-audition { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--panel); color: var(--ink); border: 1px solid var(--border); }
-.score-section[data-selected] .section-audition { background: var(--ink); color: var(--panel); }
-.section-audition:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.select-section { display:grid; gap:.25rem; width:100%; min-height:44px; color:inherit; font:inherit; text-align:left; padding:0; border:0; background:none; cursor:pointer; }
+.score-section-heading h3 { width:100%; }
+.select-section[aria-pressed="true"] small::after { content:"  ✓"; }
+.select-section:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 .transport-section-title { color: var(--muted); font-size: .78rem; margin: .5rem 0 .25rem; }
+
+.course-record .fr-tab-original { white-space:pre-wrap; overflow-wrap:anywhere; font-family:inherit; line-height:1.45; }

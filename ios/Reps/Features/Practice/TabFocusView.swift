@@ -66,9 +66,10 @@ private struct FocusContent: View {
     }
 
     private func step(_ delta: Int) {
-        let current = song.currentSectionIndex
+        let current = playback.playingSection ?? song.currentSectionIndex
         let target = current + delta
         guard song.sections.indices.contains(target) else { return }
+        playback.stop()
         _ = store.updateSong(song.id) { $0.lastSection = target }
     }
 }
@@ -87,12 +88,15 @@ private struct FocusBar: View {
         GlassEffectContainer(spacing: M.barGap) {
             HStack(spacing: M.barGap) {
                 if song.kind == .text, playback.canPlay {
-                    PlayButton(showsLabel: false, discSize: M.barHeight - Theme.Spacing.m, iconSize: M.playIcon)
+                    PlayButton(song: song, showsLabel: false, discSize: M.barHeight - Theme.Spacing.m, iconSize: M.playIcon)
                         .frame(width: M.barHeight, height: M.barHeight)
                         .glassEffect(.regular, in: Circle())
                 }
+                if playback.canPlay && song.currentSectionIndex + 1 < song.sections.count && !playback.isPlaying {
+                    PlayThroughButton(song: song, compact: true)
+                }
                 if song.sections.count > 1 {
-                    SectionStepper(index: song.currentSectionIndex, count: song.sections.count, step: step)
+                    SectionStepper(index: playback.playingSection ?? song.currentSectionIndex, count: song.sections.count, step: step)
                         .padding(.horizontal, Theme.Spacing.s)
                         .frame(height: M.barHeight)
                         .glassEffect(.regular, in: Capsule())

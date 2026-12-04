@@ -24,6 +24,7 @@ final class TabPlayer {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     private struct Transport {
+        var generation = UUID()
         var running = false
         var tone: GuitarTone = .acoustic
         var tempo: Double = 90
@@ -124,19 +125,21 @@ final class TabPlayer {
         isPlaying ? stop() : play()
     }
 
-    func play() {
-        guard !isPlaying, let score, !score.events.isEmpty else { return }
+    func play(repeatRange: Bool? = nil) {
+        guard !isPlaying, let score, !score.bars.isEmpty else { return }
         do {
             try AudioHub.shared.start()
         } catch {
             onFailure?()
             return
         }
+        let generation = UUID()
         let start = sampler.clock + Int64(0.045 * sampler.sampleRate)
         lock.withLock {
+            transport.generation = generation
             transport.next = 0
             transport.cycle = 0
-            transport.lastCycle = isLooping ? .max : 0
+            transport.lastCycle = (repeatRange ?? isLooping) ? .max : 0
             transport.originBar = 0
             transport.originFrame = start
             transport.firstFrame = start
@@ -146,7 +149,7 @@ final class TabPlayer {
         isPlaying = true
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now(), repeating: .milliseconds(25), leeway: .milliseconds(2))
-        timer.setEventHandler { [weak self] in self?.schedule() }
+        timer.setEventHandler { [weak self] in self?.schedule(score, generation: generation) }
         timer.resume()
         self.timer = timer
     }
@@ -165,14 +168,13 @@ final class TabPlayer {
         AudioHub.shared.releaseWhenIdle()
     }
 
-    private func schedule() {
-        guard let score else { return }
+    private func schedule(_ score: PlaybackScore, generation: UUID) {
         let now = sampler.clock
         let rate = sampler.sampleRate
         var ended = false
         var strums: [(Double, Int, Bool)] = []
         lock.withLock {
-            guard transport.running else { return }
+            guard transport.running, transport.generation == generation else { return }
             let progress = transport.originBar + Double(now - transport.originFrame) / rate / transport.barSeconds
             let duration = transport.barDuration
             if duration != transport.barSeconds {
@@ -185,7 +187,7 @@ final class TabPlayer {
                 ended = true
                 return
             }
-            while transport.cycle <= transport.lastCycle {
+            while !score.events.isEmpty && transport.cycle <= transport.lastCycle {
                 let event = score.events[transport.next]
                 let eventBar = Double(transport.cycle * bars) + event.at
                 let frame = transport.originFrame + Int64((eventBar - transport.originBar) * duration * rate)
@@ -213,12 +215,15 @@ final class TabPlayer {
         }
         for (delay, count, downbeat) in strums {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.isPlaying else { return }
+                guard let self, self.isPlaying, self.lock.withLock({ self.transport.generation == generation }) else { return }
                 self.onStrum?(count, downbeat)
             }
         }
         if ended {
-            DispatchQueue.main.async { [weak self] in self?.finish(decay: 0.08) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.lock.withLock({ self.transport.generation == generation }) else { return }
+                self.finish(decay: 0.08)
+            }
         }
     }
 }

@@ -27,7 +27,7 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
     static let capoRange = 0...18
     static let meters = ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8"]
     /// Songs pinned until the user sets `pinned` explicitly (web `pinned()` fallback).
-    static let defaultPinnedIDs: Set<String> = ["ive-seen-it-olivia-dean", "greensleeves"]
+    static let defaultPinnedIDs: Set<String> = ["ive-seen-it-olivia-dean"]
 
     var id: String
     var title: String
@@ -123,7 +123,7 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
     var artworkKey: String { id }
     var artwork: Artwork? { Artwork.catalog[artworkKey] }
     /// The known recording on Spotify, or a Spotify search for the title and artist.
-    var spotifyURL: URL? { id == DailyDrill.songID ? nil : artwork?.url ?? Artwork.spotifySearch(title: title, artist: artist) }
+    var spotifyURL: URL? { DailyDrill.isCourse(id) ? nil : artwork?.url ?? Artwork.spotifySearch(title: title, artist: artist) }
     var artistLine: String { (artist?.isEmpty == false ? artist : nil) ?? "Personal tab" }
     var currentSectionIndex: Int { max(0, min(sections.count - 1, lastSection ?? 0)) }
     var isStandardTuning: Bool { Fingerings.isStandardTuning(tuning) }

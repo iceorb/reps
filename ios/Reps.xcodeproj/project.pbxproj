@@ -10,8 +10,10 @@
 		7E0000000000000000000063 /* hey-jude.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000062 /* hey-jude.txt */; };
 		7E0000000000000000000069 /* seasons.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000068 /* seasons.txt */; };
 		7E0000000000000000000099 /* first-position.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000098 /* first-position.txt */; };
+		7E00000000000000000000A2 /* moving-voices.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000A1 /* moving-voices.txt */; };
 		7E000000000000000000006B /* seasons.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E000000000000000000006A /* seasons.pdf */; };
 		7E000000000000000000009B /* first-position.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E000000000000000000009A /* first-position.pdf */; };
+		7E00000000000000000000A4 /* moving-voices.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000A3 /* moving-voices.pdf */; };
 		7E000000000000000000006D /* kilby-girl.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E000000000000000000006C /* kilby-girl.txt */; };
 		7E0000000000000000000083 /* kilby-girl-v1.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000082 /* kilby-girl-v1.txt */; };
 		7E0000000000000000000075 /* performance-video.html in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000074 /* performance-video.html */; };
@@ -22,6 +24,7 @@
 		7E0000000000000000000079 /* arrangement-ratings.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000078 /* arrangement-ratings.json */; };
 		7E0000000000000000000071 /* bundled-songs.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000070 /* bundled-songs.json */; };
 		7E0000000000000000000091 /* daily-drills.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000090 /* daily-drills.json */; };
+		7E00000000000000000000A6 /* moving-voices-lessons.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000A5 /* moving-voices-lessons.json */; };
 		7E0000000000000000000065 /* hey-jude.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000064 /* hey-jude.pdf */; };
 		7E0000000000000000000061 /* ive-seen-it.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000060 /* ive-seen-it.txt */; };
 		7E0000000000000000000085 /* ive-seen-it-v4.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000084 /* ive-seen-it-v4.txt */; };
@@ -65,8 +68,10 @@
 		7E0000000000000000000062 /* hey-jude.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/hey-jude.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000068 /* seasons.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/seasons.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000098 /* first-position.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/first-position.txt"; sourceTree = SOURCE_ROOT; };
+		7E00000000000000000000A1 /* moving-voices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/moving-voices.txt"; sourceTree = SOURCE_ROOT; };
 		7E000000000000000000006A /* seasons.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/seasons.pdf"; sourceTree = SOURCE_ROOT; };
 		7E000000000000000000009A /* first-position.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/first-position.pdf"; sourceTree = SOURCE_ROOT; };
+		7E00000000000000000000A3 /* moving-voices.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/moving-voices.pdf"; sourceTree = SOURCE_ROOT; };
 		7E000000000000000000006C /* kilby-girl.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/kilby-girl.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000082 /* kilby-girl-v1.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/kilby-girl-v1.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000074 /* performance-video.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "../dist/performance-video.html"; sourceTree = SOURCE_ROOT; };
@@ -77,6 +82,7 @@
 		7E0000000000000000000078 /* arrangement-ratings.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/tabs/arrangement-ratings.json"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000070 /* bundled-songs.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/tabs/bundled-songs.json"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000090 /* daily-drills.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/daily-drills.json"; sourceTree = SOURCE_ROOT; };
+		7E00000000000000000000A5 /* moving-voices-lessons.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/moving-voices-lessons.json"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000064 /* hey-jude.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/hey-jude.pdf"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000060 /* ive-seen-it.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/ive-seen-it.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000084 /* ive-seen-it-v4.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/ive-seen-it-v4.txt"; sourceTree = SOURCE_ROOT; };
@@ -147,8 +153,10 @@
 				7E0000000000000000000062 /* hey-jude.txt */,
 				7E0000000000000000000068 /* seasons.txt */,
 				7E0000000000000000000098 /* first-position.txt */,
+				7E00000000000000000000A1 /* moving-voices.txt */,
 				7E000000000000000000006A /* seasons.pdf */,
 				7E000000000000000000009A /* first-position.pdf */,
+				7E00000000000000000000A3 /* moving-voices.pdf */,
 				7E000000000000000000006C /* kilby-girl.txt */,
 				7E0000000000000000000082 /* kilby-girl-v1.txt */,
 				7E0000000000000000000074 /* performance-video.html */,
@@ -159,6 +167,7 @@
 				7E0000000000000000000078 /* arrangement-ratings.json */,
 				7E0000000000000000000070 /* bundled-songs.json */,
 				7E0000000000000000000090 /* daily-drills.json */,
+				7E00000000000000000000A5 /* moving-voices-lessons.json */,
 				7E0000000000000000000064 /* hey-jude.pdf */,
 				7E0000000000000000000030 /* Reps-Info.plist */,
 				7E0000000000000000000031 /* Reps.entitlements */,
@@ -313,8 +322,10 @@
 				7E0000000000000000000063 /* hey-jude.txt in Resources */,
 				7E0000000000000000000069 /* seasons.txt in Resources */,
 				7E0000000000000000000099 /* first-position.txt in Resources */,
+				7E00000000000000000000A2 /* moving-voices.txt in Resources */,
 				7E000000000000000000006B /* seasons.pdf in Resources */,
 				7E000000000000000000009B /* first-position.pdf in Resources */,
+				7E00000000000000000000A4 /* moving-voices.pdf in Resources */,
 				7E000000000000000000006D /* kilby-girl.txt in Resources */,
 				7E0000000000000000000083 /* kilby-girl-v1.txt in Resources */,
 				7E0000000000000000000075 /* performance-video.html in Resources */,
@@ -325,6 +336,7 @@
 				7E0000000000000000000079 /* arrangement-ratings.json in Resources */,
 				7E0000000000000000000071 /* bundled-songs.json in Resources */,
 				7E0000000000000000000091 /* daily-drills.json in Resources */,
+				7E00000000000000000000A6 /* moving-voices-lessons.json in Resources */,
 				7E0000000000000000000065 /* hey-jude.pdf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -440,7 +452,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -473,7 +485,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -504,7 +516,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -522,7 +534,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -539,7 +551,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";
@@ -565,7 +577,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";

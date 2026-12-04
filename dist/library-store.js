@@ -66,6 +66,12 @@
               settings.put(true, "removed-scarborough-fair");
             }
           };
+          for (const id of window.TabReader.retiredIDs) {
+            const request = songs.get(id);
+            request.onsuccess = () => {
+              if (request.result && window.TabReader.isRetiredOriginal(request.result)) songs.delete(id);
+            };
+          }
           let latest = previous;
           seeds.forEach((song, index) => {
             const version = song.catalogVersion || 1;
@@ -224,7 +230,7 @@
     try { data = JSON.parse(await file.text()); } catch { throw invalid(); }
     if (!data || data.format !== "fretroom-backup" || data.version !== 1 ||
         !Array.isArray(data.songs) || !Array.isArray(data.sessions)) throw invalid();
-    const records = { songs: data.songs.map(decodeSong), sessions: data.sessions.map(decodeSession) };
+    const records = { songs: data.songs.map(decodeSong).filter(song => !window.TabReader.isRetiredOriginal(song)), sessions: data.sessions.map(decodeSession) };
     const exportTime = timestamp(data.exportedAt);
     return transaction(["songs", "sessions"], "readwrite", (tx, done) => {
       const counts = { songs: 0, sessions: 0 };

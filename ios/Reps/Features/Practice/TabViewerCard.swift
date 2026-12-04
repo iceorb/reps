@@ -14,7 +14,7 @@ struct TabViewerCard: View {
     private static let zoomSource = "tab-viewer"
 
     var body: some View {
-        let index = song.currentSectionIndex
+        let index = playback.playingSection ?? song.currentSectionIndex
         let score = playback.tabScore(for: song)
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
         Card(padding: EdgeInsets()) {
@@ -25,20 +25,22 @@ struct TabViewerCard: View {
                         .padding(.bottom, Theme.Spacing.l)
                 }
                 PracticeRule()
-                sheet(index: index)
                 if song.kind == .text {
-                    PracticeRule()
                     VStack(alignment: .leading, spacing: 0) {
                         if let section = song.sections[safe: index] {
-                            Text("Playback · " + section.name)
+                            Text((playback.playingSection != nil ? "Playing through · " : "Playback · ") + section.name)
                                 .repsText(.caption).foregroundStyle(Theme.muted)
                                 .padding(.top, Theme.Spacing.s)
                         }
-                        PlaybackTransport()
+                        PlaybackTransport(song: song)
                     }
                         .padding(.horizontal, M.sectionInsets.leading)
                         .padding(.vertical, Theme.Spacing.xs)
-                    let guide = ChordSheet(score: score, guide: StarterCatalog.chordGuide(for: song))
+                    PracticeRule()
+                }
+                sheet(index: index)
+                if song.kind == .text {
+                    let guide = ChordSheet(score: score, guide: StarterCatalog.chordGuide(for: song, section: index))
                     let chords = Fingerings.diagrams(for: guide?.chordNames ?? score.chordNames, tuning: song.tuning)
                     if !chords.isEmpty {
                         PracticeRule()
@@ -114,6 +116,7 @@ struct TabViewerCard: View {
     }
 
     private func select(_ offset: Int) {
+        playback.stop()
         if offset == song.currentSectionIndex { jumpRequest += 1 }
         else { _ = store.updateSong(song.id) { $0.lastSection = offset } }
     }

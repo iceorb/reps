@@ -27,6 +27,22 @@ struct DailyDrillTests {
         #expect(DailyDrill.Progress(sessions: sessions, level: 1).latest == nil)
     }
 
+    @Test func secondBookHasItsOwnProgressAndPlayableEighthNotes() throws {
+        let id = "moving-voices"
+        let song = try #require(StarterCatalog.seeds().first { $0.id == id })
+        let lessons = try #require(DailyDrill.books[id])
+        #expect(lessons.count == 8 && lessons.map(\.title) == song.sections.map(\.name))
+        for (i, section) in song.sections.enumerated() {
+            let score = try PlaybackScore.read(systems: TabReader.score(section.text).playbackSystems, tuning: song.tuning, capo: 0).get()
+            #expect(score.bars.count == (i == 7 ? 8 : 4))
+            #expect(score.events.contains { $0.at.truncatingRemainder(dividingBy: 0.25) == 0.125 })
+        }
+        let session = PracticeSession(songId: id, songTitle: song.title, startedAt: .distantPast,
+                                      endedAt: .now, seconds: 360, drill: DrillAttempt(level: 0, steady: true))
+        #expect(DailyDrill.Progress(sessions: [session], level: 0, courseID: id).passed == [0])
+        #expect(DailyDrill.Progress(sessions: [session], level: 0).passed.isEmpty)
+    }
+
     @Test func drillUsesTheSharedClockThroughPauseAndRelaunch() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

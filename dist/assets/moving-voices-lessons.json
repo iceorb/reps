@@ -1,0 +1,98 @@
+[
+  {
+    "title": "The alternating engine",
+    "unit": "Independent bass",
+    "sourcePage": 19,
+    "bookletPage": 2,
+    "pattern": "Eight plucks per bar. Count 1-and-2-and-3-and-4-and.",
+    "first": "Hold C. On the numbered beats alternate your thumb between A fret 3 and D fret 2. Put the upper notes between those beats.",
+    "fix": "Silence the upper notes for one pass. Keep the four thumb strokes evenly spaced, then bring back just the first offbeat.",
+    "recall": "Turn away and play C followed by Am. Name the two bass strings while your fingers keep the upper pattern.",
+    "apply": "Play all four bars. Move the ring finger for C to Am, then move the thumb to thick E for G and Em.",
+    "check": "Could you tap all four beats while hearing a separate high note between each pair?"
+  },
+  {
+    "title": "Two lines from one hand",
+    "unit": "Independent bass",
+    "sourcePage": 19,
+    "bookletPage": 2,
+    "pattern": "Pinch the bass and melody together on beat one. Answer on the last offbeat.",
+    "first": "Play just the highest note of each pinch. Sing that line as you add the bass back underneath it.",
+    "fix": "Loop the last offbeat into the next downbeat. Use ring on thin E while the thumb reaches the next bass.",
+    "recall": "Play the first two bars with the bass softer than the melody. Listen for the high note across the empty slots.",
+    "apply": "Bring in G and Em. Keep the melody clear even when its last note changes fret.",
+    "check": "Could you sing the top line back after playing the four bars?"
+  },
+  {
+    "title": "Melody between the clicks",
+    "unit": "Independent bass",
+    "sourcePage": 20,
+    "bookletPage": 3,
+    "pattern": "Enter with the melody on the and of two. Let it ring across beat three.",
+    "first": "Count all eight subdivisions. Touch the high string on the and after two, then let the thumb play beat three underneath.",
+    "fix": "Loop beats two and three only. Listen for D string, high melody, low bass in that order.",
+    "recall": "Mute the bass for one pass. Tap your foot and sing where the high melody enters, then restore the thumb.",
+    "apply": "Play through Am, C, G and Em. Keep the same rhythmic shape when the G puts F-sharp in the melody.",
+    "check": "Did every high entry arrive before beat three while the bass stayed on the click?"
+  },
+  {
+    "title": "Walk into the change",
+    "unit": "Moving harmony",
+    "sourcePage": 22,
+    "bookletPage": 4,
+    "pattern": "Connect the bass C–B–A. A passing bass note can belong between the two shapes.",
+    "first": "Play beat three of C, move the bass to B on beat four, then land on open A at the next downbeat.",
+    "fix": "Play only the bass notes on that join. Lift the index from B fret 1 for the open B on the last offbeat.",
+    "recall": "Try the Am to F join without the tab. Play low G before the F on D fret 3. Hear the bass change register.",
+    "apply": "Add the upper voices. Let each passing note last until the next bass attack as far as the fingering allows.",
+    "check": "Could you hear both bass connections without an extra beat for the chord change?"
+  },
+  {
+    "title": "Hold the small barre",
+    "unit": "Moving harmony",
+    "sourcePage": 20,
+    "bookletPage": 3,
+    "pattern": "Use one index finger across B and thin E at fret 1 for F.",
+    "first": "Prepare F with D fret 3, G fret 2 and a two-string barre at fret 1. Sound its eight slots, then move into D minor.",
+    "fix": "Keep the high F under your index as the other fingers move to Dm. Check D is open and B fret 3 rings.",
+    "recall": "Play C, F, Dm and C from memory using just the first pinch of each bar.",
+    "apply": "Restore the inner notes. Look ahead to the next shape while the pinched notes ring.",
+    "check": "Could you hear thin E fret 1 clearly in both F and Dm while the bass changed?"
+  },
+  {
+    "title": "Shift under a ringing bass",
+    "unit": "Moving harmony",
+    "sourcePage": 34,
+    "bookletPage": 5,
+    "pattern": "Use open A and D as pedal notes while the melody moves to fifth position.",
+    "first": "At fret 5, play the top three strings for Am. Reach thin E fret 7 with the ring finger, then shift down for C.",
+    "fix": "Practice the move into high Dm alone. Thumb plays open D. Set index at thin E 5, middle at B6 and ring at G7.",
+    "recall": "Look away for one bar and name the open bass before each position change.",
+    "apply": "Play the whole phrase. Shift on the release of the final high note so the next bass and melody land together.",
+    "check": "Did each arrival sound like a single pinch, with no slide or late melody note?"
+  },
+  {
+    "title": "Bring out the cadence",
+    "unit": "Phrasing",
+    "sourcePage": 34,
+    "bookletPage": 5,
+    "pattern": "Voice a four-bar Am–Dm–E7–Am cadence. Let the upper line lead the return home.",
+    "first": "Play the first chord of each bar. For E7, listen to G fret 1 against open E, then the D on B fret 3.",
+    "fix": "Loop E7 into Am. Hold the upper E freely while changing the lower fingers and keep the return bass on beat one.",
+    "recall": "Play the cadence from memory with the middle strings softer than the top.",
+    "apply": "Shape the full four bars. Grow through E7, then ease back on the final A minor pinch.",
+    "check": "Could a listener hear the tension build in E7 and release when Am returns?"
+  },
+  {
+    "title": "Moving Voices étude",
+    "unit": "Phrasing",
+    "sourcePage": 34,
+    "bookletPage": 5,
+    "pattern": "An eight-bar piece. Carry one pulse from the alternating bass into the high-register answer.",
+    "first": "Learn bars one to four as one phrase, then practice the four-bar answer. Keep the last beat of every bar in time.",
+    "fix": "Isolate the two joins that change texture. Work on the shift into high Dm and the return from high Am into E7.",
+    "recall": "Play one phrase from memory. Sing the highest note as you land each new bass, then try the other phrase.",
+    "apply": "Play all eight bars at one tempo. Raise it by four BPM only after two uninterrupted takes with a clear melody.",
+    "check": "Could you play the complete étude twice with steady bass, clean shifts and a shaped ending?"
+  }
+]

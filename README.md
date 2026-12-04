@@ -1,8 +1,8 @@
 # Reps
 
-Reps is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. The eight starter songs include “I’ve Seen It”, “Hey Jude”, “Seasons”, “Kilby Girl”, and “About You”. “About You” includes six fingerstyle excerpts from Oby Robiin’s tutorial with its on-screen tab and a backing video player. “Hey Jude”, “Seasons”, and “Kilby Girl” each have a playable guitar part, a beginner song sheet, and the original score PDF.
+Reps is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. The starter songs include “I’ve Seen It”, “Hey Jude”, “Seasons”, “Kilby Girl”, and “About You”. “About You” includes six fingerstyle excerpts from Oby Robiin’s tutorial with its on-screen tab and a backing video player. “Hey Jude”, “Seasons”, and “Kilby Girl” each have a playable guitar part, a beginner song sheet, and the original score PDF.
 
-The shelf also includes **First Position**, a twelve-lesson beginner guitar course. Open the record for a six-minute lesson, play the example, or read the corresponding scan from Carcassi’s guitar method. Each lesson saves its own progress.
+The shelf also includes **First Position**, a twelve-lesson beginner guitar course. Open the record for a six-minute lesson, play the example, or read the corresponding scan from Carcassi’s guitar method. Its sequel, **Moving Voices**, has eight intermediate fingerstyle studies. Each book saves its own progress.
 
 ## Practice journal
 
@@ -14,7 +14,7 @@ The CD shelf is the song selector in the library, practice room, pinned shortcut
 
 ## Practice
 
-Select a song in Song library and choose a section. Supported numeric text tabs offer sampled acoustic guitar playback, looping and three speeds. ASCII tabs approximate timing from note spacing. Chord diagrams show string positions and fretting fingers for supported chord labels. The metronome supports tap tempo and compound time. The practice timer logs completed sessions, including sessions you finish early. The song menu lets you change tuning, capo, tempo and time signature.
+Select a song in Song library and choose a section. Supported numeric text tabs offer sampled acoustic guitar playback at an adjustable BPM. Play section works on one section, and Play through carries the pulse into the following sections. ASCII tabs approximate timing from note spacing. Chord diagrams show string positions and fretting fingers for supported chord labels. The metronome supports tap tempo and compound time. The practice timer logs completed sessions, including sessions you finish early. The song menu lets you change tuning, capo, tempo and time signature.
 
 ## Storage
 
