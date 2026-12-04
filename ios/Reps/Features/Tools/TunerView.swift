@@ -3,6 +3,7 @@ import SwiftUI
 /// Full-screen tuner: an arc that shows how far the plucked string is from its note, the note
 /// itself, a strobe that stands still in tune, and the six strings to tick off.
 struct TunerView: View {
+    @State private var timerOwner = UUID()
     @State private var model: TunerModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -85,12 +86,14 @@ struct TunerView: View {
         }
         .onDisappear {
             model.engine.stop()
+            SmartPracticeTimer.shared.tuner(false, owner: timerOwner)
             KeepAwake.set(false, for: Self.holder)
             MusicPlayer.shared.resume(for: Self.holder)
         }
     }
 
     private func listen() async {
+        SmartPracticeTimer.shared.tuner(true, owner: timerOwner)
         #if DEBUG
         if let demo = DebugLaunch.string("RepsTuner"), demo != "live" {
             if demo == "locked" { model.lockedString = 1 }

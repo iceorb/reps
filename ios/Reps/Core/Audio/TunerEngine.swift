@@ -154,7 +154,7 @@ final class TunerEngine {
 }
 
 /// Buffers microphone audio and runs the detector off the main thread, one estimate per hop.
-private final class TunerAnalyzer: @unchecked Sendable {
+final class TunerAnalyzer: @unchecked Sendable {
     private static let hop = 1024
 
     private var detector: PitchDetector

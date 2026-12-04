@@ -176,6 +176,7 @@ enum StarterCatalog {
         let id: String
         let previousResource: String?
         let previousNotes: String?
+        let previousBPM: Int?
         let resource: String
         let title: String
         let artist: String
@@ -200,6 +201,7 @@ enum StarterCatalog {
         var previous = latest
         previous.sections = bundledSections(prior)
         previous.notes = entry.previousNotes ?? entry.notes
+        previous.bpm = entry.previousBPM ?? entry.bpm
         latest.arrangementRevision = 2
         return [previous, latest]
     }

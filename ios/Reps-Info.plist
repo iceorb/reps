@@ -36,7 +36,7 @@
 		<string>spotify</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>The tuner listens to your guitar to show whether each string is in tune. Nothing is recorded.</string>
+	<string>The tuner checks string pitch. Optional smart timing listens for guitar notes to count practice. Audio is processed on this device and never saved.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan a tab or sheet to add it to your library.</string>
 	<key>NSUbiquitousContainers</key>

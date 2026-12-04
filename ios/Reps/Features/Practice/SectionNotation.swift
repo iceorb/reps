@@ -44,10 +44,10 @@ struct SectionNotation: View {
                     Text("X = muted hit. Rest a finger lightly on the string, then strike it.")
                         .repsText(.caption).foregroundStyle(Theme.muted)
                 }
-                TabScoreView(score: tab, section: sectionIndex, selected: sectionIndex == (playback.playingSection ?? song.currentSectionIndex),
+                TabScoreView(score: tab, section: sectionIndex, selected: sectionIndex == (playback.soundingSection ?? song.currentSectionIndex),
                              zoom: zoom, annotationSong: song, inkTool: inkSection == sectionIndex ? inkTool : nil)
             }
-            if sectionIndex == (playback.playingSection ?? song.currentSectionIndex), let url = StarterCatalog.referencePDF(for: song) {
+            if sectionIndex == song.currentSectionIndex, let url = StarterCatalog.referencePDF(for: song) {
                 Button(referenceTitle, systemImage: "doc.richtext") { opensPDF = true }
                     .buttonStyle(.repsPlain)
                     .fullScreenCover(isPresented: $opensPDF) { TabDocumentViewer(url: url, title: song.title) }

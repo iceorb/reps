@@ -69,7 +69,9 @@ struct BackingVideoCard: View {
 
     private func openMovie(_ url: URL) throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        if !AudioHub.shared.practiceInputActive {
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        }
         try session.setActive(true)
         releaseMovie()
         scopedFile = ScopedMovieFile(url)

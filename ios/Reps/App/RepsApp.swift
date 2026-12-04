@@ -18,6 +18,7 @@ struct RepsApp: App {
         }
         _store = State(initialValue: store)
         _clock = State(initialValue: clock)
+        SmartPracticeTimer.shared.attach(store: store, clock: clock)
         let sync = SyncEngine(store: store)
         sync.start()
         _sync = State(initialValue: sync)

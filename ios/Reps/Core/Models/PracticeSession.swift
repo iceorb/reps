@@ -2,6 +2,7 @@ import Foundation
 
 enum SessionSource: String, Codable, Sendable {
     case timer
+    case smart
     case manual
 }
 
@@ -48,6 +49,7 @@ struct DevicePrefs: Codable, Equatable, Sendable {
     static let timerMinutesRange = 1...240
     static let practiceReminderMinuteRange = 0...1439
 
+    var lastGoalCelebrationDay: String?
     var dailyGoalMinutes: Int = 30
     /// Metronome tempo the user last set per song id.
     var tempos: [String: Int] = [:]
@@ -63,6 +65,7 @@ struct DevicePrefs: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = DevicePrefs()
+        lastGoalCelebrationDay = try? c.decode(String.self, forKey: .lastGoalCelebrationDay)
         dailyGoalMinutes = (try? c.decode(Int.self, forKey: .dailyGoalMinutes)) ?? defaults.dailyGoalMinutes
         tempos = (try? c.decode([String: Int].self, forKey: .tempos)) ?? [:]
         selectedSongID = try? c.decodeIfPresent(String.self, forKey: .selectedSongID)

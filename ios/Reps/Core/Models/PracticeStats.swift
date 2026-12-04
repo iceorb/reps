@@ -54,12 +54,12 @@ enum SummaryRange: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum HeatmapPeriod: Hashable, Sendable, Identifiable {
-    case rolling13Weeks
+    case rollingWeeks(Int)
     case year(Int)
     var id: String { title }
     var title: String {
         switch self {
-        case .rolling13Weeks: "Last 13 weeks"
+        case .rollingWeeks(let weeks): "Last \(weeks) weeks"
         case .year(let year): String(year)
         }
     }
@@ -97,7 +97,7 @@ struct HeatmapWeek: Hashable, Sendable, Identifiable {
 
 /// Pure journal statistics. Every function takes `now` and a calendar so it is testable.
 enum PracticeStats {
-    static let heatThresholds = [900, 1800, 3600]
+    static let heatThresholds = [300, 600, 1800]
     static let rankingLimit = 5
 
     static func valid(_ sessions: [PracticeSession]) -> [PracticeSession] {
@@ -144,6 +144,24 @@ enum PracticeStats {
                             daysPracticed: Set(records.map { LocalDay($0.endedAt, calendar: calendar) }).count)
     }
 
+    struct Passport {
+        var firstSong: PracticeSession?
+        var songCount: Int
+        var dayCount: Int
+    }
+
+    static func passport(_ sessions: [PracticeSession], through today: LocalDay, calendar: Calendar = .current) -> Passport {
+        let entries = valid(sessions).filter { LocalDay($0.endedAt, calendar: calendar) <= today }
+        let songs = entries.filter {
+            !$0.songId.isEmpty && $0.songId != FreePractice.id && !$0.songId.hasPrefix(FreePractice.customExercisePrefix)
+                && !DailyDrill.isCourse($0.songId) && $0.drill == nil
+        }
+        let recordings = Set(songs.map { Artwork.catalog[$0.songId]?.url.absoluteString ?? $0.songId })
+        let first = songs.min { ($0.endedAt, $0.startedAt, $0.id) < ($1.endedAt, $1.startedAt, $1.id) }
+        return Passport(firstSong: first, songCount: recordings.count,
+                        dayCount: Set(entries.map { LocalDay($0.endedAt, calendar: calendar) }).count)
+    }
+
     /// Most practiced songs and exercises, grouped by song id.
     static func ranking(_ sessions: [PracticeSession]) -> [RankedPractice] {
         var groups: [String: RankedPractice] = [:]
@@ -160,7 +178,7 @@ enum PracticeStats {
             .prefix(rankingLimit).map(\.element)
     }
 
-    /// 0 none, 1 under 15 min, 2 under 30, 3 under 60, 4 an hour or more.
+    /// Half-hour and longer days use the brightest level, with more detail for short sessions.
     static func heatLevel(_ seconds: Int) -> Int {
         guard seconds > 0 else { return 0 }
         return 1 + heatThresholds.filter { seconds >= $0 }.count
@@ -169,7 +187,7 @@ enum PracticeStats {
     static func heatmapPeriods(_ sessions: [PracticeSession], now: Date = Date(), calendar: Calendar = .current) -> [HeatmapPeriod] {
         let year = LocalDay(now, calendar: calendar).year
         let years = Set([year, year - 1] + sessions.map { LocalDay($0.endedAt, calendar: calendar).year })
-        return [.rolling13Weeks] + years.sorted(by: >).map(HeatmapPeriod.year)
+        return [.rollingWeeks(4), .rollingWeeks(12)] + years.sorted(by: >).map(HeatmapPeriod.year)
     }
 
     /// Week columns for the heatmap, Monday-first, matching the web grid and month labels.
@@ -179,8 +197,8 @@ enum PracticeStats {
         let today = LocalDay(now, calendar: calendar)
         let start: LocalDay, end: LocalDay
         switch period {
-        case .rolling13Weeks:
-            start = today.adding(days: -today.mondayIndex(calendar: calendar) - 84, calendar: calendar)
+        case .rollingWeeks(let count):
+            start = today.startOfWeek(calendar: calendar).adding(days: -7 * (max(1, count) - 1), calendar: calendar)
             end = today
         case .year(let year):
             start = LocalDay(year: year, month: 1, day: 1)

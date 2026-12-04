@@ -4,6 +4,9 @@ import SwiftUI
 struct RecentSessionsCard: View {
     let sessions: [PracticeSession]
     let songs: [Song]
+    var day: LocalDay?
+    var liveIDs: Set<String> = []
+    var onShowAll: (() -> Void)?
     var onEdit: (PracticeSession) -> Void
     var onDelete: ((PracticeSession) -> Void)?
 
@@ -21,7 +24,10 @@ struct RecentSessionsCard: View {
         let songsByID = Dictionary(songs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         Card(padding: EdgeInsets(top: Theme.Spacing.l, leading: 0, bottom: Theme.Spacing.s, trailing: 0)) {
             VStack(spacing: 0) {
-                SectionHeader(title: "Recent sessions") {
+                SectionHeader(title: day.map { $0.date().formatted(.dateTime.month(.abbreviated).day()) + " sessions" } ?? "Recent sessions") {
+                    if day != nil, let onShowAll {
+                        Button("Show all", action: onShowAll).buttonStyle(.repsBare).repsText(.callout)
+                    }
                     Text("\(valid.count)")
                         .repsText(.callout)
                         .monospacedDigit()
@@ -32,7 +38,7 @@ struct RecentSessionsCard: View {
                 .padding(.horizontal, Theme.Spacing.xl)
                 .padding(.bottom, Theme.Spacing.s)
                 if valid.isEmpty {
-                    Text("Start the stopwatch or log a past practice to see it here.")
+                    Text(day == nil ? "Practice a song or log a session to start your history." : "No sessions logged on this day.")
                         .repsText(.callout)
                         .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,14 +49,19 @@ struct RecentSessionsCard: View {
                 ForEach(Array(valid.prefix(limit).enumerated()), id: \.element.id) { index, session in
                     VStack(spacing: 0) {
                         Divider().overlay(Theme.border)
-                        SwipeRow(id: session.id, openRow: $openRow, actions: actions(for: session)) {
-                            SessionRow(session: session, song: songsByID[session.songId]) { onEdit(session) }
+                        if liveIDs.contains(session.id) {
+                            SessionRow(session: session, song: songsByID[session.songId], onEdit: nil)
+                                .accessibilityElement(children: .combine)
+                        } else {
+                            SwipeRow(id: session.id, openRow: $openRow, actions: actions(for: session)) {
+                                SessionRow(session: session, song: songsByID[session.songId]) { onEdit(session) }
+                            }
+                            .contextMenu { menu(for: session) }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(session.songTitle), \(SessionRow.detail(session))")
+                            .accessibilityValue(PracticeStats.formatDuration(session.seconds))
+                            .accessibilityActions { menu(for: session) }
                         }
-                        .contextMenu { menu(for: session) }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(session.songTitle), \(SessionRow.detail(session))")
-                        .accessibilityValue(PracticeStats.formatDuration(session.seconds))
-                        .accessibilityActions { menu(for: session) }
                     }
                     .transition(arrival(index))
                 }
@@ -107,7 +118,7 @@ struct RecentSessionsCard: View {
 private struct SessionRow: View {
     let session: PracticeSession
     let song: Song?
-    var onEdit: () -> Void
+    var onEdit: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -154,8 +165,9 @@ private struct SessionRow: View {
             .contentTransition(.numericText())
     }
 
-    private var edit: some View {
-        Button("Edit", action: onEdit)
+    @ViewBuilder private var edit: some View {
+        if let onEdit {
+            Button("Edit", action: onEdit)
             .buttonStyle(.repsBare)
             .repsText(.caption)
             .foregroundStyle(Theme.muted)
@@ -163,6 +175,9 @@ private struct SessionRow: View {
             .fixedSize()
             .frame(minWidth: Theme.Size.minTouch, minHeight: Theme.Size.minTouch)
             .contentShape(Rectangle())
+        } else {
+            Text("In progress").repsText(.caption).foregroundStyle(Theme.muted)
+        }
     }
 
     static func detail(_ session: PracticeSession) -> String {
@@ -172,6 +187,7 @@ private struct SessionRow: View {
             : session.endedAt.formatted(.dateTime.year().month(.abbreviated).day())
         if DailyDrill.isCourse(session.songId), let lesson = session.drill?.section { return day + " · " + lesson }
         if session.drill != nil { return day + " · Daily drill" }
+        if session.source == .smart { return day + " · Smart timer" }
         return day + " · " + (session.isManual ? "Logged manually" : session.endedAt.formatted(date: .omitted, time: .shortened))
     }
 }

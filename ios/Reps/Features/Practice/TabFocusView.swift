@@ -30,6 +30,7 @@ private struct FocusContent: View {
     @Environment(PracticePlayback.self) private var playback
     @Environment(\.layoutClass) private var layoutClass
 
+    @State private var jumpRequest = 0
     private typealias M = PracticeMetrics.Focus
 
     private var staffScale: CGFloat {
@@ -45,7 +46,7 @@ private struct FocusContent: View {
             if song.kind == .pdf {
                 pdf
             } else {
-                ContinuousSongSheet(song: song, expanded: true, zoom: staffScale)
+                ContinuousSongSheet(song: song, expanded: true, zoom: staffScale, jumpRequest: jumpRequest)
                     .frame(maxWidth: Theme.Layout.maxContentWidth)
 
             }
@@ -66,11 +67,11 @@ private struct FocusContent: View {
     }
 
     private func step(_ delta: Int) {
-        let current = playback.playingSection ?? song.currentSectionIndex
+        let current = song.currentSectionIndex
         let target = current + delta
         guard song.sections.indices.contains(target) else { return }
-        playback.stop()
         _ = store.updateSong(song.id) { $0.lastSection = target }
+        jumpRequest += 1
     }
 }
 
@@ -94,14 +95,13 @@ private struct FocusBar: View {
             navigation
         }
         .padding(.vertical, Theme.Spacing.xs)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.small))
     }
 
     private var navigation: some View {
         GlassEffectContainer(spacing: M.barGap) {
             HStack(spacing: M.barGap) {
                 if song.sections.count > 1 {
-                    SectionStepper(index: playback.playingSection ?? song.currentSectionIndex, count: song.sections.count, step: step)
+                    SectionStepper(index: song.currentSectionIndex, count: song.sections.count, step: step)
                         .padding(.horizontal, Theme.Spacing.s)
                         .frame(height: M.barHeight)
                         .glassEffect(.regular, in: Capsule())

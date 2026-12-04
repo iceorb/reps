@@ -92,7 +92,13 @@ struct TabScoreView: View {
     }
 }
 
-/// Browsing never changes the audio target. Only an explicit selection loads a section.
+/// IDs are distinct from section chips and the other nested scroll views.
+struct SheetSectionAnchor: Hashable {
+    let songID: String
+    let section: Int
+}
+
+/// The ordinary reader participates in the page's scroll. Focus mode supplies its own scroll view.
 struct ContinuousSongSheet: View {
     let song: Song
     var expanded = false
@@ -105,57 +111,69 @@ struct ContinuousSongSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let index = playback.playingSection ?? song.currentSectionIndex
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                    if expanded {
-                        Text(song.title).repsText(.eyebrow).foregroundStyle(Theme.muted)
+        if expanded {
+            ScrollViewReader { proxy in
+                ScrollView { contents }
+                    .onScrollPhaseChange { _, phase in
+                        if phase == .interacting { followsPlayback = false }
                     }
-                    ForEach(song.sections.indices, id: \.self) { offset in
-                        section(offset)
-                            .id(offset)
+                    .onAppear {
+                        if song.currentSectionIndex > 0 {
+                            proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: song.currentSectionIndex), anchor: .top)
+                        }
                     }
-                    if song.sections.isEmpty {
-                        Text("This song has no sections.").repsText(.callout).foregroundStyle(Theme.muted)
+                    .onChange(of: jumpRequest) {
+                        proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: song.currentSectionIndex), anchor: .top)
                     }
-                }
-                .padding(.vertical, Theme.Spacing.m)
-                .padding(.horizontal, expanded ? Theme.Spacing.xl : Theme.Spacing.l)
+                    .onChange(of: playback.isPlaying) { _, playing in
+                        if playing { followsPlayback = true }
+                    }
+                    .onChange(of: playback.activeSystem) { _, system in
+                        guard followsPlayback, inkSection == nil, let system, let index = playback.soundingSection else { return }
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
+                            proxy.scrollTo(TabSystemID(section: index, index: system), anchor: .center)
+                        }
+                    }
             }
-            .onScrollPhaseChange { _, phase in
-                if phase == .interacting { followsPlayback = false }
+        } else {
+            contents
+        }
+    }
+
+    private var contents: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+            if expanded { Text(song.title).repsText(.eyebrow).foregroundStyle(Theme.muted) }
+            ForEach(song.sections.indices, id: \.self) { offset in
+                section(offset)
+                    .onGeometryChange(for: Bool.self) { geometry in
+                        let frame = geometry.frame(in: .scrollView)
+                        let line: CGFloat = expanded ? 20 : 60
+                        return frame.minY <= line && frame.maxY > line
+                    } action: { visible in
+                        if visible && (expanded || !playback.isFocused) { select(offset) }
+                    }
             }
-            .onAppear { if index > 0 { proxy.scrollTo(index, anchor: .top) } }
-            .onChange(of: index) { _, value in
-                followsPlayback = true
-                withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { proxy.scrollTo(value, anchor: .top) }
-            }
-            .onChange(of: jumpRequest) { _, _ in
-                followsPlayback = true
-                proxy.scrollTo(index, anchor: .top)
-            }
-            .onChange(of: playback.isPlaying) { _, playing in
-                if playing { followsPlayback = true }
-            }
-            .onChange(of: playback.activeSystem) { _, system in
-                guard followsPlayback, inkSection == nil, let system else { return }
-                withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
-                    proxy.scrollTo(TabSystemID(section: index, index: system), anchor: .center)
-                }
+            if song.sections.isEmpty {
+                Text("This song has no sections.").repsText(.callout).foregroundStyle(Theme.muted)
             }
         }
+        .padding(.vertical, Theme.Spacing.m)
+        .padding(.horizontal, expanded ? Theme.Spacing.xl : Theme.Spacing.l)
+    }
+
+    private func select(_ index: Int) {
+        guard store.song(id: song.id)?.currentSectionIndex != index else { return }
+        _ = store.updateSong(song.id) { $0.lastSection = index }
     }
 
     private func section(_ index: Int) -> some View {
         let prepared = playback.preparedSection(for: song, index: index)
-        let selected = (playback.playingSection ?? song.currentSectionIndex) == index
+        let selected = song.currentSectionIndex == index
         let name = song.sections[index].name
         return VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             if index > 0 { PracticeRule() }
             Button {
-                playback.stop()
-                _ = store.updateSong(song.id) { $0.lastSection = index }
+                select(index)
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -168,6 +186,7 @@ struct ContinuousSongSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.repsBare)
+            .id(SheetSectionAnchor(songID: song.id, section: index))
             .accessibilityLabel("Select " + name)
             .accessibilityAddTraits(selected ? .isSelected : [])
             SectionNotation(song: song, sectionIndex: index, score: prepared.score, inkSection: $inkSection, style: expanded ? .body : .footnote, zoom: zoom)

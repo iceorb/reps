@@ -55,3 +55,26 @@
 .jr-hero .jr-kicker{text-transform:uppercase;font-weight:700;letter-spacing:.16em}
 .jr-heatmap .bv-panel-heading h2,.jr-lower .bv-panel-heading h2{color:var(--indigo)}
 .jr-live .pt-settings .pt-apply{background:var(--indigo);color:white}
+
+/* Profile keeps its charts and passport on the music stand's dark paper. */
+body[data-view=log] #scene-host{display:none}
+.jr-week-card{padding:18px;min-width:0}.jr-week-card h2,.jr-passport h2{margin:0}
+.jr-week-total{display:block;font:600 clamp(2.5rem,5vw,3.6rem)/1.1 "Barlow Condensed",sans-serif;margin:.4rem 0 .7rem}
+.jr-week-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,1vw,10px)}
+.jr-week-day{border:0;background:none;color:var(--muted);padding:0;display:grid;gap:5px;justify-items:stretch;text-align:center;font-size:.8rem;cursor:pointer}
+.jr-week-track{display:flex;align-items:flex-end;height:72px;background:#242721;border-radius:4px;overflow:hidden}.jr-week-track i{width:100%;background:#909580;border-radius:4px}
+.jr-week-day[aria-pressed=true]{color:var(--ink)}.jr-week-day[aria-pressed=true] .jr-week-track i{background:#e5ca8c}
+.jr-week-day:disabled{opacity:.4}.jr-week-detail{margin:10px 0 0;font-size:.88rem;color:var(--muted)}.jr-week-card .bv-panel-heading{padding:0}
+.jr-passport .jr-stamp,.jr-passport-facts{display:flex;gap:14px;align-items:center;padding:12px 18px 16px}
+.jr-stamp-name,.jr-passport-facts>div{min-width:0;display:grid;gap:3px}.jr-stamp-name small,.jr-passport-facts span{color:var(--muted);font-size:.76rem}
+.jr-stamp-name strong{font-size:1.2rem}.jr-stamp-name span{font-size:.85rem;color:var(--muted)}.jr-passport-facts{border-top:1px solid var(--border);align-items:flex-start;flex-wrap:wrap}.jr-passport-facts>div{flex:1 1 80px}
+.jr-passport-facts strong{font:600 1.6rem/1.1 "Barlow Condensed",sans-serif}.jr-home .jr-color-0{background:#30322c}.jr-home .jr-color-1{background:#515746}.jr-home .jr-color-2{background:#7e8966}.jr-home .jr-color-3{background:#aab08a}.jr-home .jr-color-4{background:#dcc486}
+
+#world-journal .jr-live{justify-content:center}
+#world-journal .jr-stopwatch{padding:8px 18px;border-top:1px solid var(--border);color:var(--muted);font-size:.85rem}
+#world-journal .jr-stopwatch summary{padding:5px 0;cursor:pointer}
+#world-journal .jr-stopwatch .pt-metronome,#world-journal .jr-stopwatch .pt-mini{display:none}
+.jr-stamp .bv-session-mark{width:53px;height:53px;flex:0 0 53px;border:2px dotted #a6a98b;border-radius:50%;overflow:hidden;padding:4px}
+.jr-stamp .bv-session-mark img{border-radius:50%}
+
+.jr-passport-more{border-top:1px solid var(--border);padding:10px 18px;color:var(--muted);font-size:.86rem}.jr-passport-more summary{cursor:pointer;padding:4px 0}.jr-passport-more[open] summary{margin-bottom:8px}.jr-passport-ranking{padding-left:1.3em}.jr-passport-ranking li{margin:3px 0}

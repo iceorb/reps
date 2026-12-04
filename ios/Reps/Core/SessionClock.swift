@@ -31,6 +31,22 @@ final class SessionClock {
         /// Stopwatch run start while running.
         var resumedAt: Date?
 
+        /// Older saved timers have no segment history and retain their original accounting.
+        var completedRanges: [PracticeRange]?
+        var runStart: Date?
+
+        func sessions(at now: Date) -> [PracticeSession] {
+            let end = min(now, deadline ?? now)
+            guard elapsed(at: end) > 0 else { return [] }
+            if var ranges = completedRanges {
+                if let runStart, end > runStart { ranges.append(PracticeRange(start: runStart, end: end)) }
+                let rows = PracticeRange.sessions(ranges, id: id, songId: songId, title: songTitle, source: .timer, drill: drill)
+                if !rows.isEmpty { return rows }
+            }
+            return [PracticeSession(id: id, songId: songId, songTitle: songTitle, startedAt: startedAt,
+                                    endedAt: end, seconds: max(1, Int(elapsed(at: end).rounded())), source: .timer, drill: drill)]
+        }
+
         var isRunning: Bool { deadline != nil || resumedAt != nil }
 
         func elapsed(at now: Date) -> TimeInterval {
@@ -73,6 +89,7 @@ final class SessionClock {
         didSet { deliverPending() }
     }
 
+    @ObservationIgnored var onOwnershipChange: ((Bool, Date) -> Void)?
     @ObservationIgnored private let fileURL: URL?
     @ObservationIgnored private var deadlineTask: Task<Void, Never>?
 
@@ -134,6 +151,8 @@ final class SessionClock {
     func start(kind: Kind, songID: String, songTitle: String, drill: DrillAttempt? = nil, now: Date = Date()) {
         guard timer == nil else { return }
         var next = ActiveTimer(id: UUID().uuidString.lowercased(), kind: kind, songId: songID, songTitle: songTitle, startedAt: now, drill: drill)
+        next.completedRanges = []
+        next.runStart = now
         switch kind {
         case .stopwatch:
             next.resumedAt = now
@@ -142,6 +161,7 @@ final class SessionClock {
             next.remaining = next.duration
             next.deadline = now.addingTimeInterval(next.duration)
         }
+        onOwnershipChange?(true, now)
         timer = next
         Haptics.shared.timerStart()
         didChange()
@@ -149,8 +169,12 @@ final class SessionClock {
 
     func pause(now: Date = Date()) {
         guard var current = timer, current.isRunning else { return }
-        if let deadline = current.deadline {
-            if deadline <= now { return finish(completed: true) }
+        if let deadline = current.deadline, deadline <= now { return finish(completed: true, now: now) }
+        if let start = current.runStart, now > start {
+            current.completedRanges?.append(PracticeRange(start: start, end: now))
+        }
+        current.runStart = nil
+        if current.deadline != nil {
             current.remaining = current.remainingTime(at: now)
             current.deadline = nil
         } else {
@@ -164,6 +188,7 @@ final class SessionClock {
 
     func resume(now: Date = Date()) {
         guard var current = timer, !current.isRunning else { return }
+        if current.completedRanges != nil { current.runStart = now }
         switch current.kind {
         case .stopwatch: current.resumedAt = now
         case .countdown: current.deadline = now.addingTimeInterval(current.remaining)
@@ -177,13 +202,9 @@ final class SessionClock {
     func finish(completed: Bool = false, now: Date = Date()) {
         guard let current = timer else { return }
         let end = completed ? (current.deadline ?? now) : now
-        let elapsed = current.elapsed(at: end)
+        onOwnershipChange?(false, now)
+        pending.append(contentsOf: current.sessions(at: end))
         timer = nil
-        if elapsed > 0 {
-            pending.append(PracticeSession(
-                id: current.id, songId: current.songId, songTitle: current.songTitle,
-                startedAt: current.startedAt, endedAt: end, seconds: max(1, Int(elapsed.rounded())), source: .timer, drill: current.drill))
-        }
         Haptics.shared.timerFinish()
         didChange()
         deliverPending()
@@ -192,6 +213,7 @@ final class SessionClock {
     /// Drops the timer without logging.
     func discard() {
         guard timer != nil else { return }
+        onOwnershipChange?(false, Date())
         timer = nil
         didChange()
     }

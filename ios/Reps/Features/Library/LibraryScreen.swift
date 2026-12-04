@@ -9,14 +9,13 @@ struct LibraryScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection: Song.ID?
     @State private var importing: ImportRequest?
-    @State private var editingGoal = false
     @State private var dropTargeted = false
     @State private var message: String?
 
     var body: some View {
         ScreenScroll {
             PageHeader(title: AppTab.library.pageTitle) {
-                GoalButton { editingGoal = true }
+                TunerButton(tuning: store.song(id: selection).map { GuitarTuning($0.tuning) } ?? .standard)
                 Button { importing = ImportRequest() } label: {
                     Label { Text("Upload tab") } icon: { RepsIconView(.upload, size: 17) }
                 }
@@ -40,7 +39,6 @@ struct LibraryScreen: View {
         .animation(Theme.Motion.reduced(Theme.Motion.reflow, reduce: reduceMotion), value: dropTargeted)
         .onChange(of: dropTargeted) { _, targeted in if targeted { Haptics.shared.select() } }
         .sheet(item: $importing) { ImportSheet(draft: $0.draft) }
-        .sheet(isPresented: $editingGoal) { DailyGoalSheet() }
         .toast($message)
         .onAppear {
             claimRequestedCase()

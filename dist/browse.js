@@ -206,7 +206,7 @@
       : date.toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
     const time = date.toLocaleTimeString(undefined, {hour:'numeric',minute:'2-digit'});
     const details = element('div', 'bv-song-info');
-    details.append(element('strong', '', name), element('span', 'bv-artist', day + ' · ' + (DailyDrills.isCourse(session.songId) && session.drill?.section ? session.drill.section : session.drill ? 'Daily drill' : session.source==='manual' ? 'Logged manually' : time)));
+    details.append(element('strong', '', name), element('span', 'bv-artist', day + ' · ' + (DailyDrills.isCourse(session.songId) && session.drill?.section ? session.drill.section : session.drill ? 'Daily drill' : session.source==='manual' ? 'Logged manually' : session.source==='smart' ? 'Smart timer' : time)));
     row.append(mark, details, element('span', 'bv-session-duration', duration(session.seconds)));
     return row;
   }
@@ -221,33 +221,36 @@
   const displayDate = (date, options) => date.toLocaleDateString(undefined, options);
   let period, pickedDay;
   let historyLimit = 6;
-  let summaryRange = 'all';
+  let focusedDay = null;
+  let journalClockOpen = false;
+  let practiceRange = 'all';
 
-  function heatmap(totals, records, onLog, today) {
+  function heatmap(totals, records, onLog, today, onSelect) {
     const panel = element('section','bv-panel jr-heatmap');
     const heading = element('div','bv-panel-heading');
     const select = element('select','jr-select');
     select.setAttribute('aria-label','Heatmap date range');
     const year = today.getFullYear();
     const years = new Set([year,year-1,...records.map(s=>new Date(s.endedAt).getFullYear())]);
-    period ||= window.innerWidth < 640 ? '13w' : String(year);
-    for (const [value,label] of [['13w','Last 13 weeks'],...Array.from(years).sort((a,b)=>b-a).map(y=>[String(y),String(y)])]) {
+    period ||= '12w';
+    for (const [value,label] of [['4w','Last 4 weeks'],['12w','Last 12 weeks'],...Array.from(years).sort((a,b)=>b-a).map(y=>[String(y),String(y)])]) {
       const option = element('option','',label);option.value=value;select.append(option);
     }
     select.value=period;
-    heading.append(element('h2','','Practice heatmap'),select);
+    heading.append(element('h2','','Practice calendar'),select);
     const plot = element('div','jr-heat-scroll');
     const detail = element('div','jr-day-detail');
     detail.setAttribute('aria-live','polite');
     const legend = element('div','jr-legend');
     legend.append(element('span','','Daily minutes'));
-    for (const [level,label] of ['0','<15','15–29','30–59','60+'].entries()) {
+    for (const [level,label] of ['0','<5','5–9','10–29','30+'].entries()) {
       const key=element('span','jr-key');key.append(element('i','jr-color-'+level),document.createTextNode(label));legend.append(key);
     }
     const todayKey=localKey(today);
+    let pickDay;
     function draw() {
-      const rolling=period==='13w';
-      const start=rolling ? offsetDay(today,-((today.getDay()+6)%7)-84) : new Date(Number(period),0,1,12);
+      const rolling=period.endsWith('w');
+      const start=rolling ? offsetDay(today,-((today.getDay()+6)%7)-(parseInt(period,10)-1)*7) : new Date(Number(period),0,1,12);
       const end=rolling ? today : new Date(Number(period),11,31,12);
       const monday=offsetDay(start,-((start.getDay()+6)%7));
       const weeks=Math.floor((Date.UTC(end.getFullYear(),end.getMonth(),end.getDate())-Date.UTC(monday.getFullYear(),monday.getMonth(),monday.getDate())) / 604800000)+1;
@@ -273,7 +276,7 @@
           const date=offsetDay(week,d), key=localKey(date);
           if(key<startKey || key>endKey)continue;
           const seconds=totals.get(key)||0;
-          const level=seconds===0?0:seconds<900?1:seconds<1800?2:seconds<3600?3:4;
+          const level=seconds===0?0:seconds<300?1:seconds<600?2:seconds<1800?3:4;
           const btn=element('button','jr-day jr-color-'+level);
           btn.type='button';btn.style.gridArea=(d+2)+' / '+(w+2);btn.dataset.day=key;
           const label=displayDate(date,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+', '+duration(seconds);
@@ -301,88 +304,157 @@
       }
       for(const [key,btn] of cells) {
         btn.tabIndex=-1;btn.setAttribute('aria-pressed','false');
-        btn.onclick=()=>pick(key);
+        btn.onclick=()=>{pick(key);onSelect(key);};
         btn.onkeydown=e=>{
           const shift={ArrowDown:1,ArrowUp:-1,ArrowRight:7,ArrowLeft:-7}[e.key];
           if(!shift)return;
           e.preventDefault();const next=localKey(offsetDay(new Date(key+'T12:00:00'),shift));
-          if(cells.has(next)){pick(next);cells.get(next).focus();}
+          if(cells.has(next)){pick(next);onSelect(next);cells.get(next).focus();}
         };
       }
       pick(active);
+      pickDay = pick;
     }
-    select.onchange=()=>{period=select.value;pickedDay=null;draw();};
+    panel.addEventListener('selectday', event => pickDay(event.detail));
+    select.onchange=()=>{period=select.value;pickedDay=null;draw();onSelect(null);};
     panel.append(heading,plot,legend,detail);draw();return panel;
   }
 
-  function log(container, {sessions,songs,goal,onGoal,onLog,onEdit,onRefresh}) {
-    const root=element('section','browse-view jr-home');
-    const now=new Date(),today=localKey(now), totals=new Map(),bySong=new Map();
-    const valid=sessions.filter(s=>s.seconds>0 && Number.isFinite(new Date(s.endedAt).getTime())).sort((a,b)=>new Date(b.endedAt)-new Date(a.endedAt));
-    for(const session of valid){
-      const day=localKey(new Date(session.endedAt));
-      totals.set(day,(totals.get(day)||0)+session.seconds);
-      const group=bySong.get(session.songId)||{name:session.songTitle,seconds:0};group.seconds+=session.seconds;bySong.set(session.songId,group);
+  function log(container, {sessions,songs,goal,onGoal,onLog,onEdit}) {
+    const root = element('section', 'browse-view jr-home');
+    const now = new Date(), today = localKey(now);
+    const valid = sessions.filter(s => s.seconds > 0 && Number.isFinite(new Date(s.endedAt).getTime())
+      && localKey(new Date(s.endedAt)) <= today).sort((a,b) => new Date(b.endedAt) - new Date(a.endedAt));
+    const totals = new Map();
+    for (const session of valid) {
+      const key = localKey(new Date(session.endedAt));
+      totals.set(key, (totals.get(key) || 0) + session.seconds);
     }
-    let streak=0;
-    let cursor=totals.has(today)?now:offsetDay(now,-1);
-    while(totals.has(localKey(cursor))){streak++;cursor=offsetDay(cursor,-1);}
-    const top=element('div','jr-top');
-    const hero=element('section','jr-hero');
-    const heroHead=element('div','jr-hero-head');
-    const eyebrow=element('span','jr-kicker','Practice time');
-    const range=element('select','jr-range');range.setAttribute('aria-label','Practice time period');
-    for(const [value,label] of [['all','All time'],['week','This week'],['month','This month']]){
-      const option=element('option','',label);option.value=value;range.append(option);
-    }
-    range.value=summaryRange;heroHead.append(eyebrow,range);
-    const total=element('div','jr-total'),stats=element('div','jr-stats');
-    function updateSummary(){
-      summaryRange=range.value;
-      const start=summaryRange==='week'?localKey(offsetDay(now,-((now.getDay()+6)%7))):summaryRange==='month'?localKey(new Date(now.getFullYear(),now.getMonth(),1)):'';
-      const records=valid.filter(s=>{const key=localKey(new Date(s.endedAt));return key>=start && key<=today;});
-      const time=records.reduce((sum,s)=>sum+s.seconds,0);
-      const mins=Math.floor(time/60);
-      total.replaceChildren(document.createTextNode(String(Math.floor(mins/60))),element('small','','h'),document.createTextNode(String(mins%60).padStart(2,'0')),element('small','','m'));
-      if(time>0 && time<60)total.replaceChildren(document.createTextNode(String(time)),element('small','','sec'));
-      total.setAttribute('aria-label',duration(time));
-      stats.replaceChildren();
-      const days=new Set(records.map(s=>localKey(new Date(s.endedAt)))).size;
-      for(const [label,value] of [['Sessions',records.length],['Days practiced',days],['Current streak',streak+'d']]){
-        const stat=element('div');stat.append(element('strong','',String(value)),element('span','',label));stats.append(stat);
+
+    const top = element('div','jr-top'), weekCard = element('section','bv-panel jr-week-card');
+    const live = element('section','bv-panel jr-live'), clock = element('div');
+    clock.id = 'journal-clock';
+    const todaySeconds = totals.get(today) || 0;
+    const goalButton = button('','jr-goal',onGoal), goalLine = element('span','jr-goal-line');
+    goalLine.append(element('strong','', todaySeconds >= goal * 60 ? 'Daily goal reached' : 'Today’s goal'),
+      element('span','',duration(todaySeconds) + ' of ' + goal + ' min'));
+    const track = element('span','jr-goal-track'), bar = element('i');
+    bar.style.width = Math.min(100, todaySeconds/(goal*60)*100)+'%';
+    track.append(bar); goalButton.append(goalLine,track);
+    const stopwatch = element('details','jr-stopwatch');
+    stopwatch.open = journalClockOpen;
+    stopwatch.addEventListener('toggle',() => {journalClockOpen = stopwatch.open;});
+    stopwatch.append(element('summary','','Free-practice stopwatch'),clock);
+    live.append(goalButton,stopwatch); top.append(weekCard,live);
+
+    const history = element('section','bv-panel');
+    const songsById = new Map(songs.map(s => [s.id,s]));
+    function showHistory() {
+      const records = focusedDay ? valid.filter(s => localKey(new Date(s.endedAt)) === focusedDay) : valid;
+      const head = element('div','bv-panel-heading');
+      head.append(element('h2','',focusedDay ? displayDate(new Date(focusedDay+'T12:00:00'),{month:'short',day:'numeric'})+' sessions' : 'Recent sessions'));
+      if (focusedDay) head.append(button('Show all','jr-link',() => selectDay(null)));
+      else head.append(element('span','bv-count',String(records.length)));
+      history.replaceChildren(head);
+      if (!records.length) {
+        history.append(element('p','jr-empty',focusedDay ? 'No sessions logged on this day.' : 'Practice a song or log a session to start your history.'));
+        return;
       }
-    }
-    range.onchange=updateSummary;updateSummary();
-    hero.append(heroHead,total,stats);
-    const live=element('section','bv-panel jr-live');
-    const clock=element('div');clock.id='journal-clock';
-    const goalButton=button('','jr-goal',onGoal);
-    const goalLine=element('span','jr-goal-line');
-    goalLine.append(element('strong','','Today’s goal'),element('span','',duration(totals.get(today)||0)+' / '+goal+' min'));
-    const track=element('span','jr-goal-track'), bar=element('i');bar.style.width=Math.min(100,(totals.get(today)||0)/(goal*60)*100)+'%';track.append(bar);
-    goalButton.append(goalLine,track);live.append(clock,goalButton);top.append(hero,live);
-    const history=element('section','bv-panel');const head=element('div','bv-panel-heading');
-    head.append(element('h2','','Recent sessions'),element('span','bv-count',String(valid.length)));history.append(head);
-    if(valid.length){
-      const rows=element('ul','bv-songs');
-      const songsById=new Map(songs.map(s=>[s.id,s]));
-      valid.slice(0,historyLimit).forEach(s=>{
-        const row=sessionRow(s,songsById,dayKey(now),dayKey(offsetDay(now,-1)));
-        const edit=button('Edit','jr-edit',()=>onEdit(s));edit.setAttribute('aria-label','Edit session for '+s.songTitle);row.append(edit);rows.append(row);
-      });
+      const rows = element('ul','bv-songs');
+      for (const s of records.slice(0,historyLimit)) {
+        const row = sessionRow(s,songsById,dayKey(now),dayKey(offsetDay(now,-1)));
+        const edit = button('Edit','jr-edit',() => onEdit(s));
+        edit.setAttribute('aria-label','Edit session for '+s.songTitle); row.append(edit);
+        rows.append(row);
+      }
       history.append(rows);
-      if(valid.length>historyLimit)history.append(button('Show more sessions','jr-more',()=>{historyLimit+=12;onRefresh();}));
-    } else history.append(element('p','jr-empty','Start the stopwatch or log a past practice to see it here.'));
-    const ranked=element('section','bv-panel');const rankHead=element('div','bv-panel-heading');
-    rankHead.append(element('h2','','Most practiced'));ranked.append(rankHead);
-    const ranking=Array.from(bySong.values()).sort((a,b)=>b.seconds-a.seconds).slice(0,5);
-    for(const [i,g] of ranking.entries()){
-      const row=element('div','jr-rank');const fill=element('i');fill.style.width=(g.seconds/ranking[0].seconds*100)+'%';
-      const line=element('span','jr-rank-bar');line.append(fill);row.append(element('small','',String(i+1)),element('strong','',g.name),element('span','',duration(g.seconds)),line);ranked.append(row);
+      if (records.length > historyLimit) history.append(button('Show more sessions','jr-more',() => {historyLimit += 12;showHistory();}));
     }
-    if(!ranking.length)ranked.append(element('p','jr-empty','Your most-practiced songs and exercises will appear here.'));
-    const lower=element('div','jr-lower');lower.append(history,ranked);
-    root.append(top,heatmap(totals,valid,onLog,now),lower);container.replaceChildren(root);
+
+    function selectDay(key) {
+      focusedDay = key;
+      historyLimit = 6;
+      if (!key) calendar.dispatchEvent(new CustomEvent('selectday',{detail:today}));
+      showWeek(); showHistory();
+    }
+    function showWeek() {
+      const focus = new Date((focusedDay || today)+'T12:00:00');
+      const start = offsetDay(focus, -((focus.getDay()+6)%7));
+      const days = Array.from({length:7},(_,i) => offsetDay(start,i));
+      const seconds = days.map(d => totals.get(localKey(d)) || 0);
+      const max = Math.max(goal * 60, ...seconds, 1);
+      const heading = element('div','bv-panel-heading');
+      const currentWeek = days.some(d => localKey(d) === today);
+      heading.append(element('h2','',currentWeek ? 'This week' : 'Week of '+displayDate(start,{month:'short',day:'numeric'})));
+      if (focusedDay) heading.append(button('Today','jr-link',() => selectDay(null)));
+      const total = element('strong','jr-week-total', duration(seconds.reduce((a,b) => a+b,0)));
+      const chart = element('div','jr-week-chart'); chart.setAttribute('role','group'); chart.setAttribute('aria-label','Practice by weekday');
+      days.forEach((day,i) => {
+        const key = localKey(day);
+        const b = button('','jr-week-day',() => {
+          selectDay(key);calendar.dispatchEvent(new CustomEvent('selectday',{detail:key}));
+          const picked = weekCard.querySelector('[aria-pressed=true]'); picked?.focus({preventScroll:true});
+        });
+        b.setAttribute('aria-pressed',String(key === (focusedDay || today)));
+        b.setAttribute('aria-label',displayDate(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'})+', '+duration(seconds[i]));
+        b.disabled = key > today;
+        const slot = element('span','jr-week-track'), fill = element('i');
+        fill.style.height = seconds[i] ? Math.max(4,100*seconds[i]/max)+'%' : '0';
+        slot.append(fill);b.append(slot,element('span','', displayDate(day,{weekday:'narrow'})));chart.append(b);
+      });
+      const detail = element('p','jr-week-detail',displayDate(focus,{weekday:'long',month:'short',day:'numeric'})+' · '+duration(totals.get(localKey(focus)) || 0));
+      weekCard.replaceChildren(heading,total,chart,detail);
+    }
+
+    const playable = valid.filter(s => s.songId && s.songId !== 'general-practice'
+      && !s.songId.startsWith('exercise:') && !s.drill && !DailyDrills.isCourse(s.songId));
+    const distinct = new Set(playable.map(s => window.FretArtwork[s.songId]?.url || s.songId));
+    const passport = element('section','bv-panel jr-passport'), passportHead = element('div','bv-panel-heading');
+    passportHead.append(element('h2','','Guitar passport'));passport.append(passportHead);
+    const first = playable.at(-1);
+    if (first) {
+      const stamp = element('div','jr-stamp'), image = element('div','bv-session-mark');
+      const artwork = window.FretArtwork[first.songId];
+      if (artwork) { const thumb = element('img');thumb.alt='';thumb.src=artwork.src;image.append(thumb); }
+      else image.append(icon('music'));
+      const label = element('div','jr-stamp-name');
+      label.append(element('small','','First song practiced'),element('strong','',first.songTitle),
+        element('span','',displayDate(new Date(first.endedAt),{month:'long',day:'numeric',year:'numeric'})));
+      stamp.append(image,label);passport.append(stamp);
+    } else passport.append(element('p','jr-empty','Practice a song to add your first entry.'));
+    const facts = element('div','jr-passport-facts');
+    const allSeconds = [...totals.values()].reduce((a,b)=>a+b,0);
+    for (const [value,label] of [[distinct.size,'Songs practiced'],[totals.size,'Days played'],[duration(allSeconds),'Total practice']]) {
+      const fact = element('div');fact.append(element('strong','',String(value)),element('span','',label));facts.append(fact);
+    }
+    passport.append(facts);
+    const more = element('details','jr-passport-more');
+    const summary = element('summary','','Practice totals'), range = element('select','jr-select');
+    range.setAttribute('aria-label','Totals period');
+    for (const [value,title] of [['all','All time'],['month','This month'],['week','This week']]) range.add(new Option(title,value));
+    range.value = practiceRange;
+    const report = element('p'), ranked = element('ol','jr-passport-ranking');
+    function showMore() {
+      practiceRange = range.value;
+      const from = practiceRange === 'week' ? localKey(offsetDay(now,-((now.getDay()+6)%7)))
+        : practiceRange === 'month' ? localKey(new Date(now.getFullYear(),now.getMonth(),1)) : '';
+      const entries = valid.filter(s => localKey(new Date(s.endedAt)) >= from);
+      const grouped = new Map();
+      for (const s of entries) {
+        const item = grouped.get(s.songId) || {name:s.songTitle,seconds:0};
+        item.seconds += s.seconds;grouped.set(s.songId,item);
+      }
+      let streak = 0, cursor = totals.has(today) ? now : offsetDay(now,-1);
+      while (totals.has(localKey(cursor))) {streak++;cursor=offsetDay(cursor,-1);}
+      report.textContent = duration(entries.reduce((sum,s)=>sum+s.seconds,0))+' · '+entries.length+' sessions · '+streak+' day streak';
+      ranked.replaceChildren(...Array.from(grouped.values()).sort((a,b)=>b.seconds-a.seconds).slice(0,5)
+        .map(g=>element('li','',g.name+' · '+duration(g.seconds))));
+    }
+    showMore();range.onchange=showMore;more.append(summary,range,report,ranked);passport.append(more);
+    const calendar = heatmap(totals,valid,onLog,now,selectDay);
+    showWeek(); showHistory();
+    const lower = element('div','jr-lower'); lower.append(passport,history);
+    root.append(top,calendar,lower);container.replaceChildren(root);
   }
 
   window.BrowseViews = Object.freeze({library, log});

@@ -79,10 +79,7 @@ final class Haptics {
         if Date().timeIntervalSince(lastTimerFinish) < 0.3 {
             for key in ["timerFinish", "sessionLogged"] { try? players[key]?.stop(atTime: CHHapticTimeImmediate) }
         }
-        play("goalReached", [
-            transient(0.6, 0.5), transient(0.8, 0.6, at: 0.09), transient(1, 0.8, at: 0.18),
-            continuous(0.6, 0.3, at: 0.22, duration: 0.6, fadeOut: true),
-        ]) { $0.notification.notificationOccurred(.success) }
+        play("goalReached", [transient(0.35, 0.5)]) { $0.light.impactOccurred(intensity: 0.45) }
     }
 
     /// Metronome click: sharp transient, louder on the downbeat.

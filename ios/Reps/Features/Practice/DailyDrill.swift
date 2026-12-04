@@ -4,6 +4,8 @@ struct DrillAttempt: Codable, Hashable, Sendable {
     var level: Int
     var section: String?
     var steady: Bool?
+    /// Prior days of the same timer, when a drill crosses local midnight.
+    var priorDaySeconds: Int?
 }
 
 struct DailyDrill: Decodable {
@@ -39,7 +41,7 @@ struct DailyDrill: Decodable {
         init(sessions: [PracticeSession], level: Int, courseID: String = DailyDrill.songID) {
             let levels = DailyDrill.books[courseID] ?? []
             let complete = sessions.filter {
-                $0.songId == courseID && $0.seconds >= seconds && levels.indices.contains($0.drill?.level ?? -1)
+                $0.songId == courseID && $0.seconds + ($0.drill?.priorDaySeconds ?? 0) >= seconds && levels.indices.contains($0.drill?.level ?? -1)
             }
             passed = Set(complete.compactMap { $0.drill?.steady == true ? $0.drill?.level : nil })
             latest = complete.filter { $0.drill?.level == level }.max { ($0.endedAt, $0.id) < ($1.endedAt, $1.id) }

@@ -123,17 +123,18 @@ final class SessionCompanion {
 
     private func finished(_ old: SessionClock.ActiveTimer, clock: SessionClock) {
         clearTask?.cancel()
-        let session = store?.sessions.first(where: { $0.id == old.id }) ?? clock.pending.first(where: { $0.id == old.id })
-        TimerActivityCenter.shared.finish(old, loggedSeconds: session?.seconds)
-        guard let session else {
+        let parts = ((store?.sessions ?? []) + clock.pending).filter { $0.id == old.id || $0.id.hasPrefix(old.id + "-") }
+        let logged = Dictionary(parts.map { ($0.id, $0.seconds) }, uniquingKeysWith: max).values.reduce(0, +)
+        TimerActivityCenter.shared.finish(old, loggedSeconds: parts.isEmpty ? nil : logged)
+        guard let session = parts.max(by: { $0.endedAt < $1.endedAt }) else {
             dismissFinish()
             return
         }
-        let completed = old.kind == .countdown && session.seconds >= Int(old.duration.rounded())
+        let completed = old.kind == .countdown && logged >= Int(old.duration.rounded())
         let display = old.kind == .countdown
             ? (completed ? 0 : Int(old.remainingTime(at: session.endedAt).rounded(.up)))
             : Int(old.elapsed(at: session.endedAt).rounded(.down))
-        let finish = Finish(id: old.id, kind: old.kind, loggedSeconds: session.seconds, displaySeconds: display,
+        let finish = Finish(id: old.id, kind: old.kind, loggedSeconds: logged, displaySeconds: display,
                             patternSeconds: old.elapsed(at: session.endedAt), songTitle: old.songTitle,
                             completed: completed,
                             progress: old.kind == .countdown && old.duration > 0

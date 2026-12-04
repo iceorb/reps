@@ -18,7 +18,7 @@ struct BundledScoreTests {
         #expect(upgraded.song(id: "greensleeves") == nil)
         #expect(upgraded.song(id: "ode-to-joy")?.notes == "My personal arrangement")
         for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6), ("about-you-the-1975", 2), (DailyDrill.songID, 8), ("moving-voices", 5),
-                            ("about-you-easy", 2), ("about-you-johnmp", 4)] {
+                            ("about-you-easy", 3), ("about-you-johnmp", 4)] {
             let song = try #require(upgraded.song(id: id))
             let url = try #require(StarterCatalog.referencePDF(for: song))
             #expect(PDFDocument(url: url)?.pageCount == pages)
@@ -78,24 +78,52 @@ struct BundledScoreTests {
         #expect(first.map(\.at) == [0.5, 0.75])
         #expect(first.map(\.notes) == [[.init(string: 0, pitch: 69)], [.init(string: 1, pitch: 66)]])
     }
-    @Test func easyAboutYouPlaysOneLowFretAtATime() throws {
-        let song = try #require(StarterCatalog.seeds().first { $0.id == "about-you-easy" })
-        #expect(song.tuning == "Standard" && song.capo == 2 && song.bpm == 60)
-        let scores = try song.sections.map {
-            try PlaybackScore.read(systems: TabReader.score($0.text).playbackSystems, tuning: song.tuning, capo: song.capo).get()
-        }
-        #expect(scores.map { $0.bars.count } == [1, 8, 1, 4, 8, 3])
-        #expect(scores[0].events.map(\.at) == [0, 0.25, 0.5, 0.75])
-        #expect(scores[0].events.map { $0.notes.first?.pitch } == [62, 64, 66, 64])
-        let openPitches = [64, 59, 55, 50, 45, 40]
-        for score in scores {
-            for event in score.events {
-                #expect(event.notes.count == 1)
-                let note = try #require(event.notes.first)
-                let pitch = try #require(note.pitch)
-                #expect((0...3).contains(pitch - openPitches[note.string] - song.capo))
+    @Test func easyAboutYouKeepsTheMelodyAndItsRhythm() throws {
+        let easy = try #require(StarterCatalog.seeds().first { $0.id == "about-you-easy" })
+        let original = try #require(StarterCatalog.seeds().first { $0.id == "about-you-the-1975" })
+        #expect(easy.tuning == "Standard" && easy.capo == 2 && easy.bpm == 76)
+        let strings = [64, 59, 55, 50, 45, 40]
+        func scores(_ song: Song) throws -> [PlaybackScore] {
+            try song.sections.map {
+                try PlaybackScore.read(systems: TabReader.score($0.text).playbackSystems, tuning: song.tuning, capo: song.capo).get()
             }
         }
+        let revised = try scores(easy)
+        #expect(revised.map { $0.bars.count } == [1, 8, 1, 4, 8, 3])
+        for (part, reference) in zip(revised, try scores(original)) {
+            func melody(_ score: PlaybackScore) -> [Double: Int] {
+                Dictionary(uniqueKeysWithValues: score.events.compactMap { event in
+                    event.notes.filter { $0.string < 4 }.compactMap(\.pitch).max().map { (event.at, $0) }
+                })
+            }
+            #expect(melody(part) == melody(reference))
+            for event in part.events {
+                #expect(event.notes.count <= 2)
+                for note in event.notes {
+                    let pitch = try #require(note.pitch)
+                    #expect((0...3).contains(pitch - strings[note.string] - easy.capo))
+                    if note.string >= 4 { #expect(event.at == event.at.rounded(.down)) }
+                }
+            }
+        }
+        #expect(revised[1].events.flatMap(\.notes).filter { $0.string >= 4 }.count == 4)
+    }
+
+    @Test func existingEasyArrangementUpgradesAndKeepsPersonalEdits() throws {
+        let seed = try #require(StarterCatalog.seeds().first { $0.id == "about-you-easy" })
+        let url = try #require(Bundle.main.url(forResource: "about-you-easy-v1", withExtension: "txt"))
+        var old = seed
+        old.sections = TabReader.parseSections(try String(contentsOf: url, encoding: .utf8))
+        old.arrangementRevision = nil
+        old.bpm = 60
+        old.notes = "My fingering notes"
+        let updated = StarterCatalog.reviseArrangement(old)
+        #expect(updated.sections == seed.sections && updated.bpm == 76)
+        #expect(updated.notes == old.notes)
+        old.bpm = 67
+        old.sections[0].text += " Personal cue."
+        #expect(StarterCatalog.reviseArrangement(old).sections == old.sections)
+        #expect(StarterCatalog.reviseArrangement(old).bpm == 67)
     }
 
     @Test func johnMPPlaysAllSeventyThreeBarsAtTheOriginalPitches() throws {

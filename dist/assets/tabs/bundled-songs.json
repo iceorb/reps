@@ -54,9 +54,12 @@
     "title": "About You (Easy)",
     "artist": "The 1975",
     "capo": 2,
-    "bpm": 60,
+    "bpm": 76,
     "catalogVersion": 7,
-    "notes": "Single-note practice version of Oby Robiin’s fingerstyle excerpts. Tune to standard and put a capo on fret 2. Start with Opening picking at 60 BPM. The studio recording plays at 96 BPM."
+    "previousResource": "about-you-easy-v1",
+    "previousBPM": 60,
+    "previousNotes": "Single-note practice version of Oby Robiin’s fingerstyle excerpts. Tune to standard and put a capo on fret 2. Start with Opening picking at 60 BPM. The studio recording plays at 96 BPM.",
+    "notes": "Oby Robiin’s melody and picking rhythm with a single thumb note under chord changes. Standard tuning, capo 2. Practice at 76 BPM and work up to the 96 BPM recording. Start with the opening or the two-bar lead-in to the chorus."
   },
   {
     "id": "about-you-johnmp",

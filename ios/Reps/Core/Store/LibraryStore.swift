@@ -22,6 +22,7 @@ final class LibraryStore {
     }
     /// Set when a write fails; screens show it as a toast and clear it.
     var saveError: String?
+    private(set) var goalCelebration: Date?
     /// Bumped when sync brings in or removes a PDF, so views reading `pdfURL(for:)` refresh.
     private(set) var pdfRevision = 0
 
@@ -119,7 +120,6 @@ final class LibraryStore {
 
     /// Adds or replaces a session. Fires `goalReached` when it carries today over the daily goal.
     func recordSession(_ session: PracticeSession, now: Date = Date()) {
-        let goal = prefs.dailyGoalMinutes * 60
         let before = todaySeconds(now: now)
         var session = session
         let previous = sessions.first { $0.id == session.id }
@@ -135,7 +135,16 @@ final class LibraryStore {
         persistSessions()
         if deletedAt != nil { persistSyncState() }
         onSyncableChange?()
-        if before < goal, todaySeconds(now: now) >= goal { Haptics.shared.goalReached() }
+        celebrateGoal(from: before, to: todaySeconds(now: now), now: now)
+    }
+
+    func celebrateGoal(from before: Int, to after: Int, now: Date) {
+        let goal = prefs.dailyGoalMinutes * 60
+        let day = LocalDay(now).key
+        guard before < goal, after >= goal, prefs.lastGoalCelebrationDay != day else { return }
+        prefs.lastGoalCelebrationDay = day
+        goalCelebration = now
+        Haptics.shared.goalReached()
     }
 
     func deleteSession(id: String) {

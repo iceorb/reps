@@ -47,6 +47,19 @@
   let visualTimers = new Set();
   let oscillators = new Set();
   let delivering = false;
+  let smartCleanup, metroObserver, lastClickTime = -Infinity;
+  let expandedMetro = false;
+  function expandMetro(open) {
+    expandedMetro = open;
+    const card = find('.pt-metronome');
+    card?.classList.toggle('pt-expanded',open);
+    if (card) card.querySelector('[data-pt="expand"]').textContent = open ? 'Back to score' : 'Expand';
+    const mini = find('.pt-mini');
+    if (mini) mini.hidden = open || !card || card.getBoundingClientRect().bottom > 8;
+  }
+  function metroKey(event) {
+    if (event.key === 'Escape' && expandedMetro) expandMetro(false);
+  }
 
   const find = selector => container?.querySelector(selector);
   const saveTimer = () => write(TIMER_KEY, state);
@@ -241,6 +254,8 @@
     const value = find('.pt-bpm');
     if (!value) return;
     value.value = String(bpm);
+    const compact = find('.pt-mini-tempo');
+    if (compact) compact.textContent = bpm+' BPM';
     document.dispatchEvent(new Event('practice-tempo'));
     find('[data-pt="reset-tempo"]').disabled = bpm === songTempo();
     find('[data-pt="slower"]').disabled = bpm <= MIN_BPM;
@@ -262,6 +277,8 @@
   function markBeat(active) {
     const strip = find('.pt-beats');
     if (!strip) return;
+    if (active >= 0) lastClickTime = performance.now();
+    find('.pt-mini')?.classList.toggle('pt-accent-beat',active === 0);
     [...strip.children].forEach((beat, i) => beat.classList.toggle('pt-beat-on', i === active));
   }
 
@@ -286,6 +303,12 @@
     toggle.setAttribute('aria-pressed', String(playing));
     toggle.setAttribute('aria-label', playing ? 'Stop metronome' : 'Start metronome');
     toggle.title = toggle.getAttribute('aria-label');
+    const miniToggle = find('.pt-mini [data-pt="metronome"]');
+    if (miniToggle) {
+      miniToggle.innerHTML=toggle.innerHTML;
+      miniToggle.setAttribute('aria-pressed',String(playing));
+      miniToggle.setAttribute('aria-label',toggle.title);
+    }
   }
 
   function queueBeat(when, index, compound) {
@@ -356,6 +379,7 @@
       case 'finish': finishSession(); break;
       case 'settings': toggleSettings(); break;
       case 'metronome': toggleMetro(); break;
+      case 'expand': expandMetro(!expandedMetro); break;
       case 'slower': setTempo(bpm - 1); break;
       case 'faster': setTempo(bpm + 1); break;
       case 'reset-tempo':
@@ -385,6 +409,10 @@
   }
 
   function unmount() {
+    smartCleanup?.(); smartCleanup = null;
+    metroObserver?.disconnect(); metroObserver = null;
+    if (expandedMetro) expandMetro(false);
+    document.removeEventListener('keydown', metroKey);
     dailyDrill?.destroy(); dailyDrill = null;
     pattern?.destroy(); pattern=null; patternState=null;
     stopMetronome();
@@ -413,6 +441,7 @@
     target.innerHTML = `
       <div class="pt-wrap">
         ${DailyDrills.isCourse(song.id) && handlers.getSessions ? '<section class="pt-card pt-drill" hidden aria-label="Guitar course"></section>' : ''}
+        ${!handlers.stopwatch ? '<details class="pt-smart"><summary><strong>Smart timer on</strong><span data-smart-status></span></summary><div><button type="button" data-smart-mic aria-pressed="false">Listen for guitar</button><button type="button" data-smart-toggle>Turn off</button></div></details>' : ''}
         <section class="pt-card pt-timer" aria-label="Practice timer">
           <header class="pt-header">
             <h2>${icon('timer')}<span class="pt-timer-title">Practice timer</span></h2>
@@ -441,9 +470,23 @@
             <button class="pt-step" type="button" data-pt="faster" aria-label="Increase tempo">${icon('plus')}</button>
           </div>
           <div class="pt-beats" aria-hidden="true">${'<i></i>'.repeat(meter.beats)}</div>
-          <div class="pt-metro-footer"><span>${timeSignature} time</span><button type="button" data-pt="reset-tempo">Reset to ${songTempo()} BPM</button><button type="button" data-pt="tap">Tap tempo</button></div>
+          <div class="pt-metro-footer"><span>${timeSignature} time</span><button type="button" data-pt="reset-tempo">Reset to ${songTempo()} BPM</button><button type="button" data-pt="tap">Tap tempo</button><button type="button" data-pt="expand">Expand</button></div>
         </section>
+        ${!handlers.stopwatch ? '<div class="pt-mini" aria-label="Pinned metronome" hidden>'+icon('metro')+'<button data-pt="expand" class="pt-mini-tempo" aria-label="Expand metronome"></button><button data-pt="slower" aria-label="Decrease tempo">−</button><button data-pt="faster" aria-label="Increase tempo">+</button><button data-pt="metronome" aria-label="Start metronome"></button></div>' : ''}
       </div>`;
+    if (!handlers.stopwatch) {
+      smartCleanup = window.SmartPractice?.mount(find('.pt-smart'), {
+        song, manual: () => !!state.timer, clickTime: () => lastClickTime, save: handlers.onSession, notify: handlers.notify
+      });
+      const metro = find('.pt-metronome'), mini = find('.pt-mini');
+      if (typeof IntersectionObserver !== 'undefined') {
+        metroObserver = new IntersectionObserver(entries => {
+          mini.hidden = expandedMetro || entries[0].boundingClientRect.bottom > 8;
+        });
+        metroObserver.observe(metro);
+      }
+    }
+    document.addEventListener('keydown', metroKey);
     if (DailyDrills.isCourse(song.id) && handlers.getSessions) {
       dailyDrill = DailyDrills.mount(find('.pt-drill'), {
         song, getSessions: handlers.getSessions, rate: handlers.rateDrill, notify: handlers.notify,

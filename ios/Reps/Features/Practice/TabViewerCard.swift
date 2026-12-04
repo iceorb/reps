@@ -4,18 +4,18 @@ import SwiftUI
 /// "hear the recording" note (web `#tab-viewer`). The expand button opens focus mode.
 struct TabViewerCard: View {
     let song: Song
+    var jumpToSection: (Int) -> Void
     @Environment(LibraryStore.self) private var store
     @Environment(PracticePlayback.self) private var playback
     @Namespace private var zoom
     @State private var isFocused = false
-    @State private var jumpRequest = 0
 
     private typealias M = PracticeMetrics.Viewer
     private static let zoomSource = "tab-viewer"
 
     var body: some View {
-        let index = playback.playingSection ?? song.currentSectionIndex
-        let score = playback.tabScore(for: song)
+        let index = song.currentSectionIndex
+        let score = playback.preparedSection(for: song, index: index).score
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
         Card(padding: EdgeInsets()) {
             VStack(alignment: .leading, spacing: 0) {
@@ -25,19 +25,6 @@ struct TabViewerCard: View {
                         .padding(.bottom, Theme.Spacing.l)
                 }
                 PracticeRule()
-                if song.kind == .text {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let section = song.sections[safe: index] {
-                            Text((playback.playingSection != nil ? "Playing through · " : "Playback · ") + section.name)
-                                .repsText(.caption).foregroundStyle(Theme.muted)
-                                .padding(.top, Theme.Spacing.s)
-                        }
-                        PlaybackTransport(song: song)
-                    }
-                        .padding(.horizontal, M.sectionInsets.leading)
-                        .padding(.vertical, Theme.Spacing.xs)
-                    PracticeRule()
-                }
                 sheet(index: index)
                 if song.kind == .text {
                     let guide = ChordSheet(score: score, guide: StarterCatalog.chordGuide(for: song, section: index))
@@ -100,8 +87,7 @@ struct TabViewerCard: View {
                 SheetCaption(song: song, index: index)
                 PDFTabPanel(song: song, onOpen: openFocus)
             } else {
-                ContinuousSongSheet(song: song, jumpRequest: jumpRequest)
-                    .frame(height: M.maxScoreHeight)
+                ContinuousSongSheet(song: song)
             }
         }
         .padding(song.kind == .pdf ? M.sheetInsets : EdgeInsets())
@@ -116,9 +102,8 @@ struct TabViewerCard: View {
     }
 
     private func select(_ offset: Int) {
-        playback.stop()
-        if offset == song.currentSectionIndex { jumpRequest += 1 }
-        else { _ = store.updateSong(song.id) { $0.lastSection = offset } }
+        if song.currentSectionIndex != offset { _ = store.updateSong(song.id) { $0.lastSection = offset } }
+        jumpToSection(offset)
     }
 }
 

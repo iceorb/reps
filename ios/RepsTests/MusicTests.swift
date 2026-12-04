@@ -159,6 +159,39 @@ struct MusicPlayerTests {
         #expect(!music.isPlaying && playback.recordingRun == nil)
     }
 
+    @Test func browsingDuringSpotifyKeepsTheCueAndLoadsTheViewedSectionOnStop() async throws {
+        let music = await connectedPlayer()
+        var song = try #require(StarterCatalog.seeds().first { $0.id == "kilby-girl-the-backseat-lovers" })
+        let playback = PracticePlayback(music: music)
+        playback.configure(song: song, tempo: song.bpm)
+        playback.playRecording()
+        await music.settle()
+        let run = try #require(playback.recordingRun)
+        song.lastSection = 1
+        playback.configure(song: song, tempo: song.bpm)
+        #expect(playback.recordingRun == run && playback.soundingSection == 0)
+        #expect(playback.recordingCue?.sectionIndex == 0)
+        playback.stop()
+        await music.settle()
+        #expect(playback.recordingRun == nil && playback.recordingCue?.sectionIndex == 1)
+    }
+
+    @Test func spotifyPlayThroughAdvancesToTheNextVerifiedCue() async throws {
+        let music = await connectedPlayer()
+        let song = try #require(StarterCatalog.seeds().first { $0.id == "kilby-girl-the-backseat-lovers" })
+        let playback = PracticePlayback(music: music)
+        playback.configure(song: song, tempo: song.bpm)
+        let end = try #require(playback.recordingCue?.marks.last?.seconds)
+        playback.playRecording(through: true)
+        await music.settle()
+        clock.advance(end + 0.2)
+        try await Task.sleep(for: .milliseconds(120))
+        await music.settle()
+        #expect(playback.recordingReady && playback.soundingSection == 1)
+        playback.stop()
+        await music.settle()
+    }
+
     @Test func cueWaitsForConnectionDelayedTrackAndSeekConfirmation() async {
         backend.now = { clock.now }
         backend.staleReadsAfterPlay = 13

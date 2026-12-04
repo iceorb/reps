@@ -254,11 +254,11 @@
     );
     oliviaGuide = guide;
     histories = new Map(initialSongs().filter(song => !retiredIDs.includes(song.id)).map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections, oldOlivia)]));
-    const versions = await Promise.all(bundledScores.map(async ({resource, previousResource, previousNotes, ...song}) => {
+    const versions = await Promise.all(bundledScores.map(async ({resource, previousResource, previousNotes, previousBPM, ...song}) => {
       const [sections, prior] = await Promise.all([loadSections(resource), previousResource && loadSections(previousResource)]);
       const latest = {capo: 0, tuning: 'Standard', ...song, type: 'text', meter: '4/4', sections};
       if (!prior) return [latest];
-      return [{...latest, notes: previousNotes ?? latest.notes, sections: prior}, {...latest, arrangementRevision: 2}];
+      return [{...latest, bpm: previousBPM ?? latest.bpm, notes: previousNotes ?? latest.notes, sections: prior}, {...latest, arrangementRevision: 2}];
     }));
     for (const history of versions) histories.set(history[0].id, history);
     return Array.from(histories.values(), versions => versions[versions.length - 1]);

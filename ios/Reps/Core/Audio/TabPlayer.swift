@@ -175,6 +175,8 @@ final class TabPlayer {
     @ObservationIgnored private var guideEvents: [(seconds: Double, event: PlaybackScore.Event)] = []
 
     func prepareGuide(_ cue: SectionRecordingCue, capoOffset: Int) {
+        guideNext = 0
+        guideClock = nil
         guideEvents = (score?.events ?? []).compactMap { event in
             guard let time = cue.seconds(atBar: event.at) else { return nil }
             let notes = event.notes.map { PlaybackScore.Note(string: $0.string, pitch: $0.pitch.map { $0 + capoOffset }) }

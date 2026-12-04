@@ -34,7 +34,7 @@ final class PracticePlayback {
         let audio: PlaybackScore
     }
     @ObservationIgnored private var passage: [Passage] = []
-    @ObservationIgnored private var loaded: Signature?
+    private var loaded: Signature?
     @ObservationIgnored private var parsedSongID: String?
     @ObservationIgnored private var parsedSections: [Int: PreparedSection] = [:]
 
@@ -63,6 +63,17 @@ final class PracticePlayback {
         var meter: String
         var kind: SongKind
         var cue: SectionRecordingCue?
+
+        init(song: Song, index: Int) {
+            songID = song.id
+            section = index
+            text = song.sections[safe: index]?.text ?? ""
+            tuning = song.tuning
+            capo = song.capo
+            meter = song.meter
+            kind = song.kind
+            cue = song.sections[safe: index]?.recordingCue
+        }
     }
 
     private let music: MusicPlayer
@@ -70,6 +81,12 @@ final class PracticePlayback {
     private(set) var recordingRun: UUID?
     private(set) var recordingReady = false
     var playsRecordingGuide = true
+    var usesSpotify = false
+    var playsThrough = false
+    private var recordingThrough = false
+
+    /// The reader can move independently of an active section or recording.
+    var soundingSection: Int? { isPlaying ? playingSection ?? loaded?.section : nil }
 
     init(music: MusicPlayer = .shared) { self.music = music }
 
@@ -106,14 +123,13 @@ final class PracticePlayback {
         }
         if !passage.isEmpty && song.sections != sourceSong?.sections { stop() }
         sourceSong = song
-        let index = song.currentSectionIndex
-        let signature = Signature(songID: song.id, section: index, text: song.sections[safe: index]?.text ?? "",
-                                  tuning: song.tuning, capo: song.capo, meter: song.meter, kind: song.kind,
-                                  cue: song.sections[safe: index]?.recordingCue)
+        let index = isPlaying && loaded?.songID == song.id ? (loaded?.section ?? song.currentSectionIndex) : song.currentSectionIndex
+        let signature = Signature(song: song, index: index)
         if signature != loaded {
-            stop()
+            halt()
             throughNotice = nil
             if signature.songID != loaded?.songID {
+                if !music.canPlay(song) { usesSpotify = false }
                 tone = GuitarTone.preferred(for: signature.songID)
                 player.setTone(tone)
             }
@@ -124,11 +140,7 @@ final class PracticePlayback {
             recordingCue = nil
             switch section.audio {
             case .success(let playable):
-                if let track = MusicPlayer.trackID(for: song), let part = song.sections[safe: index] {
-                    let digest = SectionRecordingCue.digest(part)
-                    let candidates = [part.recordingCue].compactMap { $0 } + SectionRecordingCue.bundled
-                    recordingCue = candidates.first { $0.matches(track: track, section: index, digest: digest, bars: playable.bars.count) }
-                }
+                recordingCue = verifiedCue(song: song, index: index, audio: playable)
                 unavailable = nil
                 mapNotes(section.score, playable)
                 player.load(playable, beats: meter.beats, unit: meter.unit)
@@ -143,9 +155,16 @@ final class PracticePlayback {
         player.tempo = Double(tempo)
     }
 
+    private func verifiedCue(song: Song, index: Int, audio: PlaybackScore) -> SectionRecordingCue? {
+        guard let track = MusicPlayer.trackID(for: song), let section = song.sections[safe: index] else { return nil }
+        let digest = SectionRecordingCue.digest(section)
+        let candidates = [section.recordingCue].compactMap { $0 } + SectionRecordingCue.bundled
+        return candidates.first { $0.matches(track: track, section: index, digest: digest, bars: audio.bars.count) }
+    }
+
     private func unload() {
         guard loaded != nil else { return }
-        stop()
+        halt()
         recordingCue = nil
         sourceSong = nil
         loaded = nil
@@ -220,9 +239,10 @@ final class PracticePlayback {
         follow()
     }
 
-    func playRecording() {
+    func playRecording(through: Bool = false) {
         guard !isPlaying, let song = sourceSong, let cue = recordingCue,
               let start = cue.marks.first, let end = cue.marks.last else { return }
+        recordingThrough = through
         let run = UUID()
         throughNotice = nil
         player.prepareGuide(cue, capoOffset: (cue.capo ?? song.capo) - song.capo)
@@ -249,6 +269,12 @@ final class PracticePlayback {
     }
 
     func stop() {
+        halt()
+        if let song = sourceSong { configure(song: song, tempo: baseBPM) }
+    }
+
+    private func halt() {
+        recordingThrough = false
         if let run = recordingRun, let cue = recordingCue {
             music.endPlayAlong(run, trackID: cue.trackID)
         }
@@ -386,20 +412,17 @@ final class PracticePlayback {
             soundingChord = nil
             return true
         }
-        if let cue = recordingCue, recordingRun != nil,
-           music.track?.id != cue.trackID ||
-           music.currentPosition >= (cue.marks.last?.seconds ?? 0) {
-            stop()
-            return false
+        if let cue = recordingCue, recordingRun != nil {
+            if music.track?.id != cue.trackID {
+                stop()
+                return false
+            }
+            if music.currentPosition >= (cue.marks.last?.seconds ?? 0) {
+                return finishRecordingSection()
+            }
         }
         if recordingRun != nil {
-            if music.isPlaying && playsRecordingGuide {
-                do { try player.soundGuide(at: music.currentPosition) }
-                catch {
-                    playsRecordingGuide = false
-                    throughNotice = "The guitar guide couldn’t start. The tab is following Spotify."
-                }
-            } else { player.silenceGuide() }
+            followRecordingAudio()
         }
         if recordingRun != nil, cursor() == nil {
             activeSystem = nil
@@ -410,6 +433,7 @@ final class PracticePlayback {
             let finished = !stoppedByUser
             restoreSection()
             endFollowing()
+            if let song = sourceSong { configure(song: song, tempo: baseBPM) }
             if finished { Haptics.shared.stepTick(intensity: 0.3) }
             return false
         }
@@ -423,6 +447,47 @@ final class PracticePlayback {
             soundingChord = mark.name
         }
         return true
+    }
+
+    private func followRecordingAudio() {
+        if music.isPlaying && playsRecordingGuide {
+            do { try player.soundGuide(at: music.currentPosition) }
+            catch {
+                playsRecordingGuide = false
+                throughNotice = "The guitar guide couldn’t start. The tab is following Spotify."
+            }
+        } else { player.silenceGuide() }
+    }
+
+    /// Each excerpt can have its own verified cue, even when the chart skips bars of the recording.
+    private func finishRecordingSection() -> Bool {
+        guard recordingThrough, let song = sourceSong, let index = loaded?.section,
+              song.sections.indices.contains(index + 1) else { stop(); return false }
+        let nextIndex = index + 1
+        let next = preparedSection(for: song, index: nextIndex)
+        guard case .success(let audio) = next.audio, let cue = verifiedCue(song: song, index: nextIndex, audio: audio),
+              let start = cue.marks.first?.seconds, let end = recordingCue?.marks.last?.seconds else {
+            stop()
+            throughNotice = "Spotify timing is unavailable for “" + song.sections[nextIndex].name + "”."
+            return false
+        }
+        // Adjacent measures can share the running recording. Excerpts with a gap or a repeat
+        // go through the normal confirmed-seek path so their first note stays aligned.
+        let continuous = abs(start - end) < 0.1
+        if !continuous { halt() }
+        loaded = Signature(song: song, index: nextIndex)
+        recordingCue = cue
+        activeSystem = nil
+        soundingChord = nil
+        mapNotes(next.score, audio)
+        player.load(audio, beats: meter.beats, unit: meter.unit)
+        if continuous {
+            player.prepareGuide(cue, capoOffset: (cue.capo ?? song.capo) - song.capo)
+            followRecordingAudio()
+            return true
+        }
+        playRecording(through: true)
+        return false
     }
 
     private func endFollowing() {

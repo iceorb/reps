@@ -23,8 +23,8 @@ enum Theme {
     static let danger = Color(hex: 0xFFA8A8)
     static let scrim = Color(hex: 0x070707).opacity(0.6)
 
-    /// Heatmap levels 0 (none) … 4 (an hour or more).
-    static let heat: [Color] = [0x292929, 0x525252, 0x858585, 0xB5B5B5, 0xEEEEEE].map { Color(hex: $0) }
+    /// Practice calendar from no time logged to thirty minutes or more.
+    static let heat: [Color] = [0x30322C, 0x515746, 0x7E8966, 0xAAB08A, 0xDCC486].map { Color(hex: $0) }
 
     enum Pattern {
         static let background = Color(hex: 0x070707)

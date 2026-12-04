@@ -10,7 +10,8 @@
     let latest;
     for (const s of sessions) {
       const i = s.drill?.level;
-      if (s.songId !== courseID || s.seconds < seconds || !Number.isInteger(i) || i < 0 || i >= count) continue;
+      const practicedSeconds = Number(s.seconds) + Math.max(0, Number(s.drill?.priorDaySeconds) || 0);
+      if (s.songId !== courseID || practicedSeconds < seconds || !Number.isInteger(i) || i < 0 || i >= count) continue;
       if (s.drill.steady === true) passed.add(i);
       if (i === level && (!latest || Date.parse(s.endedAt) > Date.parse(latest.endedAt) ||
           (s.endedAt === latest.endedAt && s.id > latest.id))) latest = s;

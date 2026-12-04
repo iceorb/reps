@@ -1,142 +1,144 @@
 import SwiftUI
 
-/// The top of the Profile tab: streak, today's goal ring, totals for a chosen period and the most practiced song.
+/// The weekly chart and calendar share a selection. Today's goal always follows today.
 struct ProfileSummaryCard: View {
-    @Environment(LibraryStore.self) private var store
-    @Environment(\.layoutClass) private var layoutClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
+    let sessions: [PracticeSession]
+    @Binding var selection: LocalDay?
+    let today: LocalDay
+    let goal: Int
     var onEditGoal: () -> Void
-    @State private var range = SummaryRange.all
 
-    /// Grows with the type so "of 45 min" still fits inside it at accessibility sizes.
-    @ScaledMetric(relativeTo: .caption) private var ringScale: CGFloat = 1
-    private var ringSize: CGFloat { min(150, 92 * max(1, ringScale)) }
-    private static let ringWidth: CGFloat = 6
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let sessions = PracticeStats.valid(store.sessions)
-        let streak = PracticeStats.streak(sessions)
-        let all = PracticeStats.summary(sessions, range: range)
-        let top = PracticeStats.ranking(sessions).first
+        let totals = PracticeStats.dailySeconds(sessions)
+        let focus = selection ?? today
+        let start = focus.startOfWeek()
+        let days = (0..<7).map { start.adding(days: $0) }
+        let weekTotal = days.reduce(0) { $0 + (totals[$1] ?? 0) }
+        let scale = max(goal * 60, days.compactMap { totals[$0] }.max() ?? 0, 1)
+        let todaySeconds = totals[today] ?? 0
         Card {
-            HStack(spacing: Theme.Spacing.m) {
-                Text(since(sessions))
-                    .repsText(.eyebrow)
-                    .foregroundStyle(Theme.muted)
-                Spacer(minLength: Theme.Spacing.s)
-                Menu {
+            HStack(alignment: .firstTextBaseline) {
+                Text(start == today.startOfWeek() ? "This week" : "Week of \(start.date().formatted(.dateTime.month(.abbreviated).day()))")
+                    .repsText(.eyebrow).foregroundStyle(Theme.muted)
+                Spacer()
+                if selection != nil {
+                    Button("Today") { selection = nil }.buttonStyle(.repsBare).repsText(.caption)
+                }
+            }
+            Text(PracticeStats.formatDuration(weekTotal)).repsText(.numeralLarge)
+                .foregroundStyle(Theme.inkBright).accessibilityLabel("Week total, \(PracticeStats.formatDuration(weekTotal))")
+            HStack(alignment: .bottom, spacing: Theme.Spacing.s) {
+                ForEach(days) { day in
+                    let seconds = totals[day] ?? 0
+                    let selected = day == focus
+                    Button {
+                        selection = day
+                    } label: {
+                        VStack(spacing: Theme.Spacing.s) {
+                            ZStack(alignment: .bottom) {
+                                RoundedRectangle(cornerRadius: 4).fill(Theme.track.opacity(0.45))
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(selected ? Theme.heat[4] : Theme.heat[2])
+                                    .frame(height: seconds > 0 ? max(4, 72 * CGFloat(seconds) / CGFloat(scale)) : 0)
+                            }
+                            .frame(height: 72)
+                            Text(day.date(), format: .dateTime.weekday(.narrow)).repsText(.caption)
+                                .foregroundStyle(selected ? Theme.inkBright : Theme.muted)
+                        }
+                        .frame(maxWidth: .infinity).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.repsBare)
+                    .disabled(day > today)
+                    .opacity(day > today ? 0.36 : 1)
+                    .accessibilityLabel(day.date().formatted(.dateTime.weekday(.wide).month().day().year()))
+                    .accessibilityValue(PracticeStats.formatDuration(seconds))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            Text("\(focus.date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) · \(PracticeStats.formatDuration(totals[focus] ?? 0))")
+                .repsText(.callout).foregroundStyle(Theme.ink)
+            Divider().overlay(Theme.border)
+            Button(action: onEditGoal) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                    let stack = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                    stack {
+                        Text(todaySeconds >= goal * 60 ? "Daily goal reached" : "Today’s goal").repsText(.bodyStrong)
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        Text("\(PracticeStats.formatDuration(todaySeconds)) of \(goal) min")
+                            .repsText(.caption).foregroundStyle(Theme.muted)
+                    }
+                    ProgressView(value: min(1, Double(todaySeconds) / Double(max(1, goal * 60))))
+                        .tint(Theme.inkBright).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.repsBare).accessibilityHint("Changes the daily goal")
+        }
+    }
+}
+
+struct GuitarPassportCard: View {
+    let sessions: [PracticeSession]
+    let songs: [Song]
+    let today: LocalDay
+    @State private var range = SummaryRange.all
+
+    var body: some View {
+        let passport = PracticeStats.passport(sessions, through: today)
+        Card {
+            SectionHeader(title: "Guitar passport", icon: .music)
+            if let first = passport.firstSong {
+                HStack(spacing: Theme.Spacing.m) {
+                    CoverArt(song: songs.first { $0.id == first.songId }, size: Theme.Size.coverThumb)
+                        .clipShape(Circle())
+                        .padding(4)
+                        .overlay { Circle().stroke(Theme.heat[3], style: StrokeStyle(lineWidth: 1.5, dash: [2, 3])) }
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text("First song practiced").repsText(.eyebrow).foregroundStyle(Theme.muted)
+                        Text(first.songTitle).repsText(.bodyStrong)
+                        Text(first.endedAt, format: .dateTime.month(.wide).day().year()).repsText(.caption).foregroundStyle(Theme.muted)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                Divider().overlay(Theme.border)
+            } else {
+                Text("Practice a song to add your first entry.").repsText(.callout).foregroundStyle(Theme.muted)
+            }
+            HStack(alignment: .top, spacing: Theme.Spacing.xl) {
+                stamp(passport.songCount, "Songs practiced")
+                stamp(passport.dayCount, "Days played")
+            }
+            DisclosureGroup("Practice totals") {
+                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                     Picker("Totals period", selection: $range) {
                         ForEach(SummaryRange.allCases) { Text($0.title).tag($0) }
                     }
-                } label: {
-                    MenuPill(title: range.title)
-                }
-                .accessibilityLabel("Totals period")
-                .accessibilityValue(range.title)
-            }
-            HStack(alignment: .center, spacing: Theme.Spacing.l) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(streak)")
-                        .repsText(.numeralHero)
-                        .foregroundStyle(Theme.inkBright)
-                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(streak)))
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                    Text(streak == 1 ? "Day streak" : "Days streak")
-                        .repsText(.label)
-                        .foregroundStyle(Theme.muted)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Current streak")
-                .accessibilityValue("\(streak) days")
-                Spacer(minLength: Theme.Spacing.s)
-                goalRing
-            }
-            Divider().overlay(Theme.border)
-            // Side by side while the type is ordinary; a column at accessibility sizes, where
-            // three fixed-width stats would push the card past the screen edge.
-            let stats = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.m))
-            stats {
-                stat(PracticeStats.formatDuration(all.seconds / 60 * 60), "Practice time", value: all.seconds)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                stat("\(all.sessions)", "Sessions", value: all.sessions)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                stat("\(all.daysPracticed)", "Days practiced", value: all.daysPracticed)
-            }
-            if let top {
-                Divider().overlay(Theme.border)
-                HStack(spacing: Theme.Spacing.m) {
-                    CoverArt(song: store.song(id: top.id), size: Theme.Size.coverSmall)
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        Text("Most practiced").repsText(.caption).foregroundStyle(Theme.muted)
-                        Text(top.name).repsText(.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1)
+                    .pickerStyle(.segmented)
+                    let totals = PracticeStats.summary(sessions, range: range, now: today.date())
+                    Text("\(PracticeStats.formatDuration(totals.seconds)) · \(totals.sessions) sessions")
+                        .repsText(.bodyStrong)
+                    Text("Current streak · \(PracticeStats.streak(sessions, now: today.date())) days")
+                        .repsText(.caption).foregroundStyle(Theme.muted)
+                    if let top = PracticeStats.ranking(sessions).first {
+                        Text("Most practiced overall · \(top.name)").repsText(.caption).foregroundStyle(Theme.muted)
                     }
-                    Spacer(minLength: Theme.Spacing.s)
-                    Text(PracticeStats.formatDuration(top.seconds))
-                        .repsText(.numeral)
-                        .foregroundStyle(Theme.inkBright)
-                        .fixedSize()
                 }
-                .accessibilityElement(children: .combine)
+                .padding(.top, Theme.Spacing.s)
             }
+            .repsText(.callout)
+            .tint(Theme.ink)
         }
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Theme.Motion.reflow, value: store.sessions.count)
-        .animation(Theme.Motion.reduced(Theme.Motion.roll, reduce: reduceMotion), value: range)
-        .onChange(of: range) { Haptics.shared.select() }
     }
 
-    private var goalRing: some View {
-        let progress = store.goalProgress()
-        let minutes = store.todaySeconds() / 60
-        return Button(action: onEditGoal) {
-            ZStack {
-                Circle().stroke(Theme.track, lineWidth: Self.ringWidth)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(Theme.inkBright, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(reduceMotion ? nil : .spring(duration: 0.9, bounce: 0.15), value: progress)
-                VStack(spacing: 0) {
-                    Text("\(minutes)")
-                        .repsText(.numeral)
-                        .foregroundStyle(Theme.inkBright)
-                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(minutes)))
-                    Text("of \(store.prefs.dailyGoalMinutes) min")
-                        .repsText(.caption)
-                        .foregroundStyle(Theme.muted)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(Self.ringWidth * 2)
-            }
-            .frame(width: ringSize, height: ringSize)
+    private func stamp(_ count: Int, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+            Text("\(count)").repsText(.numeral).foregroundStyle(Theme.inkBright)
+            Text(label).repsText(.label).foregroundStyle(Theme.muted)
         }
-        .buttonStyle(.repsBare)
-        .accessibilityLabel("Today's goal")
-        .accessibilityValue("\(minutes) of \(store.prefs.dailyGoalMinutes) minutes")
-        .accessibilityHint("Changes the daily goal")
-    }
-
-    private func stat(_ text: String, _ label: String, value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(text)
-                .repsText(.numeral)
-                .foregroundStyle(Theme.inkBright)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(value)))
-            Text(label).repsText(.label).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(text)
-    }
-
-    private func since(_ sessions: [PracticeSession]) -> String {
-        guard let first = sessions.map(\.startedAt).min() else { return "Start your first session" }
-        return "Practicing since " + first.formatted(.dateTime.month(.wide).year())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

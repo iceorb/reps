@@ -6,6 +6,8 @@ struct MetronomeCard: View {
     private let songID: String
     private let defaultBPM: Int
     private let meter: String
+    private let compact: Bool
+    @State private var expanded = false
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,11 +15,12 @@ struct MetronomeCard: View {
     @State private var scrub: (start: Int, origin: CGFloat)?
     @State private var wheel: Double?
 
-    init(song: Song) {
-        self.init(songID: song.id, bpm: song.bpm, meter: song.meter)
+    init(song: Song, compact: Bool = false) {
+        self.init(songID: song.id, bpm: song.bpm, meter: song.meter, compact: compact)
     }
 
-    init(songID: String, bpm: Int, meter: String) {
+    init(songID: String, bpm: Int, meter: String, compact: Bool = false) {
+        self.compact = compact
         self.songID = songID
         defaultBPM = bpm
         self.meter = meter
@@ -37,42 +40,133 @@ struct MetronomeCard: View {
     private var isPlaying: Bool { isMine && metronome.engine.isPlaying }
 
     var body: some View {
+        Group {
+            if compact { compactBar } else { card }
+        }
+        .fullScreenCover(isPresented: $expanded) {
+            fullScreen
+        }
+    }
+
+    private var fullScreen: some View {
+        let signature = MetronomeController.parseMeter(meter)
+        return VStack(spacing: Theme.Spacing.xl) {
+            HStack {
+                Button("Back to score", systemImage: "chevron.backward") { expanded = false }
+                Spacer()
+            }
+            Spacer(minLength: 0)
+            Text("Metronome").repsText(.eyebrow).foregroundStyle(Theme.muted)
+            HStack {
+                HoldStepper(icon: .minus, label: "Decrease tempo", step: { stepTempo(-1) }, onRelease: commitTempo)
+                Spacer(minLength: 0)
+                VStack(spacing: 0) {
+                    Text("\(bpm)").font(.system(size: 92, weight: .semibold, design: .rounded))
+                        .monospacedDigit().minimumScaleFactor(0.6)
+                    Text("BPM").repsText(.label)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                HoldStepper(icon: .plus, label: "Increase tempo", step: { stepTempo(1) }, onRelease: commitTempo)
+            }
+            HStack(spacing: Theme.Spacing.s) {
+                ForEach(0..<signature.beats, id: \.self) { beat in
+                    Capsule().fill(isPlaying && metronome.engine.currentBeat == beat ? Theme.inkBright : Theme.borderStrong)
+                        .frame(height: 8)
+                }
+            }
+            .accessibilityHidden(true)
+            Button(action: togglePlay) {
+                Label(isPlaying ? "Stop metronome" : "Start metronome", systemImage: isPlaying ? "stop.fill" : "play.fill")
+            }
+            .buttonStyle(.repsPrimary)
+            TapTempoPad(tap: tapTempo)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: 500)
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.stage.ignoresSafeArea())
+    }
+
+    private var compactBar: some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            Button { expanded = true } label: {
+                HStack(spacing: Theme.Spacing.xs) {
+                    RepsIconView(.metronome, size: 16)
+                    Text("\(bpm) BPM").repsText(.bodyStrong).monospacedDigit()
+                }
+                .frame(minHeight: Theme.Size.minTouch)
+            }
+            .accessibilityLabel("Expand metronome, \(bpm) beats per minute")
+            Spacer(minLength: 0)
+            let beats = MetronomeController.parseMeter(meter).beats
+            if beats <= 6 {
+                BeatStrip(beats: beats, compound: false, activeBeat: isPlaying ? metronome.engine.currentBeat : nil,
+                          beatCount: metronome.engine.beatCount)
+                    .frame(maxWidth: 60)
+            } else {
+                Text("\(isPlaying ? (metronome.engine.currentBeat ?? 0) + 1 : 1)/\(beats)")
+                    .repsText(.caption).monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            ForEach([-1, 1], id: \.self) { amount in
+                Button {
+                    _ = stepTempo(amount); commitTempo()
+                } label: {
+                    Image(systemName: amount < 0 ? "minus" : "plus")
+                        .frame(minWidth: Theme.Size.minTouch, minHeight: Theme.Size.minTouch)
+                }
+                .accessibilityLabel(amount < 0 ? "Decrease tempo" : "Increase tempo")
+            }
+            playButton
+        }
+        .padding(.horizontal, Theme.Spacing.m)
+        .buttonStyle(.repsBare)
+        .glassEffect(.regular, in: Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Pinned metronome")
+    }
+
+    private var card: some View {
         let signature = MetronomeController.parseMeter(meter)
         let compound = signature.unit == 8 && signature.beats >= 6 && signature.beats % 3 == 0
-        Card {
-            SectionHeader(title: "Metronome", icon: .metronome) { playButton }
-            tempoControl
-            BeatStrip(beats: signature.beats, compound: compound,
-                      activeBeat: isPlaying ? metronome.engine.currentBeat : nil,
-                      beatCount: metronome.engine.beatCount)
-            HStack(spacing: Theme.Spacing.m) {
-                Text("\(signature.beats)/\(signature.unit) time" + (metronome.hapticsOnly ? " · silent" : ""))
-                    .repsText(.caption)
-                    .foregroundStyle(Theme.muted)
-                    .contentTransition(.interpolate)
-                    .animation(Theme.Motion.fade, value: metronome.hapticsOnly)
-                    .fixedSize()
-                Spacer(minLength: 0)
-                Button {
-                    adopt()
-                    metronome.engine.resetTempo(to: songTempo)
-                    commitTempo()
-                } label: {
-                    Text("Reset to \(songTempo) BPM")
-                        .repsText(.callout)
-                        .foregroundStyle(Theme.ink)
-                        .frame(minHeight: Theme.Size.minTouch)
+        return Card(padding: EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14)) {
+            VStack(alignment: .leading, spacing: 3) {
+                SectionHeader(title: "Metronome", icon: .metronome) {
+                    if !expanded {
+                        Button { expanded = true } label: { RepsIconView(.expand, size: 16) }
+                            .buttonStyle(.repsIcon)
+                            .accessibilityLabel("Expand metronome")
+                    }
+                    playButton
                 }
+                tempoControl
+                BeatStrip(beats: signature.beats, compound: compound,
+                          activeBeat: isPlaying ? metronome.engine.currentBeat : nil,
+                          beatCount: metronome.engine.beatCount)
+                HStack(spacing: Theme.Spacing.s) {
+                    Text("\(signature.beats)/\(signature.unit)" + (metronome.hapticsOnly ? " · silent" : ""))
+                        .repsText(.caption).foregroundStyle(Theme.muted)
+                        .accessibilityLabel("\(signature.beats)/\(signature.unit) time")
+                    Spacer(minLength: 0)
+                    Button("Tap tempo", action: tapTempo)
+                        .accessibilityHint("Tap in time to set the tempo")
+                    Button("Reset to \(songTempo) BPM") {
+                        adopt()
+                        metronome.engine.resetTempo(to: songTempo)
+                        commitTempo()
+                    }
+                    .disabled(bpm == songTempo)
+                }
+                .repsText(.caption)
                 .buttonStyle(.repsBare)
-                .disabled(bpm == songTempo)
-                .accessibilityHint("Restores the song’s saved tempo")
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            TapTempoPad(tap: tapTempo)
-            if metronome.failed, isMine {
-                Text("Metronome audio could not start. Check audio access and try again.")
-                    .repsText(.caption)
-                    .foregroundStyle(Theme.danger)
+                .frame(minHeight: Theme.Size.minTouch)
+                if metronome.failed, isMine {
+                    Text("Metronome audio could not start. Check audio access and try again.")
+                        .repsText(.caption)
+                        .foregroundStyle(Theme.danger)
+                }
             }
         }
         .onAppear {

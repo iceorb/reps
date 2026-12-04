@@ -1,48 +1,5 @@
 import SwiftUI
 
-struct RecordingCueControls: View {
-    let song: Song
-    @Environment(PracticePlayback.self) private var playback
-    @Binding var editing: Bool
-
-    var body: some View {
-        if MusicPlayer.shared.canPlay(song), let score = playback.player.score {
-            @Bindable var controls = playback
-            let music = MusicPlayer.shared
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                if playback.recordingRun != nil {
-                    if playback.recordingReady && music.connection == .disconnected {
-                        Button("Reconnect Spotify", systemImage: "link") { music.connect() }
-                    } else if playback.recordingReady && music.hasPlaybackSnapshot {
-                        Button(music.isPlaying ? "Pause Spotify" : "Resume Spotify",
-                               systemImage: music.isPlaying ? "pause.fill" : "play.fill") { music.togglePlayback() }
-                            .frame(minHeight: Theme.Size.minTouch)
-                    } else {
-                        Text("Starting Spotify…").repsText(.caption).foregroundStyle(Theme.muted)
-                    }
-                } else if playback.recordingCue != nil && !playback.isPlaying {
-                    Button("Edit Spotify timing", systemImage: "slider.horizontal.3") { editing = true }
-                        .repsText(.caption)
-                        .frame(minHeight: Theme.Size.minTouch)
-                }
-                if playback.recordingRun != nil {
-                    Toggle("Hear tab guitar", isOn: $controls.playsRecordingGuide)
-                        .repsText(.caption)
-                }
-                if let cue = playback.recordingCue, cue.chartBars != nil, let end = cue.marks.last {
-                    Text("Recording ends in bar \(Int(ceil(end.bar))) of \(score.bars.count)")
-                        .repsText(.caption).foregroundStyle(Theme.muted)
-                }
-                if let capo = playback.recordingCue?.capo, capo != song.capo {
-                    Text("Capo \(capo) for this recording").repsText(.caption).foregroundStyle(Theme.muted)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .buttonStyle(.repsPlain)
-        }
-    }
-}
-
 struct RecordingCueEditor: View {
     let song: Song
     let bars: Int

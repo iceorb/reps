@@ -5,7 +5,7 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const read = (key, fallback) => {try {return localStorage.getItem('fr.' + key) || fallback;} catch {return fallback;}};
   const write = (key, value) => {try {localStorage.setItem('fr.' + key, value);} catch {}};
-  const labels = {practice:'Practice room', library:'Song library', log:'Practice journal'};
+  const labels = {practice:'Practice room', library:'Song library', log:'Your practice'};
   const route = () => Object.hasOwn(labels, location.hash.slice(1)) ? location.hash.slice(1) : 'log';
   let songs = [], sessions = [], selectedId = read('selected', ''), ready = false;
   let requestedCase, world;
@@ -88,6 +88,7 @@
     TabPlayback.unmount();
     RepsAnnotations.unmountAll();
     $('section-list').onclick = null;
+    $('score').onscroll = null;
     if (pdfUrl) {URL.revokeObjectURL(pdfUrl);pdfUrl = null;}
   }
   function drawScore(song) {
@@ -136,7 +137,7 @@
     const score = $('score');
     const toggle = $('reader-options').querySelector('.reader-mode');
     let mode = read('reader-mode.' + song.id, 'guide');
-    let selected = -1, startIndex = -1;
+    let selected = -1, startIndex = -1, browsingDuringPlay = false;
     score.replaceChildren();
     const sheets = song.sections.map((section, index) => {
       const guide = DailyDrills.isCourse(song.id) ? null : ChordReader.render(song, index);
@@ -219,7 +220,12 @@
     }
     function select(index, shouldJump) {
       if (!sheets[index]) return;
-      if (index !== startIndex || TabPlayback.isPlaying()) {
+      if (TabPlayback.isPlaying()) {
+        browsingDuringPlay = true;
+        show(index, shouldJump);
+        return;
+      }
+      if (index !== startIndex) {
         startIndex = index;
         const sheet = sheets[index];
         const title = document.createElement('p');
@@ -228,12 +234,17 @@
         TabPlayback.mount($('reader-transport'), {song, score: sheet.playable, sequence,
           onSection: offset => {
             const target = index + offset;
-            show(target, true);
+            if (!browsingDuringPlay) show(target, true);
             title.textContent = 'Playing through · ' + song.sections[target].name;
           },
           onState: playing => {
             if (!playing && startIndex === index) {
-              if (selected !== index) show(index, true);
+              if (browsingDuringPlay && selected !== index) {
+                queueMicrotask(() => {
+                  if (sheet.page.isConnected && startIndex === index && !TabPlayback.isPlaying()) select(selected, false);
+                });
+              }
+              browsingDuringPlay = false;
               title.textContent = 'Playback · ' + song.sections[index].name;
             }
           },
@@ -262,6 +273,11 @@
       if (chip) select(Number(chip.dataset.section), true);
     };
     select(Math.max(0, Math.min(sheets.length - 1, Number(song.lastSection) || 0)), true);
+    score.onscroll = () => {
+      const edge = score.getBoundingClientRect().top + Math.min(70, score.clientHeight / 4);
+      const index = sheets.findLastIndex(s => s.page.getBoundingClientRect().top <= edge);
+      if (index >= 0 && index !== selected) select(index, false);
+    };
     if (!sheets.length) score.textContent = 'This song has no sections.';
   }
 
@@ -319,7 +335,7 @@
     if (route() === 'library') {
       target.replaceChildren();
     } else if (route() === 'log') {
-      BrowseViews.log(target,{sessions,songs,goal,onGoal:editGoal,onLog:day=>sessionForm(day),onEdit:entry=>sessionForm(null,entry),onRefresh:renderSecondary});
+      BrowseViews.log(target,{sessions,songs,goal,onGoal:editGoal,onLog:day=>sessionForm(day),onEdit:entry=>sessionForm(null,entry)});
       $('world-journal').replaceChildren(target.querySelector('.jr-top'));
       PracticeTools.mount($('journal-clock'),freePractice,{notify,onSession,stopwatch:true});
     } else if (!current()) {
@@ -337,7 +353,7 @@
     if(page!=='log')$('world-journal').replaceChildren();
     document.body.dataset.view=page;
     document.title = 'Reps · '+labels[page];
-    renderWorld(requestedCase || (page==='practice'?song?.id:undefined));
+    if (page !== 'log') renderWorld(requestedCase || (page==='practice'?song?.id:undefined));
     requestedCase=undefined;
     $('page-title').textContent = labels[page];
     $('log-practice').hidden = page !== 'log';

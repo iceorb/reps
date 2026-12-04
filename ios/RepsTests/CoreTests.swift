@@ -35,16 +35,30 @@ struct StatsTests {
         #expect(PracticeStats.summary(sessions, range: .month, now: now, calendar: calendar).seconds == 600)
     }
 
+    @Test func passportCountsPracticeDaysAndDistinctSongs() {
+        let entries = [session("2026-11-29", minutes: 1, song: FreePractice.id),
+                       session("2026-11-30", minutes: 5, song: "exercise:chord changes"),
+                       session("2026-12-01", minutes: 3, song: "about-you-easy"),
+                       session("2026-12-02", minutes: 3, song: "about-you-johnmp"),
+                       session("2026-12-02", minutes: 1, song: "first-position"),
+                       session("2026-12-02", minutes: 0, song: "unplayed"),
+                       session("2026-12-03", minutes: 5, song: "tomorrow")]
+        let p = PracticeStats.passport(entries, through: LocalDay(date("2026-12-02"), calendar: calendar), calendar: calendar)
+        #expect(p.songCount == 1)
+        #expect(p.dayCount == 4)
+        #expect(p.firstSong?.songId == "about-you-easy")
+    }
+
     @Test func heatLevelsAndDuration() {
-        #expect([0, 1, 899, 900, 1799, 1800, 3599, 3600].map(PracticeStats.heatLevel) == [0, 1, 1, 2, 2, 3, 3, 4])
+        #expect([0, 1, 299, 300, 599, 600, 1799, 1800].map(PracticeStats.heatLevel) == [0, 1, 1, 2, 2, 3, 3, 4])
         #expect(PracticeStats.formatDuration(3900) == "1 hr 5 min")
         #expect(PracticeStats.formatDuration(723) == "12 min 3 sec")
         #expect(PracticeStats.formatDuration(0) == "0 min")
     }
 
-    @Test func rollingHeatmapHasThirteenWeeks() {
-        let weeks = PracticeStats.heatmap([], period: .rolling13Weeks, now: date("2026-12-01"), calendar: calendar)
-        #expect(weeks.count == 13)
+    @Test func rollingHeatmapHasRequestedWeeks() {
+        let weeks = PracticeStats.heatmap([], period: .rollingWeeks(12), now: date("2026-12-01"), calendar: calendar)
+        #expect(weeks.count == 12)
         #expect(weeks.last?.days.compactMap { $0 }.last?.isToday == true)
     }
 }

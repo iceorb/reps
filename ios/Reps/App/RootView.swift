@@ -27,7 +27,7 @@ struct RootView: View {
         .sheet(isPresented: $router.isMusicPlayerOpen) { MusicPlayerSheet() }
         .tabBarMinimizeBehavior(.onScrollDown)
         // Stays up through the finish summary ("12 min logged") before it leaves.
-        .modifier(SessionAccessoryModifier(isActive: clock.timer != nil || SessionCompanion.shared.lastFinish != nil || MusicPlayer.shared.hasTrack))
+        .modifier(SessionAccessoryModifier(isActive: clock.timer != nil || SessionCompanion.shared.lastFinish != nil || (router.selectedTab != .practice && MusicPlayer.shared.hasTrack)))
         .tint(Theme.inkBright)
         .toast(Bindable(store).saveError)
         .ingestDebugHost()
@@ -43,6 +43,7 @@ struct RootView: View {
         // The companion is attached at launch; this keeps the finish summary in the same frame
         // the timer ends on tabs that show no timer card.
         .linksSessionCompanion()
+        .tracksSmartPractice(playback: playback)
     }
 
     @ViewBuilder

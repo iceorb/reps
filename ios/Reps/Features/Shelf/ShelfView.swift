@@ -21,8 +21,8 @@ enum ShelfSort: String, CaseIterable, Identifiable {
 }
 
 /// The Library's song shelf (web `BrowseViews.library`): the
-/// CD-case stage, the selected song's action bar, the labelled cover strip, and search + sort.
-/// Search and sort sit under the strip in one column and float over the stage on wider layouts.
+/// CD-case stage, the selected song's action bar, and search + sort.
+/// Search and sort sit under the cases in one column and float over the stage on wider layouts.
 struct ShelfView: View {
     let songs: [Song]
     @Binding var selection: Song.ID?
@@ -102,7 +102,6 @@ struct ShelfView: View {
                                    onOpen: { stage.open($0.id) },
                                    onPin: { store?.togglePin($0.id) },
                                    onRemove: remove)
-                    ShelfStrip(songs: row, selection: selected?.id) { selection = $0.id }
                 }
             }
             ShelfToolbar(query: $query, sort: $sort, floating: !layoutClass.isCompact, searching: $searching)

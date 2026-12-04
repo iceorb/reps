@@ -7,6 +7,7 @@ struct WorkspaceScreen: View {
     @Environment(SyncEngine.self) private var sync
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editingGoal = false
+    @State private var selectedDay: LocalDay?
     @State private var creditsOpen = false
     @State private var license: BundledText?
     @State private var logSheet: LogPracticeRequest?
@@ -16,20 +17,17 @@ struct WorkspaceScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                PageHeader(title: AppTab.workspace.pageTitle) {
+                PageHeader(title: "Your practice") {
                     Button { logSheet = LogPracticeRequest() } label: {
                         Label { Text("Log practice") } icon: { RepsIconView(.plus, size: 15) }
                     }
                     .buttonStyle(.repsPrimary)
                 }
-                Group {
-                    ProfileSummaryCard { editingGoal = true }
-                    HeatmapCard(sessions: store.sessions) { logSheet = LogPracticeRequest(day: $0) }
-                    RecentSessionsCard(sessions: store.sessions, songs: store.songs,
-                                       onEdit: { logSheet = LogPracticeRequest(existing: $0) },
-                                       onDelete: { delete($0) })
+                TimelineView(.everyMinute) { context in
+                    VStack(alignment: .leading, spacing: Theme.Spacing.cardGap) {
+                        profileHistory(today: LocalDay(context.date))
+                    }
                 }
-                .animation(Theme.Motion.reduced(Theme.Motion.reflow, reduce: reduceMotion), value: store.sessions)
                 Text("Settings")
                     .repsText(.eyebrow)
                     .foregroundStyle(Theme.muted)
@@ -68,6 +66,21 @@ struct WorkspaceScreen: View {
             }
             #endif
         }
+    }
+
+    @ViewBuilder
+    private func profileHistory(today: LocalDay) -> some View {
+        let sessions = SmartPracticeTimer.shared.history(in: store)
+        let validSelection = selectedDay.flatMap { $0 <= today ? $0 : nil }
+        let visible = validSelection.map { selected in sessions.filter { LocalDay($0.endedAt) == selected } } ?? sessions
+        ProfileSummaryCard(sessions: sessions, selection: $selectedDay, today: today,
+                           goal: store.prefs.dailyGoalMinutes) { editingGoal = true }
+        HeatmapCard(sessions: sessions, picked: $selectedDay) { logSheet = LogPracticeRequest(day: $0) }
+        GuitarPassportCard(sessions: sessions, songs: store.songs, today: today)
+        RecentSessionsCard(sessions: visible, songs: store.songs, day: validSelection,
+                           liveIDs: SmartPracticeTimer.shared.activeSessionIDs,
+                           onShowAll: { selectedDay = nil },
+                           onEdit: { logSheet = LogPracticeRequest(existing: $0) }, onDelete: delete)
     }
 
     // MARK: Sessions

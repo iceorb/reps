@@ -15,6 +15,8 @@ final class AudioHub {
     static let didStop = Notification.Name("AudioHub.didStop")
 
     weak var backingPlayer: AVPlayer?
+    var practiceInputActive = false
+    var hasGuitarOutput: Bool { sources.contains { $0 is GuitarSampler && $0.isSounding } }
     let engine = AVAudioEngine()
     private(set) var sampleRate: Double = 48_000
     private var sources: [AudioHubSource] = []
@@ -44,7 +46,9 @@ final class AudioHub {
         let running = engine.isRunning
         if !running {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            if !practiceInputActive {
+                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            }
             try session.setActive(true)
             let hardware = engine.outputNode.outputFormat(forBus: 0).sampleRate
             sampleRate = hardware > 0 ? hardware : 48_000
@@ -70,7 +74,7 @@ final class AudioHub {
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.sources.contains(where: { $0.isSounding }) else { return }
             self.engine.pause()
-            guard self.backingPlayer == nil else { return }
+            guard self.backingPlayer == nil, !self.practiceInputActive else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
         idleWork = work

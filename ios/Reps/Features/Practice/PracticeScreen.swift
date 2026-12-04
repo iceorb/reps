@@ -1,20 +1,18 @@
 import SwiftUI
 
 /// Practice room (web `#practice`): header with the tuner, quick song strip, song banner, then
-/// the studio grid — tab viewer and notes on the left, timer and metronome pinned on the right;
+/// the studio grid — tab viewer and notes on the left, timer and metronome on the right;
 /// when compact the timer leads: tools, viewer, notes. With nothing on the stand the same tools
 /// run as free practice.
 struct PracticeScreen: View {
     @Environment(LibraryStore.self) private var store
-    @Environment(SessionClock.self) private var clock
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutClass) private var layoutClass
     let playback: PracticePlayback
     @State private var showingOptions = false
-    @State private var editingGoal = false
-    @State private var gridHeight: CGFloat = 0
-    @State private var toolsHeight: CGFloat = 0
+    @State private var showsPinnedMetronome = false
+    @State private var followsScore = false
 
     private enum Anchor: Hashable {
         case banner, viewer, notes
@@ -32,19 +30,27 @@ struct PracticeScreen: View {
         let stand = Stand(song: song, tempo: song.map { store.prefs.tempo(for: $0) } ?? Song.defaultBPM)
         ScrollViewReader { proxy in
             ScreenScroll {
-                PageHeader(title: AppTab.practice.pageTitle) {
-                    GoalButton { editingGoal = true }
+                HStack(spacing: Theme.Spacing.s) {
+                    Text("Practice").repsText(.pageTitle).foregroundStyle(Theme.inkBright)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    if !store.songs.isEmpty {
+                        Menu {
+                            Picker("Song", selection: $router.selectedSongID) {
+                                Text("Free practice").tag(String?.none)
+                                ForEach(ShelfSort.pins.apply(store.songs)) { choice in
+                                    Text(choice.title).tag(Optional(choice.id))
+                                }
+                            }
+                        } label: {
+                            RepsIconView(.shelf).frame(width: Theme.Size.minTouch, height: Theme.Size.minTouch)
+                        }
+                        .accessibilityLabel("Choose practice song")
+                    }
                     TunerButton(tuning: song.map { GuitarTuning($0.tuning) } ?? .standard)
                 }
+                .padding(.top, Theme.Spacing.s)
                 .readableContent()
-            } shelf: {
-                if store.songs.count > 1 || song == nil, !store.songs.isEmpty {
-                    // Tapping the song already on the stand takes it off, for free practice.
-                    ShelfStrip(songs: ShelfSort.pins.apply(store.songs), selection: song?.id) { chosen in
-                        router.selectedSongID = chosen.id == song?.id ? nil : chosen.id
-                    }
-                    .frame(maxWidth: Theme.Layout.maxContentWidth + layoutClass.gutter * 2)
-                }
             } content: {
                 if let song {
                     SongBanner(song: song, onOptions: { showingOptions = true })
@@ -54,33 +60,59 @@ struct PracticeScreen: View {
                             if DailyDrill.isCourse(song.id) {
                                 DailyDrillCard(song: song) { proxy.scrollTo(Anchor.viewer, anchor: .top) }
                             }
-                            if !DailyDrill.isCourse(song.id) || clock.timer.map({ $0.drill == nil || $0.songId != song.id }) == true {
-                                PracticeTimerCard(song: song)
-                            }
-                            MetronomeCard(song: song)
+                            SmartPracticeTimerRow(song: song)
+                            metronome(for: song)
                         }
-                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { toolsHeight = $0 }
-                        .pinnedWhileScrolling(travel: layoutClass.isCompact ? 0 : gridHeight - toolsHeight,
-                                              inset: Theme.Spacing.l)
-                        .zIndex(1)
-                        TabViewerCard(song: song)
-                            .id(Anchor.viewer)
+                        TabViewerCard(song: song) { index in
+                            followsScore = false
+                            proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: index), anchor: UnitPoint(x: 0, y: 0.13))
+                        }
+                        .id(Anchor.viewer)
                         BackingVideoCard(song: song)
                         NotesCard(song: song) {
                             withAnimation(reduceMotion ? nil : Theme.Motion.reflow) { proxy.scrollTo(Anchor.notes, anchor: .bottom) }
                         }
                         .id(Anchor.notes)
                     }
-                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { gridHeight = $0 }
                     .id(song.id)
                 } else {
                     AdaptiveColumns(secondaryLeads: true) {
                         VStack(spacing: Theme.Spacing.cardGap) {
-                            PracticeTimerCard.freePractice
-                            MetronomeCard.freePractice
+                            SmartPracticeTimerRow(song: nil)
+                            metronome(for: nil)
                         }
                         EmptyStand(hasSongs: !store.songs.isEmpty, browse: { router.showShelf() })
                     }
+                }
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { followsScore = false }
+            }
+            .onChange(of: playback.isPlaying) { _, active in followsScore = active }
+            .onChange(of: playback.soundingSection) { old, current in
+                guard followsScore, old != nil, !playback.isFocused, let song, let current else { return }
+                proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: current), anchor: UnitPoint(x: 0, y: 0.13))
+            }
+            .onChange(of: playback.activeSystem) { _, system in
+                guard followsScore, !playback.isFocused, let system, let index = playback.soundingSection else { return }
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
+                    proxy.scrollTo(TabSystemID(section: index, index: system), anchor: .center)
+                }
+            }
+            .overlay(alignment: layoutClass.isCompact ? .top : .topTrailing) {
+                if showsPinnedMetronome {
+                    meter(for: song, compact: true)
+                        .frame(maxWidth: layoutClass.isCompact ? 440 : Theme.Layout.secondaryColumnMin)
+                        .padding(.horizontal, layoutClass.gutter)
+                        .padding(.top, Theme.Spacing.xxs)
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let song, song.kind == .text, !song.sections.isEmpty {
+                    SectionPlaybackActions(song: song, showsTimerStatus: showsPinnedMetronome)
+                        .frame(maxWidth: 540)
+                        .padding(.horizontal, Theme.Spacing.m)
+                        .padding(.bottom, Theme.Spacing.xs)
                 }
             }
             .onAppear {
@@ -102,11 +134,19 @@ struct PracticeScreen: View {
         .onChange(of: stand, initial: true) { _, stand in
             playback.configure(song: stand.song, tempo: stand.tempo)
         }
-        .onDisappear {
-            if !playback.isFocused && playback.recordingRun == nil { playback.stop() }
-        }
         .sheet(isPresented: $showingOptions) { if let song { SongOptionsSheet(song: song) } }
-        .sheet(isPresented: $editingGoal) { DailyGoalSheet() }
+    }
+
+    private func metronome(for song: Song?) -> some View {
+        meter(for: song, compact: false)
+            .onGeometryChange(for: Bool.self) { geometry in
+                geometry.frame(in: .scrollView).maxY <= 0
+            } action: { showsPinnedMetronome = $0 }
+    }
+
+    private func meter(for song: Song?, compact: Bool) -> MetronomeCard {
+        MetronomeCard(songID: song?.id ?? FreePractice.id, bpm: song?.bpm ?? FreePractice.bpm,
+                      meter: song?.meter ?? FreePractice.meter, compact: compact)
     }
 }
 

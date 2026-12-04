@@ -508,6 +508,7 @@
     return 1 + (current.score.bars[index].local ?? index);
   }
   window.TabPlayback = Object.freeze({mount, unmount, readScore, currentBar, isPlaying: () => !!current?.playing,
+    isLooping: () => !!current?.playing && !!current.looping,
     toggle() { if (current?.playButton) togglePlay(current); }
   });
 })();

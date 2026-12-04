@@ -1,14 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Daily-minutes heatmap with a year / 13-week switch and a day detail (web `.jr-heatmap`).
+/// Daily-minutes heatmap with rolling and yearly ranges and a day detail (web `.jr-heatmap`).
 /// Tap a day to pick it; press and drag to scrub with a tick per day and a glass callout.
 struct HeatmapCard: View {
     let sessions: [PracticeSession]
+    @Binding var picked: LocalDay?
     var onLogDay: (LocalDay) -> Void
 
     @State private var period: HeatmapPeriod?
-    @State private var picked: LocalDay?
     @State private var scrub: LocalDay?
     @State private var pulse: HeatmapPulse?
     @State private var cache = HeatmapCache()
@@ -19,16 +19,15 @@ struct HeatmapCard: View {
     @State private var calloutSize = CGSize.zero
     @ScaledMetric(relativeTo: .caption) private var monthRow: CGFloat = 20
     @ScaledMetric(relativeTo: .caption) private var weekdayColumn: CGFloat = 28
-    @Environment(\.layoutClass) private var layoutClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let space = "reps.heatmap"
-    private static let legend = ["0", "<15", "15–29", "30–59", "60+"]
+    private static let legend = ["0", "<5", "5–9", "10–29", "30+"]
     private static let legendSwatch: CGFloat = 10
     private static let calloutGap: CGFloat = 10
 
     private var activePeriod: HeatmapPeriod {
-        period ?? (layoutClass.isCompact ? .rolling13Weeks : .year(LocalDay(Date()).year))
+        period ?? .rollingWeeks(12)
     }
 
     private func currentModel() -> HeatmapModel { cache.model(sessions: sessions, period: activePeriod) }
@@ -38,7 +37,7 @@ struct HeatmapCard: View {
         let geometry = HeatmapGeometry.fitting(width: viewport, weekCount: model.weeks.count)
         let day = scrub ?? model.day(preferring: picked)
         Card {
-            SectionHeader(title: "Practice heatmap") { periodMenu(model) }
+            SectionHeader(title: "Practice calendar") { periodMenu(model) }
             plot(model, geometry, day: day)
             legend
             Divider().overlay(Theme.border)
@@ -47,14 +46,14 @@ struct HeatmapCard: View {
         .coordinateSpace(.named(Self.space))
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .overlay(alignment: .topLeading) { callout(model, geometry) }
-        .onChange(of: model.totals) { old, new in dayTotalsChanged(from: old, to: new, model: model) }
+        .onChange(of: model.totals) { old, new in dayTotalsChanged(from: old, to: new) }
         .onChange(of: ScrollKey(period: model.period, viewport: viewport, cell: geometry.cell), initial: true) {
             showCurrentWeek(model, geometry)
         }
         #if DEBUG
         .onAppear {
             if DebugLaunch.string("RepsHeatmapPeriod") == "year" { period = .year(LocalDay(Date()).year) }
-            if DebugLaunch.string("RepsHeatmapPeriod") == "13w" { period = .rolling13Weeks }
+            if DebugLaunch.string("RepsHeatmapPeriod") == "13w" { period = .rollingWeeks(12) }
             if let back = DebugLaunch.int("RepsHeatmapScrub") { scrub = LocalDay(Date()).adding(days: -back) }
         }
         #endif
@@ -188,7 +187,7 @@ struct HeatmapCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Legend, daily minutes from dark to bright: none, under 15, 15 to 29, 30 to 59, 60 or more")
+        .accessibilityLabel("Legend, daily minutes from dark to bright: none, under 5, 5 to 9, 10 to 29, 30 or more")
     }
 
     private func key(_ level: Int, _ label: String) -> some View {
@@ -295,7 +294,7 @@ struct HeatmapCard: View {
     private func tapped(at point: CGPoint) {
         let model = currentModel()
         let geometry = HeatmapGeometry.fitting(width: viewport, weekCount: model.weeks.count)
-        guard let day = model.nearestDay(to: geometry.slot(at: point)), day != model.day(preferring: picked) else { return }
+        guard let day = model.nearestDay(to: geometry.slot(at: point)), day != picked else { return }
         Haptics.shared.select()
         withAnimation(Theme.Motion.reduced(Theme.Motion.land, reduce: reduceMotion)) { picked = day }
     }
@@ -339,11 +338,10 @@ struct HeatmapCard: View {
 
     // MARK: Reactions
 
-    private func dayTotalsChanged(from old: [LocalDay: Int], to new: [LocalDay: Int], model: HeatmapModel) {
-        guard let grown = new.filter({ $0.value > (old[$0.key] ?? 0) }).keys.max() else { return }
-        pulse = HeatmapPulse(day: grown)
-        if model.slots[grown] != nil, scrub == nil {
-            withAnimation(Theme.Motion.reduced(Theme.Motion.reflow, reduce: reduceMotion)) { picked = grown }
+    private func dayTotalsChanged(from old: [LocalDay: Int], to new: [LocalDay: Int]) {
+        // A running timer regularly refreshes totals. Keep the day the reader selected.
+        if let added = new.keys.filter({ old[$0] == nil }).max() {
+            pulse = HeatmapPulse(day: added)
         }
     }
 

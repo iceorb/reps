@@ -524,7 +524,7 @@
   {
     "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
     "sectionIndex": 0,
-    "sectionDigest": "1202dc6c0bedd9c18f16ae72ea9f5a7e98057213c3e030802bcbcb911a23f5e2",
+    "sectionDigest": "874e557f878e5fb8fc790eec0e164eecffab510898b180f7ef6e8a79582113eb",
     "marks": [
       {"bar": 0, "seconds": 22.71},
       {"bar": 1, "seconds": 25.21}
@@ -533,7 +533,7 @@
   {
     "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
     "sectionIndex": 1,
-    "sectionDigest": "3b30095265e3a91bb8e308c6c3e4f0073b3036aa1df5da12e2bc99fd98d93f72",
+    "sectionDigest": "f6a92a309c6ab10a7661910a92552fbbc8502dd9e60ff9d3d9334661d63a8396",
     "marks": [
       {"bar": 0, "seconds": 25.21},
       {"bar": 8, "seconds": 45.21}
@@ -542,7 +542,7 @@
   {
     "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
     "sectionIndex": 2,
-    "sectionDigest": "1ab05ed7a059e17ccaa829611266c0de5c19c0b33ad2be4c618d8541a12e3487",
+    "sectionDigest": "579534af21572bb0cef3f18d4d37ea08c3d2ed0a4367514896365ca14cacdc99",
     "marks": [
       {"bar": 0, "seconds": 45.21},
       {"bar": 1, "seconds": 47.71}
@@ -551,7 +551,7 @@
   {
     "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
     "sectionIndex": 3,
-    "sectionDigest": "e00304e19ddd47df4c7958ff5c28161457ce3ea7fa4903e95fbbc06a75235992",
+    "sectionDigest": "553a155bb3d1113d45edbcc4e5fd4c26ec9f0de0478c96ae71658b0837c7dc68",
     "marks": [
       {"bar": 0, "seconds": 107.71},
       {"bar": 4, "seconds": 117.71}
@@ -560,7 +560,7 @@
   {
     "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
     "sectionIndex": 4,
-    "sectionDigest": "de2669cd636defde3ce403603111fb41a10542dca6ea7fa8dde03b9f9d2f7d53",
+    "sectionDigest": "ee2675fa087911c43a722f38b3730ab550fdbe89e8f2fbec1ea67382b5f02858",
     "marks": [
       {"bar": 0, "seconds": 140.21},
       {"bar": 8, "seconds": 160.21}
@@ -569,7 +569,7 @@
   {
     "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
     "sectionIndex": 5,
-    "sectionDigest": "287a0595f47229d9bf630ceb49b1e464e1149528aa6b24bd9f4bfd45e62583ec",
+    "sectionDigest": "142ff5d9a4b9adf05178f36595ea76b482ca5761eb848e695c3acec709dc6432",
     "marks": [
       {"bar": 0, "seconds": 245.21},
       {"bar": 3, "seconds": 252.71}
