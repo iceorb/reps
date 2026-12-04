@@ -174,3 +174,30 @@ struct GuitarToneTests {
         #expect(GuitarTone.fingerstyle.stringSpacing < GuitarTone.acoustic.stringSpacing)
     }
 }
+
+@MainActor
+struct ShelfSelectionTests {
+    @Test func draggingSelectsTheCenteredCaseWithoutOpeningIt() {
+        let shelf = ShelfStageModel()
+        let items = ["One", "Two", "Three"].map { ShelfStageModel.Item(id: $0, title: $0) }
+        shelf.setSize(CGSize(width: 390, height: 320), topInset: 0)
+        shelf.sync(items: items, selectedID: "One", animated: false)
+        var changes: [String] = []
+        var opened: [String] = []
+        shelf.onSelect = { id in
+            changes.append(id)
+            shelf.sync(items: items, selectedID: id, animated: true)
+        }
+        shelf.onOpen = { opened.append($0) }
+        shelf.panBegan()
+        let step = shelf.layout.stepPoints
+        shelf.panChanged(translation: -1.2 * step)
+        #expect(shelf.focusIndex == 1)
+        #expect(shelf.selectedID == "Two")
+        shelf.panChanged(translation: -5 * step)
+        shelf.panChanged(translation: -4 * step)
+        shelf.panChanged(translation: -0.2 * step)
+        #expect(changes == ["Two", "Three", "One"])
+        #expect(opened.isEmpty)
+    }
+}

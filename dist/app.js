@@ -297,7 +297,7 @@
     const pins=songs.filter(pinned).map(s=>s.id);
     if(world) {world.update(songs,pins,preferred);return;}
     world=BrowseViews.library($('scene-host'),{
-      songs,pins,initialId:preferred,onPin:togglePin,onDelete:confirmDelete,onImport:openImport,
+      songs,pins,initialId:preferred,followsCenter:()=>route()==='library',onPin:togglePin,onDelete:confirmDelete,onImport:openImport,
       actionLabel:s=>route()==='practice' && s.id===selectedId?'Read tab':'Practice',
       onSelect:id=>{
         if(route()==='practice' && id===selectedId){

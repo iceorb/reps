@@ -111,6 +111,11 @@ struct ShelfView: View {
         }
         .background(Theme.stage)
         .onAppear(perform: connect)
+        .onChange(of: row.map(\.id), initial: true) { _, ids in
+            if !ids.contains(where: { $0 == selection }) {
+                selection = ids.isEmpty ? nil : ids[min(stage.focusIndex, ids.count - 1)]
+            }
+        }
         .onChange(of: songs.map(\.id)) { query = "" }
         .onChange(of: sort) { Haptics.shared.select() }
         #if DEBUG
@@ -140,7 +145,7 @@ struct ShelfView: View {
         .transition(.opacity)
     }
 
-    /// The stage reports taps on cases; the binding stays the source of truth.
+    /// The stage reports case selections; the binding stays the source of truth.
     private func connect() {
         stage.onSelect = { id in selection = id }
         stage.onOpen = { id in

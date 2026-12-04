@@ -55,7 +55,7 @@ struct ShelfStage: View {
             .accessibilityElement()
             .accessibilityLabel("Song shelf")
             .accessibilityValue(focusDescription)
-            .accessibilityHint("Swipe up or down to browse cases. Double tap to select, then again to \(actionTitle.lowercased()).")
+            .accessibilityHint("Swipe up or down to select a case. Double tap to \(actionTitle.lowercased()).")
             .accessibilityAddTraits(.isButton)
             .accessibilityAdjustableAction { direction in
                 model.step(by: direction == .increment ? 1 : -1)

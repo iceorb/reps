@@ -10,7 +10,7 @@ The journal opens around the shared black Three.js stage. Navigation and search 
 
 ## Song library
 
-The CD shelf is the song selector in the library, practice room, pinned shortcuts and session log. Search by title or artist, select a case, then start practice or assign it to a session. The selected case lifts slightly while the rest of the shelf stays within reach. Labeled cover buttons also work with a keyboard and become a case grid on devices without WebGL 2.
+The CD shelf is the song selector in the library, practice room, pinned shortcuts and session log. In the Library, swipe a case into the center to select it, then choose Practice to open that song. You can also search by title or artist. The selected case lifts slightly while the rest of the shelf stays within reach. Labeled cover buttons also work with a keyboard and become a case grid on devices without WebGL 2.
 
 ## Practice
 

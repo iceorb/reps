@@ -32,6 +32,10 @@ class RecordCollection extends HTMLElement {
     this.$('.cd-pages').onclick=e=>{
       const action=e.target.closest('button')?.dataset.action;
       if(!action)return;
+      if (this.followsCenter) {
+        this.centerOn(this.center + (action === 'next' ? 1 : -1));
+        return;
+      }
       this.select(null);
       this.page+=action==='next'?1:-1;
       this.populate();
@@ -47,18 +51,30 @@ class RecordCollection extends HTMLElement {
     if(!this.renderer) return;
     this.records ||= [];
     this.hidden = !this.records.length;
-    this.page=0; this.selected=null;
+    this.page=0; this.center=0; this.wheelOffset=0;
+    this.selected=this.followsCenter ? this.records[0] : null;
     this.populate();
   }
   populate() {
-    this.items.forEach(item=>{ this.scene.remove(item.root); item.dispose(); });
-    this.items=this.records.slice(this.page*pageSize,(this.page+1)*pageSize).map(s=>{
-      const item=makeCase(s,()=>this.paintSoon());
-      this.scene.add(item.root); return item;
+    const last = this.records.length - 1;
+    const first = this.followsCenter
+      ? Math.max(0,Math.min(last + 1 - pageSize,Math.round(this.center) - Math.floor(pageSize / 2)))
+      : this.page * pageSize;
+    const reuse = new Map(this.items.map(item => [item.song, item]));
+    this.items = this.records.slice(first,first + pageSize).map(song => {
+      const existing = reuse.get(song);
+      if (existing) { reuse.delete(song); return existing; }
+      const item = makeCase(song, () => this.paintSoon());
+      this.scene.add(item.root);
+      return item;
     });
-    this.$('.cd-pages').hidden=this.records.length<=pageSize;
-    this.$('[data-action=prev]').disabled=this.page===0;
-    this.$('[data-action=next]').disabled=(this.page+1)*pageSize>=this.records.length;
+    for (const item of reuse.values()) { this.scene.remove(item.root); item.dispose(); }
+    this.windowStart = first;
+    this.$('[data-action=prev]').setAttribute('aria-label', this.followsCenter ? 'Previous case' : 'Previous cases');
+    this.$('[data-action=next]').setAttribute('aria-label', this.followsCenter ? 'Next case' : 'Next cases');
+    this.$('.cd-pages').hidden=this.followsCenter ? last < 1 : this.records.length <= pageSize;
+    this.$('[data-action=prev]').disabled=this.followsCenter ? Math.round(this.center) <= 0 : this.page===0;
+    this.$('[data-action=next]').disabled=this.followsCenter ? Math.round(this.center) >= last : (this.page+1)*pageSize>=this.records.length;
     this.snap=true; this.measure();
   }
   measure() {
@@ -75,8 +91,20 @@ class RecordCollection extends HTMLElement {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w,h,false); this.paintSoon();
   }
+  centerOn(position) {
+    if (!this.records.length) return;
+    this.center = Math.max(0, Math.min(this.records.length - 1, position));
+    const song = this.records[Math.round(this.center)];
+    if (this.selected !== song) {
+      this.selected = song;
+      this.populate();
+      this.dispatchEvent(new CustomEvent('casechange', {detail:song}));
+    }
+    this.paintSoon();
+  }
   select(song) {
     if(!this.renderer || (song && !this.records.includes(song)))return;
+    if (this.followsCenter && song) { this.centerOn(this.records.indexOf(song)); return; }
     this.selected=song;
     if(song){
       const page=Math.floor(this.records.indexOf(song)/pageSize);
@@ -89,12 +117,35 @@ class RecordCollection extends HTMLElement {
     const c=this.canvas;
     c.onpointerdown=e=>{
       if(!e.isPrimary || e.button!==0) return;
-      this.gesture={id:e.pointerId,x:e.clientX,y:e.clientY};
+      this.gesture={id:e.pointerId,x:e.clientX,y:e.clientY,start:this.center};
       c.setPointerCapture(e.pointerId);
     };
+    c.onpointermove=e=>{
+      const g=this.gesture;
+      if(!this.followsCenter || g?.id!==e.pointerId)return;
+      const dx=e.clientX-g.x, dy=e.clientY-g.y;
+      if(!g.drag && Math.abs(dx)>8 && Math.abs(dx)>Math.abs(dy)) g.drag=true;
+      if(!g.drag)return;
+      const step = Math.max(35,this.spread * c.clientWidth / this.camera.right / Math.max(1,this.items.length-1));
+      this.snap=true;
+      this.centerOn(g.start - dx / step);
+    };
+    c.onwheel=e=>{
+      if(!this.followsCenter || (!e.shiftKey && Math.abs(e.deltaY)>=Math.abs(e.deltaX))) return;
+      e.preventDefault();
+      const unit=e.deltaMode===1?16:e.deltaMode===2?c.clientWidth:1;
+      this.wheelOffset=this.wheelOffset+(e.deltaX||e.deltaY)*unit;
+      if(Math.abs(this.wheelOffset)>=40){
+        this.centerOn(Math.round(this.center)+Math.sign(this.wheelOffset));
+        this.wheelOffset=0;
+      }
+    };
     c.onpointerup=e=>{
-      const g=this.gesture; this.gesture=null;
-      if(g?.id!==e.pointerId || Math.hypot(e.clientX-g.x,e.clientY-g.y)>10)return;
+      const g=this.gesture;
+      if(g?.id!==e.pointerId)return;
+      this.gesture=null;
+      if(g.drag){ this.centerOn(Math.round(this.center)); return; }
+      if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>10)return;
       const r=c.getBoundingClientRect(),ray=new T.Raycaster();
       ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),this.camera);
       const hit=ray.intersectObjects(this.items.map(i=>i.root),true)[0];
@@ -103,7 +154,7 @@ class RecordCollection extends HTMLElement {
         const item=this.items.find(i=>i.root===obj); if(item)this.select(item.song);
       }
     };
-    c.onpointercancel=()=>{this.gesture=null;};
+    c.onpointercancel=()=>{if(this.gesture?.drag)this.centerOn(Math.round(this.center));this.gesture=null;};
     c.addEventListener('webglcontextlost',e=>{
       e.preventDefault(); this.hidden=true;
       this.dispatchEvent(new Event('caseunavailable'));
@@ -126,7 +177,9 @@ class RecordCollection extends HTMLElement {
     const n=this.items.length;
     this.items.forEach((item,index)=>{
       const chosen=item.song===this.selected;
-      const t=n>1?index/(n-1)*2-1:0;
+      const t=n>1 ? (this.followsCenter
+        ? (this.windowStart + index - this.center) * 2 / (n-1)
+        : index / (n-1) * 2 - 1) : 0;
       const pose=[t*this.spread,t*(this.compact?1.1:.68)+(chosen ? .16 : 0),
         -t*.77+(chosen ? .48 : 0),-.16,chosen ? -.3 : -.52,-.055];
       const p=item.root.position,r=item.root.rotation;

@@ -92,6 +92,7 @@ final class ShelfStageModel {
 
     @ObservationIgnored private var velocity = 0.0
     @ObservationIgnored private var target: Double?
+    @ObservationIgnored private var followingPan = false
     @ObservationIgnored private var dragBase: Double?
     @ObservationIgnored private var dragSpeed = 0.0
     @ObservationIgnored private var dragStamp = 0.0
@@ -132,6 +133,8 @@ final class ShelfStageModel {
         retargetLifts(animated: animated)
         let selectedIndex = newSelection.flatMap { id in newItems.firstIndex { $0.id == id } }
         if !sameRow {
+            followingPan = false
+            dragBase = nil
             jump(to: selectedIndex ?? min(detent, lastIndex), fading: animated)
         } else if newSelection != previous, let selectedIndex {
             // `quiet`: the screen is still arriving, so go straight there without ticks.
@@ -169,6 +172,7 @@ final class ShelfStageModel {
     // MARK: Scrolling
 
     func scroll(to index: Int, animated: Bool = true) {
+        followingPan = false
         let index = min(max(0, index), lastIndex)
         guard animated, layout.size.width > 0, isActive else {
             jump(to: index, fading: false)
@@ -186,8 +190,9 @@ final class ShelfStageModel {
     /// Moves the centre by whole cases (keyboard arrows, VoiceOver).
     func step(by delta: Int) {
         let index = min(max(0, Int((target ?? position).rounded()) + delta), lastIndex)
-        if focusIndex != index { focusIndex = index }
-        scroll(to: index)
+        guard items.indices.contains(index) else { return }
+        focusIndex = index
+        select(items[index].id)
     }
 
     private func jump(to index: Int, fading: Bool) {
@@ -226,7 +231,16 @@ final class ShelfStageModel {
         guard nearest != detent else { return }
         detent = nearest
         focusIndex = nearest
+        if followingPan { selectCenteredCase() }
         tick(speed: speed)
+    }
+
+    /// Changes the lifted case without interrupting the finger or its coasting spring.
+    private func selectCenteredCase() {
+        guard items.indices.contains(detent), selectedID != items[detent].id else { return }
+        selectedID = items[detent].id
+        retargetLifts(animated: true)
+        onSelect(items[detent].id)
     }
 
     private func tick(speed: Double) {
@@ -289,6 +303,8 @@ final class ShelfStageModel {
     }
 
     func panBegan() {
+        followingPan = true
+        selectCenteredCase()
         releasePress()
         target = nil
         velocity = 0
@@ -511,6 +527,12 @@ final class ShelfStageModel {
             crossDetents(speed: abs(velocity))
             if spring.isSettled {
                 position = goal
+                if followingPan {
+                    detent = Int(goal)
+                    focusIndex = detent
+                    selectCenteredCase()
+                    followingPan = false
+                }
                 velocity = 0
                 target = nil
             } else {

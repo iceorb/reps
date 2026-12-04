@@ -138,7 +138,8 @@
         .join(' ').toLocaleLowerCase().includes(phrase));
       if(sort.value==='title')matching.sort((a,b)=>a.title.localeCompare(b.title));
       if(sort.value==='pins')matching.sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id)));
-      const song=matching.find(s=>s.id===preferred);
+      collection.followsCenter = options.followsCenter?.() === true;
+      const song=matching.find(s=>s.id===preferred) || (collection.followsCenter ? matching[0] : null);
       collection.records=matching;
       collection.refresh?.();
       rail.replaceChildren();
@@ -168,10 +169,11 @@
     import('./collection.js').catch(()=>{collection.hidden=true;});
     return {
       update(records, pinnedIds, preferred) {
-        const rebuild=input.value!=='' || sort.value==='pins' || keyFor(records)!==catalogKey;
+        const centerMode = options.followsCenter?.() === true;
+        const rebuild=collection.followsCenter !== centerMode || input.value!=='' || sort.value==='pins' || keyFor(records)!==catalogKey;
         songs=records; pins=pinnedIds;
-        if(rebuild){input.value='';draw(preferred);return;}
-        const song=matching.find(s=>s.id===preferred);
+        if(rebuild){input.value='';draw(preferred ?? (centerMode ? active?.id : null));return;}
+        const song=matching.find(s=>s.id===preferred) || (centerMode ? active || matching[0] : null);
         select(song||null);
         if(!stage.classList.contains('with-scene'))return;
         if(song && collection.selected!==song)collection.select(song);
