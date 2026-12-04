@@ -23,6 +23,7 @@
 		7E0000000000000000000077 /* about-you.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000076 /* about-you.pdf */; };
 		7E0000000000000000000079 /* arrangement-ratings.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000078 /* arrangement-ratings.json */; };
 		7E0000000000000000000071 /* bundled-songs.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000070 /* bundled-songs.json */; };
+		7E00000000000000000000B1 /* recording-cues.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000B0 /* recording-cues.json */; };
 		7E0000000000000000000091 /* daily-drills.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000090 /* daily-drills.json */; };
 		7E00000000000000000000A6 /* moving-voices-lessons.json in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000A5 /* moving-voices-lessons.json */; };
 		7E0000000000000000000065 /* hey-jude.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000064 /* hey-jude.pdf */; };
@@ -81,6 +82,7 @@
 		7E0000000000000000000076 /* about-you.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/about-you.pdf"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000078 /* arrangement-ratings.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/tabs/arrangement-ratings.json"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000070 /* bundled-songs.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/tabs/bundled-songs.json"; sourceTree = SOURCE_ROOT; };
+		7E00000000000000000000B0 /* recording-cues.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/tabs/recording-cues.json"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000090 /* daily-drills.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/daily-drills.json"; sourceTree = SOURCE_ROOT; };
 		7E00000000000000000000A5 /* moving-voices-lessons.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/moving-voices-lessons.json"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000064 /* hey-jude.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "../dist/assets/tabs/hey-jude.pdf"; sourceTree = SOURCE_ROOT; };
@@ -166,6 +168,7 @@
 				7E0000000000000000000076 /* about-you.pdf */,
 				7E0000000000000000000078 /* arrangement-ratings.json */,
 				7E0000000000000000000070 /* bundled-songs.json */,
+				7E00000000000000000000B0 /* recording-cues.json */,
 				7E0000000000000000000090 /* daily-drills.json */,
 				7E00000000000000000000A5 /* moving-voices-lessons.json */,
 				7E0000000000000000000064 /* hey-jude.pdf */,
@@ -335,6 +338,7 @@
 				7E0000000000000000000077 /* about-you.pdf in Resources */,
 				7E0000000000000000000079 /* arrangement-ratings.json in Resources */,
 				7E0000000000000000000071 /* bundled-songs.json in Resources */,
+				7E00000000000000000000B1 /* recording-cues.json in Resources */,
 				7E0000000000000000000091 /* daily-drills.json in Resources */,
 				7E00000000000000000000A6 /* moving-voices-lessons.json in Resources */,
 				7E0000000000000000000065 /* hey-jude.pdf in Resources */,
@@ -452,7 +456,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -485,7 +489,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -516,7 +520,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -534,7 +538,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -551,7 +555,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";
@@ -577,7 +581,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";

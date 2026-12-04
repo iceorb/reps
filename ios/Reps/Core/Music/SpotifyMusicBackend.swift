@@ -86,6 +86,17 @@ final class SpotifyMusicBackend: NSObject, MusicBackend {
         try await command { $0.play(trackURI, callback: $1) }
     }
 
+    func playbackState() async throws -> MusicPlaybackState {
+        guard let api = remote.playerAPI, remote.isConnected else { throw Failure.notConnected }
+        return try await withCheckedThrowingContinuation { continuation in
+            api.getPlayerState { result, error in
+                if let state = result as? SPTAppRemotePlayerState {
+                    continuation.resume(returning: Self.playback(state))
+                } else { continuation.resume(throwing: error ?? Failure.notConnected) }
+            }
+        }
+    }
+
     func resume() async throws {
         try await command { $0.resume($1) }
     }

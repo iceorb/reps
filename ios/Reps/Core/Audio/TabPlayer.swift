@@ -88,7 +88,7 @@ final class TabPlayer {
 
     /// Spectrum levels for the wave while playing.
     func levels(_ count: Int = 24) -> [Float] {
-        isPlaying ? sampler.bands(count) : [Float](repeating: 0, count: count)
+        (isPlaying || guideClock != nil) ? sampler.bands(count) : [Float](repeating: 0, count: count)
     }
 
     func load(_ score: PlaybackScore?, beats: Int, unit: Int) {
@@ -168,6 +168,67 @@ final class TabPlayer {
         AudioHub.shared.releaseWhenIdle()
     }
 
+    /// A short lookahead on Spotify's clock, sharing the practice sampler and tone.
+    @ObservationIgnored private var guidePrimed = false
+    @ObservationIgnored private var guideNext = 0
+    @ObservationIgnored private var guideClock: (position: Double, host: Double)?
+    @ObservationIgnored private var guideEvents: [(seconds: Double, event: PlaybackScore.Event)] = []
+
+    func prepareGuide(_ cue: SectionRecordingCue, capoOffset: Int) {
+        guideEvents = (score?.events ?? []).compactMap { event in
+            guard let time = cue.seconds(atBar: event.at) else { return nil }
+            let notes = event.notes.map { PlaybackScore.Note(string: $0.string, pitch: $0.pitch.map { $0 + capoOffset }) }
+            return (time, PlaybackScore.Event(at: event.at, notes: notes))
+        }
+    }
+
+    func primeGuide() throws {
+        try AudioHub.shared.start()
+        guidePrimed = true
+    }
+
+    func silenceGuide() {
+        guard guidePrimed else { return }
+        guidePrimed = false
+        guideClock = nil
+        sampler.silence()
+        AudioHub.shared.releaseWhenIdle()
+    }
+
+    func soundGuide(at position: Double) throws {
+        guard !guideEvents.isEmpty else { return }
+        let host = ProcessInfo.processInfo.systemUptime
+        if !guidePrimed || !AudioHub.shared.engine.isRunning { try primeGuide() }
+        let jumped = guideClock.map { abs((position - $0.position) - (host - $0.host)) >= 0.05 } ?? true
+        if jumped {
+            sampler.silence()
+            guideNext = guideEvents.firstIndex { $0.seconds >= position - 0.045 } ?? guideEvents.count
+        }
+        guideClock = (position, host)
+        let now = sampler.clock, rate = sampler.sampleRate
+        let tone = lock.withLock { transport.tone }
+        while guideNext < guideEvents.count, guideEvents[guideNext].seconds <= position + 0.075 {
+            let (seconds, event) = guideEvents[guideNext]
+            if seconds >= position - 0.045 {
+                pluck(event, at: now + Int64(max(0.002, seconds - position) * rate),
+                      rate: rate, tone: tone, gain: 0.55)
+            }
+            guideNext += 1
+        }
+    }
+
+    private func pluck(_ event: PlaybackScore.Event, at frame: Int64, rate: Double, tone: GuitarTone, gain: Float = 1) {
+        if event.notes.count >= 3 {
+            sampler.damp(except: Set(event.notes.map(\.string)), atFrame: frame)
+        }
+        let downbeat = event.at.truncatingRemainder(dividingBy: 1) == 0
+        let level = gain * Float((downbeat ? 1 : 0.87) / Double(event.notes.count).squareRoot())
+        for (order, note) in event.notes.reversed().enumerated() {
+            let offset = Int64(Double(order) * tone.stringSpacing * rate)
+            sampler.pluck(string: note.string, pitch: note.pitch, atFrame: frame + offset, level: level, tone: tone)
+        }
+    }
+
     private func schedule(_ score: PlaybackScore, generation: UUID) {
         let now = sampler.clock
         let rate = sampler.sampleRate
@@ -194,16 +255,8 @@ final class TabPlayer {
                 if frame > now + Int64(0.10 * rate) { break }
                 if frame >= now - Int64(0.03 * rate) {
                     let onset = max(now + Int64(0.002 * rate), frame)
-                    if event.notes.count >= 3 {
-                        sampler.damp(except: Set(event.notes.map(\.string)), atFrame: max(now, frame))
-                    }
                     let downbeat = event.at.truncatingRemainder(dividingBy: 1) == 0
-                    let level = Float((downbeat ? 1 : 0.87) / Double(event.notes.count).squareRoot())
-                    let tone = transport.tone
-                    for (order, note) in event.notes.reversed().enumerated() {
-                        let offset = Int64(Double(order) * tone.stringSpacing * rate)
-                        sampler.pluck(string: note.string, pitch: note.pitch, atFrame: onset + offset, level: level, tone: tone)
-                    }
+                    pluck(event, at: onset, rate: rate, tone: transport.tone)
                     strums.append((Double(onset - now) / rate, event.notes.count, downbeat))
                 }
                 transport.next += 1

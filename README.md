@@ -14,7 +14,7 @@ The CD shelf is the song selector in the library, practice room, pinned shortcut
 
 ## Practice
 
-Select a song in Song library and choose a section. Supported numeric text tabs offer sampled acoustic guitar playback at an adjustable BPM. Play section works on one section, and Play through carries the pulse into the following sections. ASCII tabs approximate timing from note spacing. Chord diagrams show string positions and fretting fingers for supported chord labels. The metronome supports tap tempo and compound time. The practice timer logs completed sessions, including sessions you finish early. The song menu lets you change tuning, capo, tempo and time signature.
+Select a song in Song library and choose a section. Supported numeric text tabs offer sampled acoustic guitar playback at an adjustable BPM. Play section works on one section, and Play through carries the pulse into the following sections. On iPhone, **Play with Spotify** plays a timed section with the tab cursor and guitar guide following the recording’s clock. Turn off **Hear tab guitar** to hear the recording alone. Kilby Girl’s eight-bar intro includes measured timing and a capo 4 cue. For another section of a linked song, **Set Spotify timing** lets you mark its start, optional midpoint, and end. ASCII tabs approximate timing from note spacing. Chord diagrams show string positions and fretting fingers for supported chord labels. The metronome supports tap tempo and compound time. The practice timer logs completed sessions, including sessions you finish early. The song menu lets you change tuning, capo, tempo and time signature.
 
 ## Storage
 

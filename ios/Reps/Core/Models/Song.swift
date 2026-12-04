@@ -4,6 +4,7 @@ import Foundation
 struct TabSection: Codable, Hashable, Sendable {
     var name: String
     var text: String
+    var recordingCue: SectionRecordingCue?
 }
 
 /// PencilKit stroke data and the size of the staff body when its first mark was made.

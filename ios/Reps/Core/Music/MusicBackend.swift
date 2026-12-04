@@ -36,6 +36,7 @@ protocol MusicBackend: AnyObject {
     func connect(playing trackURI: String?) async throws
     /// Starts a track from the beginning, e.g. `spotify:track:<id>`.
     func play(trackURI: String) async throws
+    func playbackState() async throws -> MusicPlaybackState
     func resume() async throws
     func pause() async throws
     func seek(to seconds: TimeInterval) async throws

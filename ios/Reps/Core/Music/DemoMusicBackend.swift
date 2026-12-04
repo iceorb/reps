@@ -57,6 +57,8 @@ final class DemoMusicBackend: MusicBackend {
         move(to: 0, playing: true)
     }
 
+    func playbackState() async throws -> MusicPlaybackState { state }
+
     func resume() async throws {
         guard state.track != nil else { return }
         move(to: position, playing: true)

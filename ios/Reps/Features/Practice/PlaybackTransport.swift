@@ -34,7 +34,10 @@ struct PlaybackTransport: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    FlowLayout(spacing: M.optionGap, lineSpacing: 0) { options }
+                    if playback.recordingRun == nil {
+                        FlowLayout(spacing: M.optionGap, lineSpacing: 0) { options }
+                    }
+                    RecordingCueControls(song: song)
                     if let notice = playback.throughNotice {
                         Text(notice).repsText(.caption).foregroundStyle(Theme.muted)
                     }
@@ -76,8 +79,7 @@ struct PlaybackPattern: View {
     @Environment(PracticePlayback.self) private var playback
 
     var body: some View {
-        let player = playback.player
-        FlowWave(isActive: player.isPlaying, seconds: { _ in player.elapsed }, bands: { [playback] _ in playback.levels() })
+        FlowWave(isActive: playback.patternActive, seconds: { _ in playback.patternElapsed }, bands: { [playback] _ in playback.levels() })
     }
 }
 

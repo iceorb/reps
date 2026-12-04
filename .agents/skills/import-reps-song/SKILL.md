@@ -19,11 +19,13 @@ Numeric playback reads aligned `e B G D A E` rows, high to low, with matching ba
 
 ## Line up the tab with a recording
 
-Identify the exact performance and edition. A tutorial, studio recording, and live take can have different introductions, repeats, or tempos. Keep the Spotify track link for listening. Spotify restricts synchronizing its streams with visual media. Keep automatic tab following for a backing recording that supports that use. [Spotify iOS SDK policy](https://developer.spotify.com/documentation/ios/reference)
+Identify the exact performance and edition. A tutorial, studio recording, and live take can have different introductions, repeats, or tempos. For the approved Reps Spotify play-along, use the exact track ID from the song’s artwork entry. App Remote supplies playback position. Analyze the audio during import. If you use a second source for the full recording, compare its duration and waveform with the Spotify edition or preview before transferring timestamps.
 
-When a matching local recording is available for practice, cue each transcribed passage against that file. Write the recording time and its matching bar and beat in a short line under the section heading, outside the six string rows. For example, “Demo take · 0:12.4 at bar 1, beat 1.” Count a pickup from its actual beat. Identify which occurrence of a repeated passage the cue belongs to. Independently check a later downbeat by ear to catch drift. For a simplified arrangement or isolated excerpt, mark just the span that matches. Leave unverified times out.
+When a matching recording is available for analysis, cue each transcribed passage against that file. Write the recording time and its matching bar and beat in a short line under the section heading, outside the six string rows. For example, “Demo take · 0:12.4 at bar 1, beat 1.” Count a pickup from its actual beat. Identify which occurrence of a repeated passage the cue belongs to. Independently check a later downbeat by ear to catch drift. For a simplified arrangement or isolated excerpt, mark just the span that matches. Leave unverified times out.
 
 To check a proposed start and BPM, mark recognizable attacks near the beginning, middle, and end in a waveform editor. Use a distinctive chord change or melody to identify the right occurrence. Read each timestamp from the recording at normal speed. Timestamps calculated from the proposed tempo would make the check circular. For a passage too short to supply independent checks, record which attack you confirmed and leave the timing provisional.
+
+For a recording file, the [attack measurement script](scripts/measure_attacks.py) decodes audio with ffmpeg and finds a transient inside each independently identified time window. Run it with Python and NumPy. For example, `measure_attacks.py take.wav --window 0=0.065..0.17 --window 15=5.52..5.68 --window 31=11.38..11.54`. It prints measured marks for the checker and flags quiet or ambiguous windows. Confirm the attack belongs to the written instrument or a rhythmically coincident event. A repeated drumbeat alone cannot identify which verse is playing.
 
 Run the [alignment checker](scripts/check_alignment.py) per section. Supply the predicted section start in seconds, a tolerance in milliseconds, and pairs of tab beat offset and observed recording seconds. Beat zero is the start of the written section, including any leading rest. Use Reps’ playback pulse (two dotted-quarter pulses per bar in 6/8). This example checks a 120 BPM passage over eight bars of 4/4 with a 50 ms tolerance.
 
@@ -34,6 +36,8 @@ python3 .agents/skills/import-reps-song/scripts/check_alignment.py \
 ```
 
 A similar signed error throughout points to the start cue. An error that grows suggests tempo drift. An abrupt jump suggests a missed rest, repeat, edit, or wrong passage. Recheck the music, then validate with independent attacks. A pass covers only the measured points in that recording.
+
+Install checked timings in `dist/assets/tabs/recording-cues.json`. Each entry contains the exact `trackID`, zero-based `sectionIndex` to distinguish repeats, the lowercase SHA-256 of the parsed UTF-8 section text in `sectionDigest`, and increasing `marks` with zero-based fractional `bar` and recording `seconds`. The marks span bar zero through the end of the final bar. Add interior marks where tempo changes, then check attacks between them. Include `capo` when the recording calls for a different capo than the practice sheet. An edited section requires a fresh check. Unmapped sections on iOS offer personal timing in the reader.
 
 For synchronized playback, test the timing logic with a local click recording whose downbeats are known. Check the first attack after an intro, a later bar, and starting directly at a later section. Verify pause, seek, and tempo changes against the recording clock. Listen to the actual arrangement separately before describing its cues as verified.
 

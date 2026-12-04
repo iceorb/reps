@@ -62,9 +62,18 @@ final class PracticePlayback {
         var capo: Int
         var meter: String
         var kind: SongKind
+        var cue: SectionRecordingCue?
     }
 
-    var isPlaying: Bool { player.isPlaying }
+    private let music: MusicPlayer
+    private(set) var recordingCue: SectionRecordingCue?
+    private(set) var recordingRun: UUID?
+    private(set) var recordingReady = false
+    var playsRecordingGuide = true
+
+    init(music: MusicPlayer = .shared) { self.music = music }
+
+    var isPlaying: Bool { player.isPlaying || recordingRun != nil }
     var canPlay: Bool { unavailable == nil && player.score != nil }
 
     // MARK: Loading
@@ -99,7 +108,8 @@ final class PracticePlayback {
         sourceSong = song
         let index = song.currentSectionIndex
         let signature = Signature(songID: song.id, section: index, text: song.sections[safe: index]?.text ?? "",
-                                  tuning: song.tuning, capo: song.capo, meter: song.meter, kind: song.kind)
+                                  tuning: song.tuning, capo: song.capo, meter: song.meter, kind: song.kind,
+                                  cue: song.sections[safe: index]?.recordingCue)
         if signature != loaded {
             stop()
             throughNotice = nil
@@ -111,8 +121,14 @@ final class PracticePlayback {
             endFollowing()
             let section = preparedSection(for: song, index: index)
             meter = song.meterParts
+            recordingCue = nil
             switch section.audio {
             case .success(let playable):
+                if let track = MusicPlayer.trackID(for: song), let part = song.sections[safe: index] {
+                    let digest = SectionRecordingCue.digest(part)
+                    let candidates = [part.recordingCue].compactMap { $0 } + SectionRecordingCue.bundled
+                    recordingCue = candidates.first { $0.matches(track: track, section: index, digest: digest, bars: playable.bars.count) }
+                }
                 unavailable = nil
                 mapNotes(section.score, playable)
                 player.load(playable, beats: meter.beats, unit: meter.unit)
@@ -130,6 +146,7 @@ final class PracticePlayback {
     private func unload() {
         guard loaded != nil else { return }
         stop()
+        recordingCue = nil
         sourceSong = nil
         loaded = nil
         throughNotice = nil
@@ -203,7 +220,41 @@ final class PracticePlayback {
         follow()
     }
 
+    func playRecording() {
+        guard !isPlaying, let song = sourceSong, let cue = recordingCue,
+              let start = cue.marks.first, let end = cue.marks.last else { return }
+        let run = UUID()
+        throughNotice = nil
+        player.prepareGuide(cue, capoOffset: (cue.capo ?? song.capo) - song.capo)
+        if playsRecordingGuide {
+            do { try player.primeGuide() }
+            catch {
+                playsRecordingGuide = false
+                throughNotice = "The guitar guide couldn’t start. You can still follow the recording."
+            }
+        }
+        recordingRun = run
+        // Give the remote time to report the seek before the section's first attack.
+        music.startPlayAlong(run, song: song, at: max(0, start.seconds - 0.25), until: end.seconds) { [weak self] success in
+            guard let self, recordingRun == run else { return }
+            guard success else {
+                stop()
+                throughNotice = "Spotify couldn’t start at the section cue. Open Spotify and try again."
+                return
+            }
+            recordingReady = true
+            updateIdleTimer()
+            follow()
+        }
+    }
+
     func stop() {
+        if let run = recordingRun, let cue = recordingCue {
+            music.endPlayAlong(run, trackID: cue.trackID)
+        }
+        player.silenceGuide()
+        recordingRun = nil
+        recordingReady = false
         stoppedByUser = true
         player.stop()
         restoreSection()
@@ -253,7 +304,17 @@ final class PracticePlayback {
 
     /// Where the playhead is right now, nil when stopped.
     func cursor() -> Cursor? {
-        guard let bars = player.score?.bars, !bars.isEmpty, let progress = player.position else { return nil }
+        guard let bars = player.score?.bars, !bars.isEmpty else { return nil }
+        if recordingRun != nil {
+            guard recordingReady, let cue = recordingCue, music.track?.id == cue.trackID,
+                  let point = cue.position(at: music.currentPosition), Int(point.bar) < bars.count else { return nil }
+            let bar = bars[Int(point.bar)]
+            return Cursor(progress: point.bar, system: bar.system,
+                          x: min(1, bar.from + point.bar.truncatingRemainder(dividingBy: 1) * bar.length),
+                          elapsed: music.currentPosition - (cue.marks.first?.seconds ?? 0),
+                          barSeconds: point.barSeconds, barCount: bars.count)
+        }
+        guard let progress = player.position else { return nil }
         let bar = bars[min(bars.count - 1, Int(progress))]
         let within = progress - progress.rounded(.down)
         let part = passage.last { Double($0.firstBar) <= progress }
@@ -262,10 +323,13 @@ final class PracticePlayback {
                       elapsed: part == nil ? player.elapsed : local * barSeconds, barSeconds: barSeconds, barCount: part?.audio.bars.count ?? bars.count)
     }
 
+    var patternActive: Bool { player.isPlaying || (recordingReady && music.isPlaying && playsRecordingGuide) }
+    var patternElapsed: Double { recordingReady ? music.currentPosition : player.elapsed }
+
     /// The sampler's 24 spectrum bands, read at most once per pattern frame so several views
     /// can listen without speeding up the analyser's smoothing.
     func levels() -> [Float] {
-        guard player.isPlaying else { return [] }
+        guard patternActive else { return [] }
         let now = ProcessInfo.processInfo.systemUptime
         if now - spectrum.at >= Theme.Motion.patternFrame * 0.9 || spectrum.bands.isEmpty {
             spectrum = (now, player.levels())
@@ -315,7 +379,27 @@ final class PracticePlayback {
 
     /// Publishes the active system and chord when they change; false once playback has ended.
     private func track() -> Bool {
-        guard player.isPlaying, let cursor = cursor() else {
+        if let cue = recordingCue, recordingRun != nil,
+           music.connection != .connected || music.track?.id != cue.trackID || music.failed ||
+           music.currentPosition >= (cue.marks.last?.seconds ?? 0) {
+            stop()
+            return false
+        }
+        if recordingRun != nil {
+            if music.isPlaying && playsRecordingGuide {
+                do { try player.soundGuide(at: music.currentPosition) }
+                catch {
+                    playsRecordingGuide = false
+                    throughNotice = "The guitar guide couldn’t start. The tab is following Spotify."
+                }
+            } else { player.silenceGuide() }
+        }
+        if recordingRun != nil, cursor() == nil {
+            activeSystem = nil
+            soundingChord = nil
+            return true
+        }
+        guard isPlaying, let cursor = cursor() else {
             let finished = !stoppedByUser
             restoreSection()
             endFollowing()
@@ -344,7 +428,7 @@ final class PracticePlayback {
 
     /// Keeps the screen awake while playing or reading in focus mode.
     private func updateIdleTimer() {
-        let wanted = isFocused || (loaded != nil && player.isPlaying)
+        let wanted = isFocused || (loaded != nil && isPlaying)
         guard wanted != heldIdleTimer else { return }
         heldIdleTimer = wanted
         KeepAwake.set(wanted, for: ObjectIdentifier(self))

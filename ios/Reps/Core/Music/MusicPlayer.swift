@@ -204,6 +204,79 @@ final class MusicPlayer {
         await inFlight?.value
     }
 
+    /// Seek only after the exact recording is loaded. The cursor starts from a fresh service reading.
+    private var playAlongID: UUID?
+    private enum CueError: Error { case playbackNotConfirmed }
+
+    func startPlayAlong(_ id: UUID, song: Song, at seconds: Double, until end: Double,
+                        completion: @escaping (Bool) -> Void) {
+        guard let trackID = Self.trackID(for: song), isAvailable, connection != .connecting else {
+            completion(false)
+            return
+        }
+        playAlongID = id
+        clearLoop()
+        let needsLink = connection == .disconnected
+        if needsLink { connection = .connecting }
+        let uri = "spotify:track:" + trackID
+        send(onFailure: { player in
+            if player.connection == .connecting { player.connection = .disconnected }
+            if player.playAlongID == id { completion(false) }
+        }) { [self] backend in
+            if needsLink {
+                try await backend.connect(playing: uri)
+                connection = .connected
+            }
+            guard playAlongID == id else { return }
+            let loaded = try await backend.playbackState()
+            guard playAlongID == id else { return }
+            if loaded.track?.id != trackID { try await backend.play(trackURI: uri) }
+            // App Remote may acknowledge play before the new track is current.
+            var seekDate = now()
+            for attempt in 0..<12 {
+                guard playAlongID == id else { return }
+                let state = try await backend.playbackState()
+                if state.track?.id == trackID, let track = state.track, track.duration >= end {
+                    guard playAlongID == id else { return }
+                    seekDate = now()
+                    try await backend.seek(to: seconds)
+                    guard playAlongID == id else { return }
+                    if !state.isPlaying { try await backend.resume() }
+                    break
+                }
+                if attempt == 11 { throw CueError.playbackNotConfirmed }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            for _ in 0..<12 {
+                guard playAlongID == id else { return }
+                let state = try await backend.playbackState()
+                guard playAlongID == id else { return }
+                let expected = seconds + now().timeIntervalSince(seekDate)
+                if state.track?.id == trackID, state.isPlaying, state.position >= seconds - 0.035,
+                   state.position <= expected + 0.15 {
+                    owner = (song.id, trackID)
+                    receive(.playback(state))
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            throw CueError.playbackNotConfirmed
+        } onSuccess: { player in
+            if player.playAlongID == id { completion(true) }
+        }
+    }
+
+    func endPlayAlong(_ id: UUID, trackID: String) {
+        guard playAlongID == id else { return }
+        playAlongID = nil
+        send { backend in
+            let state = try await backend.playbackState()
+            if state.track?.id == trackID, state.isPlaying { try await backend.pause() }
+        }
+    }
+
+    var currentPosition: TimeInterval { position(at: now()) }
+
     // MARK: Track ids
 
     /// The track id in an exact `open.spotify.com/track/<id>` link or a `spotify:track:<id>` URI.

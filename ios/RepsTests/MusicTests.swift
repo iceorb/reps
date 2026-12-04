@@ -26,6 +26,8 @@ private final class FakeMusicBackend: MusicBackend {
         push(position: 0, playing: true)
     }
 
+    func playbackState() async throws -> MusicPlaybackState { state }
+
     func resume() async throws {
         calls.append("resume")
         push(position: position, playing: true)
@@ -86,6 +88,53 @@ struct MusicPlayerTests {
         player.toggle(for: song)
         await player.settle()
         return player
+    }
+
+    @Test func recordingDrivesCursorDuringPauseSeekAndSectionEnd() async throws {
+        let music = await connectedPlayer()
+        var song = try #require(StarterCatalog.seeds().first { $0.id == "kilby-girl-the-backseat-lovers" })
+        song.lastSection = 0
+        let playback = PracticePlayback(music: music)
+        playback.configure(song: song, tempo: 82)
+        let cue = try #require(playback.recordingCue)
+        #expect(cue.marks.last?.bar == 8)
+        // Independent attacks measured on the album recording, outside the fitted endpoints.
+        for (beat, observed) in [(1.0, 0.4876), (15.0, 5.6063), (23.0, 8.5333), (31.0, 11.4620)] {
+            let predicted = try #require(cue.seconds(atBar: beat / 4))
+            #expect(abs(predicted - observed) < 0.005)
+        }
+        #expect(abs((cue.seconds(atBar: 4) ?? 0) - 5.9725) < 0.0001)
+        playback.playRecording()
+        await music.settle()
+        #expect(playback.recordingReady)
+        #expect(!playback.player.isPlaying)
+        clock.advance(5.9725)
+        #expect(abs((playback.cursor()?.progress ?? -1) - 4) < 0.001)
+        music.pause()
+        await music.settle()
+        clock.advance(12)
+        #expect(abs((playback.cursor()?.progress ?? -1) - 4) < 0.001)
+        music.seek(to: 0.12)
+        await music.settle()
+        #expect(playback.cursor()?.progress == 0)
+        music.play()
+        await music.settle()
+        clock.advance(13)
+        try await Task.sleep(for: .milliseconds(120))
+        await music.settle()
+        #expect(!music.isPlaying && playback.recordingRun == nil)
+    }
+
+    @Test func changedChartAndWrongRecordingCannotUseAnImportedCue() throws {
+        var song = try #require(StarterCatalog.seeds().first { $0.id == "kilby-girl-the-backseat-lovers" })
+        let playback = PracticePlayback()
+        playback.configure(song: song, tempo: song.bpm)
+        let original = try #require(playback.recordingCue)
+        #expect(!original.matches(track: "other", section: 0, digest: original.sectionDigest, bars: 8))
+        #expect(!original.matches(track: original.trackID, section: 1, digest: original.sectionDigest, bars: 8))
+        song.sections[0].text += "\nDifferent arrangement"
+        playback.configure(song: song, tempo: song.bpm)
+        #expect(playback.recordingCue == nil)
     }
 
     @Test func positionFollowsTheClockWhilePlaying() async {
