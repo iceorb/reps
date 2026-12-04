@@ -170,6 +170,7 @@ private struct SessionRow: View {
         let day = calendar.isDateInToday(session.endedAt) ? "Today"
             : calendar.isDateInYesterday(session.endedAt) ? "Yesterday"
             : session.endedAt.formatted(.dateTime.year().month(.abbreviated).day())
+        if session.songId == DailyDrill.songID, let lesson = session.drill?.section { return day + " · " + lesson }
         if session.drill != nil { return day + " · Daily drill" }
         return day + " · " + (session.isManual ? "Logged manually" : session.endedAt.formatted(date: .omitted, time: .shortened))
     }

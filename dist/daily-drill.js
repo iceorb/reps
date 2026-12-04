@@ -1,117 +1,114 @@
 (() => {
   'use strict';
-  const seconds = 240;
-  const phases = ['Try it', 'Fix one spot', 'Play from memory', 'Use it in a song'];
+  const songID = 'first-position', seconds = 360;
+  const phases = ['Find the notes', 'Work on the movement', 'Try from memory', 'Play the phrase'];
   let catalog;
 
-  function dayKey(value) {
-    const d = new Date(value);
-    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
-  }
-  function progress(sessions, count, now = Date.now()) {
-    const day = dayKey(now);
-    const complete = sessions.filter(s => Number.isInteger(s.drill?.level) && s.drill.level >= 0 &&
-      s.drill.level < count && s.seconds >= seconds && dayKey(s.endedAt) <= day);
-    complete.sort((a, b) => Date.parse(a.endedAt) - Date.parse(b.endedAt) || a.id.localeCompare(b.id));
-    let level = complete[0]?.drill.level ?? 0, cleanDays = 0, today, lastDay;
-    for (const s of complete) {
-      const date = dayKey(s.endedAt);
-      if (date === lastDay) continue;
-      lastDay = date;
-      if (date === day) today = s;
-      if (s.drill.level !== level) continue;
-      cleanDays = s.drill.steady === true ? cleanDays + 1 : 0;
-      if (cleanDays === 2) { level = Math.min(level + 1, count - 1); cleanDays = 0; }
+  function progress(sessions, level, count) {
+    const passed = new Set();
+    let latest;
+    for (const s of sessions) {
+      const i = s.drill?.level;
+      if (s.songId !== songID || s.seconds < seconds || !Number.isInteger(i) || i < 0 || i >= count) continue;
+      if (s.drill.steady === true) passed.add(i);
+      if (i === level && (!latest || Date.parse(s.endedAt) > Date.parse(latest.endedAt) ||
+          (s.endedAt === latest.endedAt && s.id > latest.id))) latest = s;
     }
-    return {level, cleanDays, today, canChooseStart: !complete.length};
+    return {passed, latest};
   }
-  function mount(panel, {getSessions, start, toggle, rate, notify}) {
-    panel.innerHTML = '<header><strong>Daily drill</strong><small></small></header><h3></h3><p class="drill-pattern"></p>' +
-      '<div class="drill-stage" hidden><progress max="240" aria-label="Daily drill progress"></progress><strong></strong></div>' +
-      '<p class="drill-cue" aria-live="polite"></p><p class="drill-detail"></p><label class="drill-placement">Choose starting skill <select></select></label><div class="drill-actions">' +
-      '<button class="pt-start" type="button"></button><button class="pt-finish" type="button" hidden>Needs work</button></div>';
+
+  function mount(panel, {song, getSessions, start, toggle, finish, rate, select, openTab, notify}) {
+    panel.innerHTML = '<header><strong></strong><small></small></header><h3></h3><p class="drill-pattern"></p>' +
+      '<div class="drill-stage" hidden><progress max="360" aria-label="Lesson progress"></progress><strong></strong></div>' +
+      '<p class="drill-cue" aria-live="polite"></p><div class="drill-actions"><button class="pt-start" type="button"></button>' +
+      '<button class="pt-finish" type="button" hidden></button></div><div class="drill-links"><button type="button" data-lesson="tab">Open lesson tab</button>' +
+      '<button type="button" data-lesson="audio">Hear example</button><button type="button" data-lesson="next" hidden></button></div>' +
+      '<label class="drill-placement">Choose lesson<select></select></label><small class="drill-detail"></small> <a class="drill-source" target="_blank" rel="noopener"></a>';
     const find = s => panel.querySelector(s);
-    let levels, timer, elapsed = 0, snapshot, lastDay, plan, saving = false, alive = true;
-    let startingLevel = 0;
-    const placement = find('select');
-    placement.onchange = () => { startingLevel = Number(placement.value); draw(); };
-    const main = find('.pt-start'), again = find('.pt-finish');
+    const main = find('.pt-start'), secondary = find('.pt-finish'), picker = find('select'), nextButton = find('[data-lesson="next"]');
     const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+    let levels, timer, elapsed = 0, index = -1, latest, next, saving = false, alive = true;
+    const active = () => timer?.songId === songID && !!timer.drill;
+    const selected = () => song.sections[song.lastSection || 0]?.name;
     function draw() {
       if (!levels || !alive) return;
-      const sessions = getSessions(), day = dayKey(Date.now());
-      if (sessions !== snapshot || day !== lastDay) {
-        plan = progress(sessions, levels.length);
-        snapshot = sessions; lastDay = day;
-      }
-      const done = plan.today, active = timer?.drill;
-      const index = active?.level ?? done?.drill.level ?? (plan.canChooseStart ? startingLevel : plan.level);
+      index = active() ? timer.drill.level : levels.findIndex(l => l.title === selected());
       const lesson = levels[index];
+      panel.hidden = !lesson;
       if (!lesson) return;
-      panel.hidden = false;
-      placement.parentElement.hidden = !!timer || !plan.canChooseStart;
-      put(find('small'), '4 min · Skill ' + (index + 1) + '/' + levels.length);
+      const plan = progress(getSessions(), index, levels.length);
+      latest = plan.latest;
+      const grade = !active() && latest && typeof latest.drill.steady !== 'boolean';
+      const available = levels.filter(l => song.sections.some(s => s.name === l.title));
+      next = available.find(l => !plan.passed.has(levels.indexOf(l)));
+      put(find('header strong'), lesson.unit);
+      put(find('header small'), 'Lesson ' + (index + 1) + ' of ' + levels.length);
       put(find('h3'), lesson.title);
       put(find('.drill-pattern'), lesson.pattern);
-      find('.drill-stage').hidden = !active;
-      again.hidden = !!active || !done || typeof done.drill.steady === 'boolean';
-      main.hidden = !active && !!done && typeof done.drill.steady === 'boolean';
-      main.disabled = saving || (!active && !done && !!timer);
-      again.disabled = saving;
-      let cue, detail = '';
-      if (active) {
-        const phase = elapsed < 30 ? 0 : elapsed < 120 ? 1 : elapsed < 180 ? 2 : 3;
+      put(find('.drill-detail'), plan.passed.size + ' of ' + levels.length + ' complete');
+      const source = find('.drill-source');
+      put(source, 'Read Carcassi · p. ' + lesson.sourcePage);
+      source.href = 'assets/tabs/first-position.pdf#page=' + lesson.bookletPage;
+      find('.drill-stage').hidden = !active();
+      picker.parentElement.hidden = active();
+      picker.value = lesson.title;
+      nextButton.hidden = active() || grade || !next || !plan.passed.has(index);
+      if (next) put(nextButton, 'Next study · ' + next.title);
+      main.disabled = saving || (!active() && !grade && !!timer);
+      secondary.hidden = !active() && !grade;
+      secondary.disabled = saving;
+      if (active()) {
+        const phase = elapsed < 60 ? 0 : elapsed < 180 ? 1 : elapsed < 240 ? 2 : 3;
         const left = Math.max(0, seconds - elapsed);
         find('progress').value = elapsed;
         put(find('.drill-stage strong'), phases[phase] + ' · ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
-        cue = [lesson.first, lesson.fix, lesson.recall, lesson.apply][phase];
-        if (phase === 3) detail = [timer.songTitle, active.section].filter(Boolean).join(' · ');
-        put(main, timer.deadline ? 'Pause drill' : 'Resume drill');
-      } else if (done) {
-        if (!main.hidden) { cue = lesson.check; put(main, 'Two clean tries'); }
-        else if (!done.drill.steady) cue = 'Logged for today. Repeat this skill next time.';
-        else if (plan.level !== index) cue = 'Logged for today. Next time, ' + levels[plan.level].title.toLowerCase() + '.';
-        else cue = plan.cleanDays ? 'Logged for today. 1 of 2 clean days. Try it from memory next time.' : 'Logged for today. Choose another pair of bars next time.';
+        put(find('.drill-cue'), [lesson.first, lesson.fix, lesson.recall, lesson.apply][phase]);
+        put(main, timer.deadline ? 'Pause lesson' : 'Resume lesson');
+        put(secondary, 'Finish early');
       } else {
-        cue = lesson.first;
-        detail = plan.cleanDays ? '1 of 2 clean days. Try it from memory first.'
-          : index === levels.length - 1 ? 'After two clean days, choose a new passage.' : 'Two clean days unlock the next skill.';
-        put(main, timer ? 'Practice timer in use' : 'Start 4-minute drill');
+        put(find('.drill-cue'), grade ? lesson.check : (latest?.drill.steady === false ? 'Repeat this lesson. ' : '') + lesson.first);
+        put(main, grade ? 'Played it cleanly' : timer ? 'Practice timer in use' : 'Start 6-minute lesson');
+        put(secondary, 'Keep practicing');
       }
-      put(find('.drill-cue'), cue);
-      put(find('.drill-detail'), detail);
-      find('.drill-detail').hidden = !detail;
+      const audition = find('[data-lesson="audio"]');
+      audition.hidden = selected() !== lesson.title;
+      put(audition, TabPlayback.isPlaying() ? 'Stop example' : 'Hear example');
     }
-    async function grade(steady) {
-      if (saving || !plan?.today) return;
+    async function check(steady) {
+      if (saving || !latest) return;
       saving = true; draw();
-      try { await rate(plan.today, steady); }
+      try { await rate(latest, steady); }
       catch { notify?.('Could not save your check-in. Try again.'); }
       finally { saving = false; draw(); }
     }
     main.onclick = () => {
-      if (timer?.drill) toggle();
-      else if (plan?.today) grade(true);
-      else if (!timer && plan) start(plan.canChooseStart ? startingLevel : plan.level);
+      if (active()) toggle();
+      else if (latest && typeof latest.drill.steady !== 'boolean') check(true);
+      else if (!timer && index >= 0) start(index);
     };
-    again.onclick = () => grade(false);
+    secondary.onclick = () => active() ? finish() : check(false);
+    picker.onchange = () => select(picker.value);
+    nextButton.onclick = () => { if (next) select(next.title); };
+    find('[data-lesson="tab"]').onclick = () => { select(levels[index].title); openTab(); };
+    find('[data-lesson="audio"]').onclick = () => TabPlayback.toggle();
     catalog ??= fetch('assets/daily-drills.json').then(r => {
-      if (!r.ok) throw new Error('Daily drill library unavailable');
+      if (!r.ok) throw new Error('Course unavailable');
       return r.json();
     }).catch(e => { catalog = undefined; throw e; });
-    const rollover = setInterval(() => { if (dayKey(Date.now()) !== lastDay) draw(); }, 30000);
     catalog.then(value => {
-      levels = value;
       if (!alive) return;
-      for (const [i, lesson] of levels.entries()) placement.add(new Option(lesson.title, String(i)));
+      levels = value;
+      for (const [i, lesson] of levels.entries()) {
+        if (song.sections.some(s => s.name === lesson.title)) picker.add(new Option((i + 1) + '. ' + lesson.title, lesson.title));
+      }
       draw();
     }).catch(() => {
-      if (alive) { panel.hidden = false; panel.textContent = 'Daily drills could not load. Reopen Practice to try again.'; }
+      if (alive) { panel.hidden = false; panel.textContent = 'Course could not load. Reopen the record to try again.'; }
     });
     return {
       update(current, elapsedSeconds) { timer = current; elapsed = elapsedSeconds; draw(); },
-      destroy() { alive = false; clearInterval(rollover); }
+      destroy() { alive = false; }
     };
   }
-  window.DailyDrills = {mount, progress, seconds};
+  window.DailyDrills = {mount, progress, seconds, songID};
 })();

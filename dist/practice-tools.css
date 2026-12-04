@@ -229,3 +229,7 @@
 .drill-actions button { min-height:44px; }
 .drill-placement { display:grid; gap:.35rem; color:var(--muted); font-size:.78rem; margin:.7rem 0; }
 .drill-placement select { width:100%; min-height:38px; color:var(--ink); background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:0 .45rem; font:inherit; }
+.drill-links { display:flex; flex-wrap:wrap; gap:.3rem .8rem; margin:.5rem 0; }
+.drill-links button { min-height:40px; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:.85rem; text-decoration:underline; text-underline-offset:.2em; }
+.drill-source { display:inline-block; margin-inline-start:.6rem; color:var(--ink); font-size:.8rem; text-underline-offset:.2em; }
+@media(max-width:620px) { .course-record #practice-tools { order:-1; } }

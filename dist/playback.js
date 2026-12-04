@@ -481,7 +481,7 @@
     if (!current?.playing || !current.duration) return null;
     return 1 + Math.floor(Math.max(0, position(current, current.context.currentTime)) % current.score.bars.length);
   }
-  window.TabPlayback = Object.freeze({mount, unmount, readScore, currentBar,
+  window.TabPlayback = Object.freeze({mount, unmount, readScore, currentBar, isPlaying: () => !!current?.playing,
     toggle() { if (current?.playButton) togglePlay(current); }
   });
 })();

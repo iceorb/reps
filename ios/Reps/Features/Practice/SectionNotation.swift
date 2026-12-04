@@ -15,7 +15,7 @@ struct SectionNotation: View {
 
     var body: some View {
         let guide = StarterCatalog.chordGuide(for: song, section: sectionIndex)
-        let chart = ChordSheet(score: score, guide: guide)
+        let chart = song.id == DailyDrill.songID ? nil : ChordSheet(score: score, guide: guide)
         VStack(alignment: .leading, spacing: Theme.Spacing.l) {
             if let chart {
                 Picker("Notation", selection: $showsTab) {
@@ -47,7 +47,7 @@ struct SectionNotation: View {
                              zoom: zoom, annotationSong: song, inkTool: inkSection == sectionIndex ? inkTool : nil)
             }
             if sectionIndex == song.currentSectionIndex, let url = StarterCatalog.referencePDF(for: song) {
-                Button(song.id == "about-you-the-1975" ? "Open video tab screenshots" : "Open original score (PDF)", systemImage: "doc.richtext") { opensPDF = true }
+                Button(song.id == DailyDrill.songID ? "Open Carcassi method booklet" : song.id == "about-you-the-1975" ? "Open video tab screenshots" : "Open original score (PDF)", systemImage: "doc.richtext") { opensPDF = true }
                     .buttonStyle(.repsPlain)
                     .fullScreenCover(isPresented: $opensPDF) { TabDocumentViewer(url: url, title: song.title) }
             }

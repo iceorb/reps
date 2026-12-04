@@ -2,6 +2,8 @@
 
 Reps is a touch-friendly guitar practice app. Upload a TXT, ASCII TAB or PDF file, or paste tablature into the importer. The eight starter songs include “I’ve Seen It”, “Hey Jude”, “Seasons”, “Kilby Girl”, and “About You”. “About You” includes six fingerstyle excerpts from Oby Robiin’s tutorial with its on-screen tab and a backing video player. “Hey Jude”, “Seasons”, and “Kilby Girl” each have a playable guitar part, a beginner song sheet, and the original score PDF.
 
+The shelf also includes **First Position**, a twelve-lesson beginner guitar course. Open the record for a six-minute lesson, play the example, or read the corresponding scan from Carcassi’s guitar method. Each lesson saves its own progress.
+
 ## Practice journal
 
 The journal opens around the shared black Three.js stage. Navigation and search surround the cases. The practice timer and totals sit directly below the stage, followed by the heatmap. Start the stopwatch for free practice, or log a previous session by date, duration, and song or exercise. Tap a heatmap day for its sessions, switch between calendar years and a rolling 13-week view, or edit entries in recent history. Streaks count consecutive local calendar days with practice and continue through yesterday while today is in progress. Sessions count toward the local date they finish. The timer’s dot-and-square pattern advances with elapsed practice time and holds when paused. During tab playback, the pattern responds to the guitar audio. Both views respect the device’s Reduce Motion setting.

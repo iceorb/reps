@@ -7,8 +7,10 @@ struct DrillAttempt: Codable, Hashable, Sendable {
 }
 
 struct DailyDrill: Decodable {
-    let title, pattern, first, fix, recall, apply, check: String
-    static let seconds = 240
+    let title, unit, pattern, first, fix, recall, apply, check: String
+    let sourcePage, bookletPage: Int
+    static let songID = "first-position"
+    static let seconds = 360
     static let levels: [Self] = {
         guard let url = Bundle.main.url(forResource: "daily-drills", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return [] }
@@ -17,121 +19,120 @@ struct DailyDrill: Decodable {
 
     static func phase(at seconds: Int) -> Int {
         switch seconds {
-        case ..<30: 0
-        case ..<120: 1
-        case ..<180: 2
+        case ..<60: 0
+        case ..<180: 1
+        case ..<240: 2
         default: 3
         }
     }
 
-    static let phases = ["Try it", "Fix one spot", "Play from memory", "Use it in a song"]
+    static let phases = ["Find the notes", "Work on the movement", "Try from memory", "Play the phrase"]
 
-    /// A day can earn one check. An unfinished timer keeps its journal minutes without advancing.
     struct Progress {
-        let level: Int
-        let cleanDays: Int
-        let today: PracticeSession?
-        let canChooseStart: Bool
+        let passed: Set<Int>
+        let latest: PracticeSession?
 
-        init(sessions: [PracticeSession], now: Date) {
-            let day = LocalDay(now)
-            let completed = sessions.filter {
-                guard let attempt = $0.drill else { return false }
-                return levels.indices.contains(attempt.level) && $0.seconds >= seconds && LocalDay($0.endedAt) <= day
-            }.sorted { ($0.endedAt, $0.id) < ($1.endedAt, $1.id) }
-            canChooseStart = completed.isEmpty
-            var next = completed.first?.drill?.level ?? 0, clean = 0
-            var lastDay: LocalDay?, current: PracticeSession?
-            for session in completed {
-                let date = LocalDay(session.endedAt)
-                guard date != lastDay, let attempt = session.drill else { continue }
-                lastDay = date
-                if date == day { current = session }
-                guard attempt.level == next else { continue }
-                clean = attempt.steady == true ? clean + 1 : 0
-                if clean == 2 { next = min(next + 1, levels.count - 1); clean = 0 }
+        init(sessions: [PracticeSession], level: Int) {
+            let complete = sessions.filter {
+                $0.songId == songID && $0.seconds >= seconds && levels.indices.contains($0.drill?.level ?? -1)
             }
-            level = next; cleanDays = clean; today = current
+            passed = Set(complete.compactMap { $0.drill?.steady == true ? $0.drill?.level : nil })
+            latest = complete.filter { $0.drill?.level == level }.max { ($0.endedAt, $0.id) < ($1.endedAt, $1.id) }
         }
     }
 }
 
 struct DailyDrillCard: View {
-    let song: Song?
-    @State private var startingLevel = 0
+    let song: Song
+    var openTab: () -> Void
+    @State private var showsBooklet = false
     @Environment(LibraryStore.self) private var store
     @Environment(SessionClock.self) private var clock
+    @Environment(PracticePlayback.self) private var playback
+
+    private func select(_ lesson: DailyDrill) {
+        guard let offset = song.sections.firstIndex(where: { $0.name == lesson.title }) else { return }
+        _ = store.updateSong(song.id) { $0.lastSection = offset }
+    }
 
     var body: some View {
-        if !DailyDrill.levels.isEmpty {
-            TimelineView(.periodic(from: .now, by: 60)) { time in
-                let progress = DailyDrill.Progress(sessions: store.sessions, now: time.date)
-                let active = clock.timer?.drill
-                let index = active?.level ?? progress.today?.drill?.level ?? (progress.canChooseStart ? startingLevel : progress.level)
-                if let lesson = DailyDrill.levels[safe: index] {
-                    Card {
-                        HStack {
-                            Text("Daily drill").repsText(.eyebrow).foregroundStyle(Theme.muted)
-                            Spacer()
-                            Text("4 min · Skill \(index + 1)/\(DailyDrill.levels.count)").repsText(.caption).foregroundStyle(Theme.muted)
-                        }
-                        Text(lesson.title).repsText(.title).foregroundStyle(Theme.inkBright)
-                        Text(lesson.pattern).repsText(.bodyStrong).foregroundStyle(Theme.ink)
-                        if let timer = clock.timer, let attempt = active {
-                            TimelineView(.periodic(from: .now, by: 1)) { tick in
-                                let elapsed = Int(timer.elapsed(at: tick.date))
-                                let phase = DailyDrill.phase(at: elapsed)
-                                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                                    ProgressView(value: min(1, max(0, Double(elapsed) / Double(DailyDrill.seconds))))
-                                    Text(DailyDrill.phases[phase] + " · " + PracticeStats.clockText(Int(ceil(timer.remainingTime(at: tick.date)))))
-                                        .repsText(.bodyStrong).monospacedDigit()
-                                    Text([lesson.first, lesson.fix, lesson.recall, lesson.apply][phase]).repsText(.callout)
-                                    if phase == 3 { Text([timer.songTitle, attempt.section].compactMap { $0 }.joined(separator: " · ")).repsText(.caption) }
-                                }
-                            }
-                            Button(clock.isRunning ? "Pause drill" : "Resume drill") {
-                                if clock.isRunning { clock.pause() } else { clock.resume() }
-                            }.buttonStyle(.repsPlain)
-                        } else if let session = progress.today {
-                            if let steady = session.drill?.steady {
-                                Text(steady ? "Logged for today. " + nextStep(progress, after: index) : "Logged for today. Repeat this skill next time.")
-                                    .repsText(.callout)
-                            } else {
-                                Text(lesson.check).repsText(.callout)
-                                FlowLayout(spacing: Theme.Spacing.s) {
-                                    Button("Two clean tries") { rate(session, steady: true) }.buttonStyle(.repsPrimary)
-                                    Button("Needs work") { rate(session, steady: false) }.buttonStyle(.repsPlain)
-                                }
-                            }
-                        } else {
-                            Text(lesson.first).repsText(.callout)
-                            if progress.canChooseStart && clock.timer == nil {
-                                Menu("Choose starting skill") {
-                                    ForEach(DailyDrill.levels.indices, id: \.self) { i in
-                                        Button(DailyDrill.levels[i].title) { startingLevel = i }
-                                    }
-                                }.repsText(.caption).foregroundStyle(Theme.inkBright)
-                            }
-                            Text(progress.cleanDays > 0 ? "1 of 2 clean days. Try it from memory first."
-                                 : index == DailyDrill.levels.count - 1 ? "After two clean days, choose a new passage."
-                                 : "Two clean days unlock the next skill.")
-                                .repsText(.caption).foregroundStyle(Theme.muted)
-                            Button(clock.timer == nil ? "Start 4-minute drill" : "Practice timer in use") {
-                                clock.start(kind: .countdown, songID: song?.id ?? FreePractice.id,
-                                            songTitle: song?.title ?? FreePractice.title,
-                                            drill: DrillAttempt(level: index, section: song.flatMap { $0.sections[safe: $0.currentSectionIndex]?.name }))
-                            }.buttonStyle(.repsPrimary).disabled(clock.timer != nil)
+        let levels = DailyDrill.levels
+        let selected = song.sections[safe: song.currentSectionIndex]?.name
+        let active = clock.timer?.songId == song.id ? clock.timer?.drill?.level : nil
+        if let index = active ?? levels.firstIndex(where: { $0.title == selected }), let lesson = levels[safe: index] {
+            let progress = DailyDrill.Progress(sessions: store.sessions, level: index)
+            Card {
+                HStack {
+                    Text(lesson.unit).repsText(.eyebrow).foregroundStyle(Theme.muted)
+                    Spacer()
+                    Text("Lesson \(index + 1) of \(levels.count)").repsText(.caption).foregroundStyle(Theme.muted)
+                }
+                Text(lesson.title).repsText(.title)
+                Text(lesson.pattern).repsText(.bodyStrong)
+                if let timer = clock.timer, active != nil {
+                    TimelineView(.periodic(from: .now, by: 1)) { tick in
+                        let elapsed = Int(timer.elapsed(at: tick.date))
+                        let phase = DailyDrill.phase(at: elapsed)
+                        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                            ProgressView(value: min(1, max(0, Double(elapsed) / Double(DailyDrill.seconds))))
+                            Text(DailyDrill.phases[phase] + " · " + PracticeStats.clockText(Int(ceil(timer.remainingTime(at: tick.date)))))
+                                .repsText(.bodyStrong).monospacedDigit()
+                            Text([lesson.first, lesson.fix, lesson.recall, lesson.apply][phase]).repsText(.callout)
                         }
                     }
+                    FlowLayout(spacing: Theme.Spacing.s) {
+                        Button(clock.isRunning ? "Pause lesson" : "Resume lesson") {
+                            if clock.isRunning { clock.pause() } else { clock.resume() }
+                        }.buttonStyle(.repsPrimary)
+                        Button("Finish early") { clock.finish() }.buttonStyle(.repsPlain)
+                    }
+                } else if let entry = progress.latest, entry.drill?.steady == nil {
+                    Text(lesson.check).repsText(.callout)
+                    FlowLayout(spacing: Theme.Spacing.s) {
+                        Button("Played it cleanly") { rate(entry, steady: true) }.buttonStyle(.repsPrimary)
+                        Button("Keep practicing") { rate(entry, steady: false) }.buttonStyle(.repsPlain)
+                    }
+                } else {
+                    Text(lesson.first).repsText(.callout)
+                    if progress.latest?.drill?.steady == false {
+                        Text("Repeat this lesson when you next pick up the guitar.").repsText(.caption)
+                    }
+                    Button(clock.timer == nil ? "Start 6-minute lesson" : "Practice timer in use") {
+                        clock.start(kind: .countdown, songID: song.id, songTitle: song.title,
+                                    drill: DrillAttempt(level: index, section: lesson.title))
+                    }.buttonStyle(.repsPrimary).disabled(clock.timer != nil)
+                    if progress.passed.contains(index), let next = levels.indices.first(where: { !progress.passed.contains($0) && song.sections.map(\.name).contains(levels[$0].title) }) {
+                        Button("Next study · " + levels[next].title) { select(levels[next]) }.buttonStyle(.repsPlain)
+                    }
+                }
+                FlowLayout(spacing: Theme.Spacing.s) {
+                    Button("Open lesson tab") { select(lesson); openTab() }.buttonStyle(.repsPlain)
+                    if selected == lesson.title && playback.canPlay {
+                        Button(playback.isPlaying ? "Stop example" : "Hear example") { playback.toggle() }.buttonStyle(.repsPlain)
+                    }
+                    if active == nil {
+                        Menu("Choose lesson") {
+                            ForEach(levels.indices, id: \.self) { i in
+                                if song.sections.contains(where: { $0.name == levels[i].title }) {
+                                    Button { select(levels[i]) } label: {
+                                        if progress.passed.contains(i) { Label(levels[i].title, systemImage: "checkmark") }
+                                        else { Text(levels[i].title) }
+                                    }
+                                }
+                            }
+                        }.buttonStyle(.repsPlain)
+                    }
+                }
+                Text("\(progress.passed.count) of \(levels.count) complete").repsText(.caption).foregroundStyle(Theme.muted)
+                if let url = StarterCatalog.referencePDF(for: song) {
+                    Button("Read Carcassi · p. \(lesson.sourcePage)") { showsBooklet = true }
+                        .font(.footnote).buttonStyle(.borderless)
+                        .fullScreenCover(isPresented: $showsBooklet) {
+                            TabDocumentViewer(url: url, title: "Carcassi · Guitar method", initialPageIndex: lesson.bookletPage - 1)
+                        }
                 }
             }
         }
-    }
-
-    private func nextStep(_ progress: DailyDrill.Progress, after index: Int) -> String {
-        if progress.level != index { return "Next time, " + DailyDrill.levels[progress.level].title.lowercased() + "." }
-        if progress.cleanDays == 0 { return "Choose another pair of bars next time." }
-        return "1 of 2 clean days. Try it from memory next time."
     }
 
     private func rate(_ session: PracticeSession, steady: Bool) {

@@ -13,7 +13,10 @@ struct TabDocumentViewer: View {
     @State private var model = TabDocumentModel()
     @Environment(\.dismiss) private var dismiss
 
-    init(url: URL, title: String) {
+    let initialPageIndex: Int
+
+    init(url: URL, title: String, initialPageIndex: Int = 0) {
+        self.initialPageIndex = initialPageIndex
         self.url = url
         self.title = title
     }
@@ -25,11 +28,11 @@ struct TabDocumentViewer: View {
             .statusBarHidden(!model.showsChrome)
             .persistentSystemOverlays(model.showsChrome ? .automatic : .hidden)
             .onAppear {
-                model.load(url)
+                model.load(url, initialPageIndex: initialPageIndex)
                 model.keepAwake(true)
             }
             .onDisappear { model.keepAwake(false) }
-            .onChange(of: url) { _, new in model.load(new) }
+            .onChange(of: url) { _, new in model.load(new, initialPageIndex: initialPageIndex) }
     }
 }
 
@@ -239,7 +242,7 @@ final class TabDocumentModel {
 
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
-    func load(_ url: URL) {
+    func load(_ url: URL, initialPageIndex: Int = 0) {
         guard loaded != url else { return }
         loaded = url
         guard let document = PDFDocument(url: url), document.pageCount > 0 else {
@@ -255,9 +258,9 @@ final class TabDocumentModel {
         applyRotation(to: document)
         pdfView.restingInsets = UIEdgeInsets(top: IngestMetrics.Viewer.barHeight + Theme.Spacing.l, left: 0,
                                              bottom: document.pageCount > 1 ? IngestMetrics.Viewer.barHeight + Theme.Spacing.xxl : 0, right: 0)
-        pdfView.show(document)
+        pdfView.show(document, initialPageIndex: initialPageIndex)
         pageCount = document.pageCount
-        pageIndex = 0
+        syncPage()
         #if DEBUG
         IngestDebug.prepare(self)
         #endif
@@ -356,7 +359,10 @@ final class FittingPDFView: PDFView {
     /// Room kept clear above the first page and below the last, so neither rests under the floating controls.
     var restingInsets = UIEdgeInsets.zero
 
-    func show(_ document: PDFDocument) {
+    private var openingPage = 0
+
+    func show(_ document: PDFDocument, initialPageIndex: Int = 0) {
+        openingPage = initialPageIndex
         self.document = document
         isFitted = true
         readerHasMoved = false
@@ -426,18 +432,22 @@ final class FittingPDFView: PDFView {
         maxScaleFactor = fit * M.maxZoom
         if isFitted { scaleFactor = fit }
         isRefitting = false
-        restAtTopIfUnread()
+        restAtOpeningPageIfUnread()
         // PDFKit moves the page again in its own layout pass and once more when a rotation ends.
-        DispatchQueue.main.async { [weak self] in self?.restAtTopIfUnread() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.rotationSettle) { [weak self] in self?.restAtTopIfUnread() }
+        DispatchQueue.main.async { [weak self] in self?.restAtOpeningPageIfUnread() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.rotationSettle) { [weak self] in self?.restAtOpeningPageIfUnread() }
     }
 
     private static let rotationSettle: TimeInterval = 0.45
 
     /// Until the reader has moved the page, it rests with its top edge just below the controls.
-    private func restAtTopIfUnread() {
+    private func restAtOpeningPageIfUnread() {
         guard isFitted, !readerHasMoved, let scroll = scrollView(in: self), !scroll.isDragging, !scroll.isZooming else { return }
         let top = -scroll.adjustedContentInset.top
+        if openingPage > 0, let target = document?.page(at: openingPage) {
+            if currentPage !== target { go(to: target) }
+            return
+        }
         if abs(scroll.contentOffset.y - top) > 0.5 {
             scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: top), animated: false)
         }

@@ -6,6 +6,7 @@ import SwiftUI
 /// run as free practice.
 struct PracticeScreen: View {
     @Environment(LibraryStore.self) private var store
+    @Environment(SessionClock.self) private var clock
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutClass) private var layoutClass
@@ -50,8 +51,12 @@ struct PracticeScreen: View {
                         .id(Anchor.banner)
                     AdaptiveColumns(secondaryLeads: true) {
                         VStack(spacing: Theme.Spacing.cardGap) {
-                            DailyDrillCard(song: song)
-                            PracticeTimerCard(song: song)
+                            if song.id == DailyDrill.songID {
+                                DailyDrillCard(song: song) { proxy.scrollTo(Anchor.viewer, anchor: .top) }
+                            }
+                            if song.id != DailyDrill.songID || clock.timer.map({ $0.drill == nil || $0.songId != song.id }) == true {
+                                PracticeTimerCard(song: song)
+                            }
                             MetronomeCard(song: song)
                         }
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { toolsHeight = $0 }
@@ -71,7 +76,6 @@ struct PracticeScreen: View {
                 } else {
                     AdaptiveColumns(secondaryLeads: true) {
                         VStack(spacing: Theme.Spacing.cardGap) {
-                            DailyDrillCard(song: nil)
                             PracticeTimerCard.freePractice
                             MetronomeCard.freePractice
                         }

@@ -123,7 +123,7 @@ struct Song: Codable, Identifiable, Hashable, Sendable {
     var artworkKey: String { id }
     var artwork: Artwork? { Artwork.catalog[artworkKey] }
     /// The known recording on Spotify, or a Spotify search for the title and artist.
-    var spotifyURL: URL? { artwork?.url ?? Artwork.spotifySearch(title: title, artist: artist) }
+    var spotifyURL: URL? { id == DailyDrill.songID ? nil : artwork?.url ?? Artwork.spotifySearch(title: title, artist: artist) }
     var artistLine: String { (artist?.isEmpty == false ? artist : nil) ?? "Personal tab" }
     var currentSectionIndex: Int { max(0, min(sections.count - 1, lastSection ?? 0)) }
     var isStandardTuning: Bool { Fingerings.isStandardTuning(tuning) }

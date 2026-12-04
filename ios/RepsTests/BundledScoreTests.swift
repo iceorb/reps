@@ -16,7 +16,7 @@ struct BundledScoreTests {
         let upgraded = LibraryStore(directory: folder)
         #expect(upgraded.song(id: "hey-jude-the-beatles")?.notes == "My practice notes")
         #expect(upgraded.song(id: "greensleeves") == nil)
-        for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6), ("about-you-the-1975", 2)] {
+        for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6), ("about-you-the-1975", 2), (DailyDrill.songID, 8)] {
             let song = try #require(upgraded.song(id: id))
             let url = try #require(StarterCatalog.referencePDF(for: song))
             #expect(PDFDocument(url: url)?.pageCount == pages)

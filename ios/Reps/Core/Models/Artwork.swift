@@ -30,6 +30,9 @@ struct Artwork: Hashable, Sendable {
         "kilby-girl-the-backseat-lovers": Artwork(
             assetName: "cover-kilby-girl-the-backseat-lovers", album: "When We Were Friends", artist: "The Backseat Lovers",
             url: URL(string: "https://open.spotify.com/track/1170VohRSx6GwE6QDCHPPH")!),
+        "first-position": Artwork(
+            assetName: "cover-first-position", album: "First Position", artist: "Reps Guitar Studies",
+            url: URL(string: "https://archive.org/details/newimprovedmetho00carc")!),
         "greensleeves": Artwork(
             assetName: "cover-greensleeves", album: "The Ultimate Guitar Collection", artist: "Julian Bream",
             url: URL(string: "https://open.spotify.com/track/2cbuL8X3QSPUvyG8zaSgRm")!),

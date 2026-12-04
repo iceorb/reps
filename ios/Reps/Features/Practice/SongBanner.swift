@@ -34,11 +34,11 @@ struct SongBanner: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                     HStack(spacing: Theme.Spacing.s + 1) {
                         MiniBars(playback: playback, musicPlaying: musicPlaying)
-                        Text("On the stand").repsText(.eyebrow)
+                        Text(song.id == DailyDrill.songID ? "Guitar course" : "On the stand").repsText(.eyebrow)
                     }
                     .foregroundStyle(Theme.muted)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(playback?.isPlaying == true || musicPlaying ? "On the stand, playing" : "On the stand")
+                    .accessibilityLabel(playback?.isPlaying == true || musicPlaying ? "On the stand, playing" : (song.id == DailyDrill.songID ? "Guitar course" : "On the stand"))
                     Text(song.title)
                         .repsText(.display)
                         .foregroundStyle(Theme.inkBright)

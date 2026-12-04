@@ -212,7 +212,7 @@ private struct CreditsCard: View {
                         link("Sample credits") { onShow(Self.samples) }
                     }
                     Divider().overlay(Theme.border)
-                    group("Recording artwork", "Cover art for the included songs identifies the recording each study follows.") {
+                    group("Cover artwork", "Song covers identify the recordings. The First Position sleeve includes a detail from Carcassi’s guitar method.") {
                         ForEach(Artwork.catalog.values.sorted { $0.album < $1.album }, id: \.assetName) { artwork in
                             link("\(artwork.album) · \(artwork.artist)") { openURL(artwork.url) }
                         }

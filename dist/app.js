@@ -115,7 +115,7 @@
     const referencePDF = TabReader.referencePDF?.(song);
     const referenceLink = $('reader-reference-pdf');
     referenceLink.hidden = !referencePDF;
-    referenceLink.textContent = song.id === 'about-you-the-1975' ? 'Video tab screenshots ↗' : 'Original PDF ↗';
+    referenceLink.textContent = song.id === DailyDrills.songID ? 'Carcassi method booklet ↗' : song.id === 'about-you-the-1975' ? 'Video tab screenshots ↗' : 'Original PDF ↗';
     if (referencePDF) referenceLink.href = referencePDF;
     else referenceLink.removeAttribute('href');
     if (song.type === 'pdf' && song.file instanceof Blob) {
@@ -133,7 +133,7 @@
     let selected = -1;
     score.replaceChildren();
     const sheets = song.sections.map((section, index) => {
-      const guide = ChordReader.render(song, index);
+      const guide = song.id === DailyDrills.songID ? null : ChordReader.render(song, index);
       const page = document.createElement('section');
       page.className = 'score-section';
       page.innerHTML = '<header class="score-section-heading"><div><small></small><h3></h3></div><button type="button" class="section-audition"></button></header>' +
@@ -165,6 +165,7 @@
         button.textContent = playing ? '■' : '▶';
         button.setAttribute('aria-label', (playing ? 'Stop ' : 'Play ') + section.name);
         button.title = button.getAttribute('aria-label');
+        if (song.id === DailyDrills.songID) PracticeTools.refresh();
       }
       transportState(false);
       button.onclick = () => { select(index, false); TabPlayback.toggle(); };
@@ -226,6 +227,7 @@
           FretStore.saveSong({id: song.id, lastSection: index}).catch(() => notify('Could not save your section choice.'));
         }
       }
+      if (song.id === DailyDrills.songID) PracticeTools.refresh();
       if (shouldJump) jump(sheet.page);
     }
     toggle.onclick = event => {
@@ -247,10 +249,16 @@
 
   function mountPracticeTools(target, song) {
     PracticeTools.mount(target, song, {notify, onSession, getSessions: () => sessions,
+      selectLesson: name => {
+        const index = song.sections.findIndex(section => section.name === name);
+        $('section-list').querySelector('[data-section="' + index + '"]')?.click();
+      },
+      openLesson: () => $('tab-viewer').scrollIntoView({block: 'start'}),
       rateDrill: (entry, steady) => onSession({...entry, drill: {...entry.drill, steady}, updatedAt: new Date().toISOString()})});
   }
   function buildPractice(song) {
     const cover=window.FretArtwork[song.id];
+    $('practice-view').classList.toggle('course-record', song.id === DailyDrills.songID);
     const banner=document.querySelector('.song-banner');
     banner.classList.toggle('has-cover',!!cover);
     $('record-cover').hidden=!cover;
@@ -262,6 +270,7 @@
     }
     const tuning = String(song.tuning || 'Standard');
     const meta = [['tuning',/tuning$/i.test(tuning) ? tuning : tuning+' tuning'],['capo',Number(song.capo) ? 'Capo '+song.capo : 'No capo'],['tempo',(song.bpm || 90)+' BPM']];
+    $('stand-kind').textContent = song.id === DailyDrills.songID ? 'Guitar course' : 'On the stand';
     $('current-title').textContent = song.title;
     $('current-artist').textContent = song.artist || 'Personal tab';
     TabReader.renderRating($('current-rating'), song);

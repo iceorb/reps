@@ -29,5 +29,14 @@
     "notes": "Fingerstyle excerpts from Oby Robiin’s arrangement. Standard tuning, capo 2. Fret numbers start at the capo. Tap the low string on beats two and four wherever the tab shows X.",
     "previousResource": "about-you-v1",
     "previousNotes": "Fingerstyle excerpts from Oby Robiin’s arrangement. Standard tuning, capo 2. Fret numbers start at the capo. The muted taps are silent in numeric playback."
+  },
+  {
+    "id": "first-position",
+    "resource": "first-position",
+    "title": "First Position",
+    "artist": "Reps Guitar Studies",
+    "bpm": 60,
+    "catalogVersion": 5,
+    "notes": "A twelve-lesson course for fingerpicking, open chords and changes. Spend six minutes on one lesson each day. A clean run earns a check. Revisit any lesson whenever you like. Open the method booklet in the song sheet for the original Carcassi scans."
   }
 ]

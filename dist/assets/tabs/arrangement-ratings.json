@@ -2,6 +2,7 @@
   "difficulties": ["Beginner", "Late beginner", "Intermediate", "Upper intermediate", "Advanced"],
   "playingStyles": ["Fingerstyle solo", "Lead solo", "Chord melody", "Fingerpicked accompaniment", "Strummed accompaniment", "Rhythm guitar"],
   "songs": {
+    "first-position": {"difficulty": "Beginner", "playingStyle": "Fingerpicked accompaniment"},
     "greensleeves": {"difficulty": "Late beginner", "playingStyle": "Fingerstyle solo"},
     "ode-to-joy": {"difficulty": "Beginner", "playingStyle": "Lead solo"},
     "ive-seen-it-olivia-dean": {"difficulty": "Upper intermediate", "playingStyle": "Fingerpicked accompaniment"},
