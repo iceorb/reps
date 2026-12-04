@@ -13,6 +13,8 @@ struct SectionRecordingCue: Codable, Equatable, Hashable, Sendable {
     var sectionDigest: String
     var marks: [Mark]
     var capo: Int?
+    /// Full chart length when the recorded passage ends before the written section.
+    var chartBars: Int?
 
     static func digest(_ section: TabSection) -> String {
         SHA256.hash(data: Data(section.text.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -27,7 +29,8 @@ struct SectionRecordingCue: Codable, Equatable, Hashable, Sendable {
 
     func matches(track: String, section: Int, digest: String, bars: Int) -> Bool {
         guard track == trackID, section == sectionIndex, digest == sectionDigest, bars > 0,
-              marks.count >= 2, marks.first?.bar == 0, marks.last?.bar == Double(bars),
+              marks.count >= 2, marks.first?.bar == 0, let end = marks.last?.bar,
+              chartBars.map({ $0 == bars && end < Double(bars) }) ?? (end == Double(bars)),
               marks.allSatisfy({ $0.bar.isFinite && $0.seconds.isFinite && $0.seconds >= 0 }) else { return false }
         return zip(marks, marks.dropFirst()).allSatisfy { $0.bar < $1.bar && $0.seconds < $1.seconds }
     }

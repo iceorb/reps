@@ -1,18 +1,470 @@
 [
   {
-    "trackID": "1170VohRSx6GwE6QDCHPPH",
-    "sectionDigest": "26c9774c8825478fddc1ed943ed1037bf5b6f5cae12c11e7100e0731d98da86c",
+    "trackID": "6tHVEMyRfxGgQuXRzl2yOF",
+    "sectionIndex": 0,
+    "sectionDigest": "33e3f88b5c1066db50ad72c3ae37c464032dcc42ca1c6f0cae579c51227fc4ad",
+    "capo": 3,
     "marks": [
-      {
-        "bar": 0,
-        "seconds": 0.12
-      },
-      {
-        "bar": 8,
-        "seconds": 11.825
-      }
-    ],
+      {"bar": 0, "seconds": 2.18},
+      {"bar": 5, "seconds": 15.34}
+    ]
+  },
+  {
+    "trackID": "6tHVEMyRfxGgQuXRzl2yOF",
+    "sectionIndex": 1,
+    "sectionDigest": "dcbf081039849068aeb3560a5afc06ca74917bd08a045babd4cbe24159230528",
+    "capo": 3,
+    "marks": [
+      {"bar": 0, "seconds": 15.34},
+      {"bar": 5, "seconds": 28.5},
+      {"bar": 7, "seconds": 33.82},
+      {"bar": 8, "seconds": 36.42}
+    ]
+  },
+  {
+    "trackID": "6tHVEMyRfxGgQuXRzl2yOF",
+    "sectionIndex": 2,
+    "sectionDigest": "5962fce987db2cf4ba59948401a2c0d75f24b8ed2574e445adc26c788b3cd3bf",
+    "capo": 3,
+    "marks": [
+      {"bar": 0, "seconds": 36.42},
+      {"bar": 2, "seconds": 41.72},
+      {"bar": 4, "seconds": 46.96},
+      {"bar": 7, "seconds": 54.94},
+      {"bar": 8, "seconds": 57.56}
+    ]
+  },
+  {
+    "trackID": "6tHVEMyRfxGgQuXRzl2yOF",
+    "sectionIndex": 3,
+    "sectionDigest": "641ae0b800ab0698cffd5655f300359bea460f73a58d4262fc90eaa63719a594",
+    "capo": 3,
+    "marks": [
+      {"bar": 0, "seconds": 57.56},
+      {"bar": 2, "seconds": 62.8},
+      {"bar": 7, "seconds": 76.02},
+      {"bar": 8, "seconds": 78.62}
+    ]
+  },
+  {
+    "trackID": "6tHVEMyRfxGgQuXRzl2yOF",
+    "sectionIndex": 4,
+    "sectionDigest": "be558e9236ef731ab3cee9e3afd96d07232a4bdf7344d5f4a9a22829a96b2bb2",
+    "capo": 3,
+    "marks": [
+      {"bar": 0, "seconds": 78.62},
+      {"bar": 3, "seconds": 86.6},
+      {"bar": 6, "seconds": 94.44},
+      {"bar": 8, "seconds": 99.74}
+    ]
+  },
+  {
+    "trackID": "6tHVEMyRfxGgQuXRzl2yOF",
+    "sectionIndex": 5,
+    "sectionDigest": "d002e7ae276f6dc0645b4e8ab3a66fec2171bd658a6dc547b1fadec51d01c5fe",
+    "capo": 3,
+    "marks": [
+      {"bar": 0, "seconds": 99.74},
+      {"bar": 6, "seconds": 115.58},
+      {"bar": 7, "seconds": 118.32},
+      {"bar": 8, "seconds": 121.749}
+    ]
+  },
+  {
+    "trackID": "0aym2LBJBk9DAYuHHutrIl",
+    "sectionIndex": 0,
+    "sectionDigest": "b08a8379770da614ec6491c14577f54fa1632d742bcb514d7525524194259c42",
+    "marks": [
+      {"bar": 0, "seconds": 0.9},
+      {"bar": 2, "seconds": 7.36},
+      {"bar": 3, "seconds": 10.66},
+      {"bar": 4, "seconds": 13.76},
+      {"bar": 5, "seconds": 16.98},
+      {"bar": 7.5, "seconds": 24.88},
+      {"bar": 8, "seconds": 26.5}
+    ]
+  },
+  {
+    "trackID": "0aym2LBJBk9DAYuHHutrIl",
+    "sectionIndex": 1,
+    "sectionDigest": "d70d451793558de2eb3cfe2d5d8d858b9979c5147dc968d4b8cc5463422eb9f3",
+    "marks": [
+      {"bar": 0, "seconds": 26.5},
+      {"bar": 0.5, "seconds": 28.16},
+      {"bar": 4.5, "seconds": 41.16},
+      {"bar": 5.5, "seconds": 44.32},
+      {"bar": 7, "seconds": 49.18},
+      {"bar": 8, "seconds": 52.28}
+    ]
+  },
+  {
+    "trackID": "0aym2LBJBk9DAYuHHutrIl",
+    "sectionIndex": 2,
+    "sectionDigest": "840ee28f1708d3fde45579ea47b820faa023af3221123abb27dc47377e868ab5",
+    "marks": [
+      {"bar": 0, "seconds": 52.28},
+      {"bar": 0.5, "seconds": 53.86},
+      {"bar": 1, "seconds": 55.38},
+      {"bar": 1.5, "seconds": 56.98},
+      {"bar": 4.5, "seconds": 66.76},
+      {"bar": 6, "seconds": 71.56},
+      {"bar": 6.5, "seconds": 73.06},
+      {"bar": 7, "seconds": 74.42},
+      {"bar": 7.5, "seconds": 75.68},
+      {"bar": 9, "seconds": 80.54},
+      {"bar": 9.5, "seconds": 82.02},
+      {"bar": 10.5, "seconds": 84.72},
+      {"bar": 11, "seconds": 86.2},
+      {"bar": 13, "seconds": 92.68}
+    ]
+  },
+  {
+    "trackID": "0aym2LBJBk9DAYuHHutrIl",
+    "sectionIndex": 3,
+    "sectionDigest": "272b7fa0646e718a1a6f2e7c5bb9e9a00f28dce388189d4d5fdeb5b01cd9b08b",
+    "marks": [
+      {"bar": 0, "seconds": 92.68},
+      {"bar": 1.5, "seconds": 97.6},
+      {"bar": 3.5, "seconds": 104.08},
+      {"bar": 4, "seconds": 105.62},
+      {"bar": 5, "seconds": 108.86},
+      {"bar": 7.5, "seconds": 117.04},
+      {"bar": 8, "seconds": 118.6}
+    ]
+  },
+  {
+    "trackID": "0aym2LBJBk9DAYuHHutrIl",
+    "sectionIndex": 4,
+    "sectionDigest": "38f7126ab4370fac28a877eb4e09ac923708c5b2edc03d11b7644f5d6245fb0b",
+    "marks": [
+      {"bar": 0, "seconds": 118.6},
+      {"bar": 1, "seconds": 121.8},
+      {"bar": 4.5, "seconds": 133.32},
+      {"bar": 5, "seconds": 134.9},
+      {"bar": 5.5, "seconds": 136.44},
+      {"bar": 6, "seconds": 137.84},
+      {"bar": 6.5, "seconds": 139.36},
+      {"bar": 7, "seconds": 140.96},
+      {"bar": 7.5, "seconds": 142.34},
+      {"bar": 8, "seconds": 143.9},
+      {"bar": 9, "seconds": 147.18},
+      {"bar": 9.5, "seconds": 148.7},
+      {"bar": 10, "seconds": 150.12},
+      {"bar": 10.5, "seconds": 151.66},
+      {"bar": 11, "seconds": 153.08},
+      {"bar": 11.5, "seconds": 154.64},
+      {"bar": 13, "seconds": 159.6}
+    ]
+  },
+  {
+    "trackID": "0aym2LBJBk9DAYuHHutrIl",
+    "sectionIndex": 5,
+    "sectionDigest": "5c79bc8a7da2baaa2938b5e914eeb6a16e22ea8df3d129f0414aabb1d2c78612",
+    "marks": [
+      {"bar": 0, "seconds": 159.6},
+      {"bar": 1.5, "seconds": 164.62},
+      {"bar": 2, "seconds": 166.24},
+      {"bar": 3.5, "seconds": 171.24},
+      {"bar": 5, "seconds": 176.16},
+      {"bar": 6, "seconds": 179.36},
+      {"bar": 6.5, "seconds": 181.06},
+      {"bar": 7.5, "seconds": 184.34},
+      {"bar": 8.5, "seconds": 187.54},
+      {"bar": 9, "seconds": 189.22}
+    ]
+  },
+  {
+    "trackID": "0aym2LBJBk9DAYuHHutrIl",
+    "sectionIndex": 6,
+    "sectionDigest": "16df36e511dbcf330a56a456fc63c293ba6a5e031fa3b060ae3f58e5c1a3951f",
+    "marks": [
+      {"bar": 0, "seconds": 189.22},
+      {"bar": 3.5, "seconds": 200.86},
+      {"bar": 4, "seconds": 202.44}
+    ]
+  },
+  {
+    "trackID": "2aoo2jlRnM3A0NyLQqMN2f",
+    "sectionIndex": 0,
+    "sectionDigest": "622855ac252451f8d7f0ee8a288ee7f6c5ae756d073da5f03c8c0d4f73fe0f5a",
+    "marks": [
+      {"bar": 0, "seconds": 0.98},
+      {"bar": 2, "seconds": 5.5}
+    ]
+  },
+  {
+    "trackID": "2aoo2jlRnM3A0NyLQqMN2f",
+    "sectionIndex": 1,
+    "sectionDigest": "c071a1b00e62c0d56bf56b073b57b85392590c9d1a5fb358b1b2af66bdca1acb",
+    "marks": [
+      {"bar": 0, "seconds": 0.98},
+      {"bar": 2, "seconds": 5.5}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 0,
+    "sectionDigest": "d65737c5d5a358b9734bdc7b6a5b1a53a6503f7dc3ddeb8749db0db37f066025",
+    "marks": [
+      {"bar": 0, "seconds": 0.0},
+      {"bar": 0.5, "seconds": 1.41},
+      {"bar": 5, "seconds": 19.1}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 1,
+    "sectionDigest": "6e188e6dded3cf5cb58c75c5a90ffe3239be1b1a1ffd7deec4032e1a57b216fa",
+    "marks": [
+      {"bar": 0, "seconds": 19.1},
+      {"bar": 8, "seconds": 50.58}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 2,
+    "sectionDigest": "7f2e5f140313453e39096c87ca35cf7b02cbd3cea74f54840343f1a8b3e6227b",
+    "marks": [
+      {"bar": 0, "seconds": 50.58},
+      {"bar": 8, "seconds": 82.06}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 3,
+    "sectionDigest": "36e8e8460e3296c1f47fbf69c7d8792cc6ac9e864664d96cc4243cfe138f339b",
+    "marks": [
+      {"bar": 0, "seconds": 82.06},
+      {"bar": 8, "seconds": 113.54}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 4,
+    "sectionDigest": "684eb446a2e107489cd49551ab4f54aa698e75967391c87d52f157141e13f603",
+    "marks": [
+      {"bar": 0, "seconds": 113.54},
+      {"bar": 12, "seconds": 160.74}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 5,
+    "sectionDigest": "e598def0ec66a47e97dbdcf932d87d09a5a01257ae748f38b9a234830ec5a0d9",
+    "marks": [
+      {"bar": 0, "seconds": 160.74},
+      {"bar": 8, "seconds": 192.24}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 6,
+    "sectionDigest": "c5b50c73406b0dfd1d58a89533a866908c4c6d9fa7f4c681a6600c06ffb36b34",
+    "marks": [
+      {"bar": 0, "seconds": 192.24},
+      {"bar": 1, "seconds": 196.22},
+      {"bar": 2, "seconds": 200.1},
+      {"bar": 3, "seconds": 204.08},
+      {"bar": 4, "seconds": 207.96},
+      {"bar": 5, "seconds": 211.9}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 7,
+    "sectionDigest": "37c8a449a2d7a355153ba447aa8802593eed24474d14a4a06501c4f024196cdc",
+    "marks": [
+      {"bar": 0, "seconds": 211.9},
+      {"bar": 7, "seconds": 239.42}
+    ]
+  },
+  {
+    "trackID": "0aVd7QiY8BstysHb62c5Fi",
+    "sectionIndex": 8,
+    "sectionDigest": "58ff9ef0a2f73fa1546a33f38b1d67717328f31fe02da81ad7a9a6e746f4a722",
+    "marks": [
+      {"bar": 0, "seconds": 239.42},
+      {"bar": 0.5, "seconds": 241.42},
+      {"bar": 3, "seconds": 252.94}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 0,
+    "sectionDigest": "26c9774c8825478fddc1ed943ed1037bf5b6f5cae12c11e7100e0731d98da86c",
     "capo": 4,
-    "sectionIndex": 0
+    "marks": [
+      {"bar": 0, "seconds": 0.12},
+      {"bar": 8, "seconds": 11.825}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 1,
+    "sectionDigest": "2415e4615132da247ecd52415983468409a95d4ce819fb081e2687863cb09794",
+    "capo": 4,
+    "marks": [
+      {"bar": 0, "seconds": 11.825},
+      {"bar": 18, "seconds": 38.16}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 2,
+    "sectionDigest": "bed5a76d49c89b61d19b65539b05312002aa7f6bbc55cc6da3c648f785de4519",
+    "capo": 4,
+    "marks": [
+      {"bar": 0, "seconds": 38.16},
+      {"bar": 1, "seconds": 39.66},
+      {"bar": 7, "seconds": 48.4},
+      {"bar": 9, "seconds": 51.36},
+      {"bar": 16, "seconds": 61.58}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 3,
+    "sectionDigest": "a097c274934989521d855a074dbb83a735b9c25f9304dfabae8ae4b2b499d9d2",
+    "capo": 4,
+    "marks": [
+      {"bar": 0, "seconds": 61.58},
+      {"bar": 16, "seconds": 85.0}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 4,
+    "sectionDigest": "222111d079e63a5bf6ed39dab32142f93e5e73fdea36cb390bf331fef4dbbd4d",
+    "capo": 4,
+    "marks": [
+      {"bar": 0, "seconds": 85.0},
+      {"bar": 8, "seconds": 96.7}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 5,
+    "sectionDigest": "e39aa8bcd31793674741b303c81b3b819c9d4737cc6ac7c47be07bf328159243",
+    "capo": 4,
+    "marks": [
+      {"bar": 0, "seconds": 96.7},
+      {"bar": 13, "seconds": 115.74},
+      {"bar": 17, "seconds": 121.56},
+      {"bar": 18, "seconds": 123.06}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 6,
+    "sectionDigest": "89a54b25acf889b530504649e6a5352539872f4503d9247f51a0b83518417b29",
+    "capo": 4,
+    "marks": [
+      {"bar": 0, "seconds": 123.06},
+      {"bar": 17, "seconds": 147.92}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 7,
+    "sectionDigest": "3dcce429850f416a6f2e8fa2b9484e7ee3fd61893cfded860405652a37cc0389",
+    "capo": 4,
+    "marks": [
+      {"bar": 0, "seconds": 147.92},
+      {"bar": 1, "seconds": 149.42},
+      {"bar": 3, "seconds": 152.3},
+      {"bar": 4, "seconds": 153.82},
+      {"bar": 6, "seconds": 156.7},
+      {"bar": 14, "seconds": 168.42},
+      {"bar": 15, "seconds": 169.92},
+      {"bar": 24, "seconds": 183.04}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 8,
+    "sectionDigest": "447c1dc702060492b245172b170d021b7e3b3609ba89d48d276a8694304d2a35",
+    "capo": 4,
+    "marks": [
+      {"bar": 0, "seconds": 183.04},
+      {"bar": 2, "seconds": 186.34},
+      {"bar": 6, "seconds": 193.02},
+      {"bar": 8, "seconds": 196.42},
+      {"bar": 12, "seconds": 203.38},
+      {"bar": 20, "seconds": 217.46},
+      {"bar": 22, "seconds": 221.02},
+      {"bar": 25, "seconds": 226.26},
+      {"bar": 27, "seconds": 229.82},
+      {"bar": 31, "seconds": 237.08},
+      {"bar": 32, "seconds": 239.0},
+      {"bar": 35, "seconds": 244.9},
+      {"bar": 36, "seconds": 246.82}
+    ]
+  },
+  {
+    "trackID": "1170VohRSx6GwE6QDCHPPH",
+    "sectionIndex": 9,
+    "sectionDigest": "4d270402162090d75a48b6980c997498c935e6b40ecd3b92e261d0c280830bc2",
+    "capo": 4,
+    "chartBars": 21,
+    "marks": [
+      {"bar": 0, "seconds": 246.82},
+      {"bar": 4, "seconds": 254.58},
+      {"bar": 12, "seconds": 270.19},
+      {"bar": 16.625, "seconds": 279.06}
+    ]
+  },
+  {
+    "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
+    "sectionIndex": 0,
+    "sectionDigest": "7a08aafb0a98f8acfd44384646295beb77b57180e210e6cf8f76472a514a30b2",
+    "marks": [
+      {"bar": 0, "seconds": 22.71},
+      {"bar": 1, "seconds": 25.21}
+    ]
+  },
+  {
+    "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
+    "sectionIndex": 1,
+    "sectionDigest": "be4befcc10b050107b2b75b1ed8f91b795b4c7434b18bc86cc2cf41b55a556bf",
+    "marks": [
+      {"bar": 0, "seconds": 25.21},
+      {"bar": 8, "seconds": 45.21}
+    ]
+  },
+  {
+    "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
+    "sectionIndex": 2,
+    "sectionDigest": "3372b9c13e946668e053f3fdf62895b0ceef6a8e4e8c2c43ffbb1e1cc42a0426",
+    "marks": [
+      {"bar": 0, "seconds": 45.21},
+      {"bar": 1, "seconds": 47.71}
+    ]
+  },
+  {
+    "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
+    "sectionIndex": 3,
+    "sectionDigest": "2b6435cc327b9c87b59be017a278d7200dc5fa2d397e58bcba90bf63bcea32cf",
+    "marks": [
+      {"bar": 0, "seconds": 107.71},
+      {"bar": 4, "seconds": 117.71}
+    ]
+  },
+  {
+    "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
+    "sectionIndex": 4,
+    "sectionDigest": "212c443e954537d2689beb3b66c346e55f7e1fefed815b8a3bf37967fc7c55ce",
+    "marks": [
+      {"bar": 0, "seconds": 140.21},
+      {"bar": 8, "seconds": 160.21}
+    ]
+  },
+  {
+    "trackID": "1fDFHXcykq4iw8Gg7s5hG9",
+    "sectionIndex": 5,
+    "sectionDigest": "92f14c08b646bcab50b8a2bfc7858aca3c97647e167558fd91c45c4fd86fdb87",
+    "marks": [
+      {"bar": 0, "seconds": 245.21},
+      {"bar": 3, "seconds": 252.71}
+    ]
   }
 ]

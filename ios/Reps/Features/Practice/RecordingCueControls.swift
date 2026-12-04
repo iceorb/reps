@@ -30,6 +30,10 @@ struct RecordingCueControls: View {
                     Toggle("Hear tab guitar", isOn: $controls.playsRecordingGuide)
                         .repsText(.caption)
                 }
+                if let cue = playback.recordingCue, cue.chartBars != nil, let end = cue.marks.last {
+                    Text("Recording ends in bar \(Int(ceil(end.bar))) of \(score.bars.count)")
+                        .repsText(.caption).foregroundStyle(Theme.muted)
+                }
                 if let capo = playback.recordingCue?.capo, capo != song.capo {
                     Text("Capo \(capo) for this recording").repsText(.caption).foregroundStyle(Theme.muted)
                 }
@@ -57,14 +61,18 @@ private struct RecordingCueEditor: View {
     private var cue: SectionRecordingCue? {
         guard let track = MusicPlayer.trackID(for: song), let section,
               let first = Double(start), let last = Double(end) else { return nil }
-        var marks = [SectionRecordingCue.Mark(bar: 0, seconds: first)]
+        let endBar = existing?.marks.last?.bar ?? Double(bars)
+        let midpoint = Double(bars) / 2
+        var marks = (existing?.marks ?? []).filter { $0.bar > 0 && $0.bar < endBar && $0.bar != midpoint }
+        marks.insert(.init(bar: 0, seconds: first), at: 0)
         if !middle.isEmpty {
-            guard let time = Double(middle) else { return nil }
-            marks.append(.init(bar: Double(bars) / 2, seconds: time))
+            guard midpoint < endBar, let time = Double(middle) else { return nil }
+            marks.append(.init(bar: midpoint, seconds: time))
+            marks.sort { $0.bar < $1.bar }
         }
-        marks.append(.init(bar: Double(bars), seconds: last))
+        marks.append(.init(bar: endBar, seconds: last))
         let digest = SectionRecordingCue.digest(section)
-        let result = SectionRecordingCue(trackID: track, sectionIndex: song.currentSectionIndex, sectionDigest: digest, marks: marks, capo: existing?.capo ?? song.capo)
+        let result = SectionRecordingCue(trackID: track, sectionIndex: song.currentSectionIndex, sectionDigest: digest, marks: marks, capo: existing?.capo ?? song.capo, chartBars: existing?.chartBars)
         let music = MusicPlayer.shared
         guard result.matches(track: track, section: song.currentSectionIndex, digest: digest, bars: bars),
               !music.isCurrent(song) || music.duration == 0 || last <= music.duration else { return nil }
@@ -89,7 +97,7 @@ private struct RecordingCueEditor: View {
                     marker("Start of bar 1", value: $start)
                     let halfway = bars / 2 + 1
                     marker(bars.isMultiple(of: 2) ? "Start of bar \(halfway) (optional)" : "Halfway through bar \(halfway) (optional)", value: $middle)
-                    marker("End of bar \(bars)", value: $end)
+                    marker(existing?.chartBars == nil ? "End of bar \(bars)" : "End of recorded passage", value: $end)
                 }
             }
             .navigationTitle("Spotify timing")

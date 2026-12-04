@@ -125,6 +125,46 @@ struct MusicPlayerTests {
         #expect(!music.isPlaying && playback.recordingRun == nil)
     }
 
+    @Test func linkedStarterSectionsLoadTheirBundledRecordingTiming() throws {
+        let playback = PracticePlayback()
+        var used = Set<SectionRecordingCue>()
+        for var song in StarterCatalog.seeds() where MusicPlayer.trackID(for: song) != nil {
+            for index in song.sections.indices {
+                song.lastSection = index
+                playback.configure(song: song, tempo: song.bpm)
+                let cue = try #require(playback.recordingCue, "Missing timing for \(song.title), section \(index)")
+                #expect(used.insert(cue).inserted)
+                if cue.chartBars != nil {
+                    #expect(song.id == "kilby-girl-the-backseat-lovers" && index == 9)
+                    #expect(cue.chartBars == 21 && cue.marks.last?.bar == 16.625)
+                }
+            }
+        }
+        #expect(used.count == 40)
+        #expect(used.count == SectionRecordingCue.bundled.count)
+    }
+
+    @Test func presetsFollowAttacksBetweenTimingMarks() throws {
+        // Recording seconds measured from transients between the stored anchors.
+        let checks: [(String, Int, Double, Double)] = [
+            ("ive-seen-it-olivia-dean", 0, 2.25, 8.088),
+            ("hey-jude-the-beatles", 3, 4.25, 106.425),
+            ("watchtower-jimi-hendrix", 1, 0.25, 1.524),
+            ("seasons-wave-to-earth", 3, 4.25, 98.789),
+            ("kilby-girl-the-backseat-lovers", 8, 18.25, 214.379),
+            ("about-you-the-1975", 4, 7.75, 159.577)
+        ]
+        let songs = StarterCatalog.seeds()
+        let playback = PracticePlayback()
+        for (id, section, bar, observed) in checks {
+            var song = try #require(songs.first { $0.id == id })
+            song.lastSection = section
+            playback.configure(song: song, tempo: song.bpm)
+            let predicted = try #require(playback.recordingCue?.seconds(atBar: bar))
+            #expect(abs(predicted - observed) < 0.040)
+        }
+    }
+
     @Test func changedChartAndWrongRecordingCannotUseAnImportedCue() throws {
         var song = try #require(StarterCatalog.seeds().first { $0.id == "kilby-girl-the-backseat-lovers" })
         let playback = PracticePlayback()
