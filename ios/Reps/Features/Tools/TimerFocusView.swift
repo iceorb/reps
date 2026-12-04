@@ -229,7 +229,7 @@ struct TimerFocusView: View {
         let timer = clock.timer
         let running = timer?.isRunning ?? false
         let roomy = width >= Theme.Layout.regularMinWidth * 0.7
-        let adjustable = shownKind == .countdown && finish == nil
+        let adjustable = shownKind == .countdown && finish == nil && timer?.drill == nil
         return GlassEffectContainer(spacing: Theme.Spacing.s) {
             HStack(spacing: roomy ? Theme.Spacing.m : Theme.Spacing.s) {
                 if adjustable { adjustButton(-1) }

@@ -50,6 +50,7 @@ struct PracticeScreen: View {
                         .id(Anchor.banner)
                     AdaptiveColumns(secondaryLeads: true) {
                         VStack(spacing: Theme.Spacing.cardGap) {
+                            DailyDrillCard(song: song)
                             PracticeTimerCard(song: song)
                             MetronomeCard(song: song)
                         }
@@ -70,6 +71,7 @@ struct PracticeScreen: View {
                 } else {
                     AdaptiveColumns(secondaryLeads: true) {
                         VStack(spacing: Theme.Spacing.cardGap) {
+                            DailyDrillCard(song: nil)
                             PracticeTimerCard.freePractice
                             MetronomeCard.freePractice
                         }

@@ -1,0 +1,56 @@
+[
+  {
+    "title": "Land one clear note",
+    "pattern": "Thin E string · fret 5",
+    "first": "Place your index finger just behind fret 5 on the thinnest string. Pluck once and listen until the note fades.",
+    "fix": "Lift your finger and land again. If the note buzzes, move a little closer to the fret wire. Try three separate landings.",
+    "recall": "Rest your hand for a count of four. Find the note again without looking at this guide. Check whether it rings each time.",
+    "apply": "Choose one melody note in your song. Play the note before it, then land on it and let it ring.",
+    "check": "Could you lift your hand and land a clear note twice?"
+  },
+  {
+    "title": "Keep four even beats",
+    "pattern": "Thin E string · 5, 5, 7, 7",
+    "first": "Count four slow beats aloud. Play fret 5 twice, then fret 7 twice, one pluck per beat.",
+    "fix": "Use your index finger at 5 and ring finger at 7. Repeat just the change from 5 to 7 until both notes land with your count.",
+    "recall": "Look away and play the four beats. Rest for four beats. Try again, listening for a rush before the higher note.",
+    "apply": "Take the first two notes of a phrase in your song. Play them over the same steady count, then try their written rhythm.",
+    "check": "Could you play two rounds without rushing the change?"
+  },
+  {
+    "title": "Cross two strings",
+    "pattern": "Thin E fret 5 → B fret 7",
+    "first": "Play fret 5 on the thinnest string, then fret 7 on the next thicker string. Give each note two beats.",
+    "fix": "Keep both fingers in place. Look at your picking hand and alternate the two strings slowly. Listen for an extra string ringing.",
+    "recall": "Rest, then play the pair twice from memory. Start the second attempt on the B string.",
+    "apply": "Find two notes on different strings in your song. Play just the crossing, then add the note that follows.",
+    "check": "Did you hit only the intended strings on two tries?"
+  },
+  {
+    "title": "Make the backbeat pop",
+    "pattern": "Low E string · open, X, open, X",
+    "first": "Count one, two, three, four. Pluck the open thick E string on one and three. On two and four, touch it lightly and strike a short muted hit.",
+    "fix": "Alternate a ringing note and a muted tap. Rest two fretting fingers lightly across the string for the tap. Lift them for the open note.",
+    "recall": "Look away and play two bars. Listen for a short tap on two and four with an even space between beats.",
+    "apply": "Play one bar of your song, then one bar of the muted pattern at the same pulse. Return to the song without stopping the count.",
+    "check": "Could you hear all four muted backbeats across two bars?"
+  },
+  {
+    "title": "Change chords on the beat",
+    "pattern": "E minor → A minor 7",
+    "first": "For E minor, put your index on A fret 2 and middle finger on D fret 2. Strum all six strings. Keep the middle finger down, move your index to B fret 1, and strum from A for A minor 7.",
+    "fix": "Switch silently once. Pick each fretted string to check it rings. Then give each chord four slow beats, moving only the index finger.",
+    "recall": "Look away and play both shapes. Rest for four beats and start on A minor 7 this time. Listen for a late first strum.",
+    "apply": "Choose a chord change in your song. Find any finger that can stay down, practise just the change, then play the bar that leads into it.",
+    "check": "Did both chords ring on the first beat twice?"
+  },
+  {
+    "title": "Join a two-bar phrase",
+    "pattern": "Last two notes of a bar → first two of the next",
+    "first": "Pick two adjoining bars in your song. Try the join once from memory, then check the tab. For free practice, join the four-beat fret pattern to the muted bar.",
+    "fix": "Play just the last note of the first bar and the first note of the next. Slow down until the gap disappears. Add one note on each side.",
+    "recall": "Look away and play the join. Rest for a count of four and try again, starting one beat earlier.",
+    "apply": "Play both bars in order. If the join holds, try starting from the second bar as well.",
+    "check": "Could you cross the bar line twice without losing the pulse?"
+  }
+]

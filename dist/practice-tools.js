@@ -29,6 +29,7 @@
 
   let container = null;
   let pattern = null, patternState;
+  let dailyDrill;
   let song = null;
   let callbacks = {};
   let state = read(TIMER_KEY, { timer: null, pending: [] });
@@ -95,7 +96,8 @@
         songTitle: timer.songTitle,
         startedAt: new Date(timer.startedAt).toISOString(),
         endedAt: new Date(end).toISOString(),
-        seconds: Math.max(1, Math.round(elapsed / 1000))
+        seconds: Math.max(1, Math.round(elapsed / 1000)),
+        ...(timer.drill ? {drill: timer.drill, source: 'timer'} : {})
       });
     }
     saveTimer();
@@ -120,17 +122,18 @@
     if (state.timer?.deadline || state.timer?.resumedAt) ticker = setInterval(checkTime, 250);
   }
 
-  function toggleTimer() {
+  function toggleTimer(drill) {
     const now = Date.now();
     const timer = state.timer;
     if (!timer) {
-      const durationMs = minutes() * minute;
+      const durationMs = drill ? DailyDrills.seconds * 1000 : minutes() * minute;
       state.timer = {
         id: globalThis.crypto?.randomUUID?.() || 'session-' + now + '-' + Math.random().toString(36).slice(2),
         songId: song.id,
         songTitle: song.title,
         startedAt: now,
-        ...(callbacks.stopwatch
+        ...(drill && {drill}),
+        ...(callbacks.stopwatch && !drill
           ? {kind: 'stopwatch', elapsedMs: 0, resumedAt: now}
           : {durationMs, remainingMs: durationMs, deadline: now + durationMs})
       };
@@ -165,6 +168,7 @@
     }
     const total = stopwatch ? Math.floor((timer ? stopwatchElapsed(timer) : 0) / 1000)
       : Math.ceil((timer ? remaining(timer) : minutes() * minute) / 1000);
+    dailyDrill?.update(timer, timer?.drill ? Math.floor((timer.durationMs - remaining(timer)) / 1000) : 0);
     display.setAttribute('aria-label', stopwatch ? 'Elapsed practice time' : 'Time remaining');
     find('.pt-timer-title').textContent = stopwatch ? 'Session stopwatch' : 'Practice timer';
     find('.pt-timer-song').textContent = timer ? timer.songTitle : song.title;
@@ -380,6 +384,7 @@
   }
 
   function unmount() {
+    dailyDrill?.destroy(); dailyDrill = null;
     pattern?.destroy(); pattern=null; patternState=null;
     stopMetronome();
     document.removeEventListener('pointerdown', outside);
@@ -406,6 +411,7 @@
     const timeSignature = meter.beats + '/' + meter.unit;
     target.innerHTML = `
       <div class="pt-wrap">
+        ${handlers.getSessions ? '<section class="pt-card pt-drill" hidden aria-label="Daily drill"></section>' : ''}
         <section class="pt-card pt-timer" aria-label="Practice timer">
           <header class="pt-header">
             <h2>${icon('timer')}<span class="pt-timer-title">Practice timer</span></h2>
@@ -437,6 +443,17 @@
           <div class="pt-metro-footer"><span>${timeSignature} time</span><button type="button" data-pt="reset-tempo">Reset to ${songTempo()} BPM</button><button type="button" data-pt="tap">Tap tempo</button></div>
         </section>
       </div>`;
+    if (handlers.getSessions) {
+      dailyDrill = DailyDrills.mount(find('.pt-drill'), {
+        getSessions: handlers.getSessions, rate: handlers.rateDrill, notify: handlers.notify,
+        start: level => {
+          if (!state.timer && !state.pending.some(s => s.drill && s.seconds >= DailyDrills.seconds)) {
+            toggleTimer({level, section: song.sections?.[song.lastSection || 0]?.name});
+          }
+        },
+        toggle: () => toggleTimer()
+      });
+    }
     pattern=FretPattern.mount(find('.pt-visual canvas'),()=>{
       const timer=state.timer;
       const elapsed=timer?.kind==='stopwatch' ? stopwatchElapsed(timer) : timer ? timer.durationMs-remaining(timer) : 0;
@@ -472,5 +489,5 @@
   });
   window.addEventListener('pagehide', stopMetronome);
 
-  window.PracticeTools = { mount, unmount };
+  window.PracticeTools = { mount, unmount, refresh: updateClock };
 })();

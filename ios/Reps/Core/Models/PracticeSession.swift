@@ -15,11 +15,12 @@ struct PracticeSession: Codable, Identifiable, Hashable, Sendable {
     var seconds: Int
     var updatedAt: Date?
     var source: SessionSource?
+    var drill: DrillAttempt?
 
     init(id: String = UUID().uuidString.lowercased(), songId: String, songTitle: String, startedAt: Date, endedAt: Date,
-         seconds: Int, updatedAt: Date? = nil, source: SessionSource? = nil) {
+         seconds: Int, updatedAt: Date? = nil, source: SessionSource? = nil, drill: DrillAttempt? = nil) {
         self.id = id; self.songId = songId; self.songTitle = songTitle; self.startedAt = startedAt
-        self.endedAt = endedAt; self.seconds = seconds; self.updatedAt = updatedAt; self.source = source
+        self.endedAt = endedAt; self.seconds = seconds; self.updatedAt = updatedAt; self.source = source; self.drill = drill
     }
 
     init(from decoder: Decoder) throws {
@@ -34,6 +35,7 @@ struct PracticeSession: Codable, Identifiable, Hashable, Sendable {
         }
         seconds = Int(value.rounded())
         updatedAt = try? c.decodeIfPresent(Date.self, forKey: .updatedAt)
+        drill = try? c.decodeIfPresent(DrillAttempt.self, forKey: .drill)
         source = try? c.decodeIfPresent(SessionSource.self, forKey: .source)
     }
 

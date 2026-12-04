@@ -204,7 +204,7 @@
       : date.toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
     const time = date.toLocaleTimeString(undefined, {hour:'numeric',minute:'2-digit'});
     const details = element('div', 'bv-song-info');
-    details.append(element('strong', '', name), element('span', 'bv-artist', day + ' · ' + (session.source==='manual' ? 'Logged manually' : time)));
+    details.append(element('strong', '', name), element('span', 'bv-artist', day + ' · ' + (session.drill ? 'Daily drill' : session.source==='manual' ? 'Logged manually' : time)));
     row.append(mark, details, element('span', 'bv-session-duration', duration(session.seconds)));
     return row;
   }

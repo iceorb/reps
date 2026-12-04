@@ -19,6 +19,7 @@ final class SessionClock {
         var songId: String
         var songTitle: String
         var startedAt: Date
+        var drill: DrillAttempt?
         /// Countdown length.
         var duration: TimeInterval = 0
         /// Countdown time left while paused.
@@ -130,14 +131,14 @@ final class SessionClock {
         if current.isRunning { pause(now: now) } else { resume(now: now) }
     }
 
-    func start(kind: Kind, songID: String, songTitle: String, now: Date = Date()) {
+    func start(kind: Kind, songID: String, songTitle: String, drill: DrillAttempt? = nil, now: Date = Date()) {
         guard timer == nil else { return }
-        var next = ActiveTimer(id: UUID().uuidString.lowercased(), kind: kind, songId: songID, songTitle: songTitle, startedAt: now)
+        var next = ActiveTimer(id: UUID().uuidString.lowercased(), kind: kind, songId: songID, songTitle: songTitle, startedAt: now, drill: drill)
         switch kind {
         case .stopwatch:
             next.resumedAt = now
         case .countdown:
-            next.duration = TimeInterval(timerMinutes * 60)
+            next.duration = TimeInterval(drill == nil ? timerMinutes * 60 : DailyDrill.seconds)
             next.remaining = next.duration
             next.deadline = now.addingTimeInterval(next.duration)
         }
@@ -181,7 +182,7 @@ final class SessionClock {
         if elapsed > 0 {
             pending.append(PracticeSession(
                 id: current.id, songId: current.songId, songTitle: current.songTitle,
-                startedAt: current.startedAt, endedAt: end, seconds: max(1, Int(elapsed.rounded())), source: .timer))
+                startedAt: current.startedAt, endedAt: end, seconds: max(1, Int(elapsed.rounded())), source: .timer, drill: current.drill))
         }
         Haptics.shared.timerFinish()
         didChange()
@@ -198,7 +199,7 @@ final class SessionClock {
     /// Adds or removes time on the active countdown; elapsed practice time is unchanged.
     @discardableResult
     func adjustCountdown(by delta: TimeInterval, now: Date = Date()) -> Bool {
-        guard var current = timer, current.kind == .countdown else { return false }
+        guard var current = timer, current.kind == .countdown, current.drill == nil else { return false }
         let remaining = current.remainingTime(at: now) + delta
         let duration = current.duration + delta
         guard remaining >= 1, duration <= TimeInterval(DevicePrefs.timerMinutesRange.upperBound * 60) else { return false }

@@ -224,7 +224,7 @@ struct LogPracticeSheet: View {
             id: existing?.id ?? UUID().uuidString.lowercased(), songId: songID, songTitle: title,
             startedAt: keepsStart ? (existing?.startedAt ?? end) : end.addingTimeInterval(TimeInterval(-seconds)),
             endedAt: end, seconds: seconds, updatedAt: now,
-            source: existing.map { $0.source ?? .timer } ?? .manual)
+            source: existing.map { $0.source ?? .timer } ?? .manual, drill: existing?.drill)
         Haptics.shared.sessionLogged()
         withAnimation(Theme.Motion.reduced(Theme.Motion.reflow, reduce: reduceMotion)) { store.recordSession(session, now: now) }
         dismiss()

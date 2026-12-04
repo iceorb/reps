@@ -81,6 +81,7 @@
     await FretStore.recordSession(entry);
     sessions = await FretStore.listSessions();
     renderGoal();
+    PracticeTools.refresh();
     if (route() === 'log') renderSecondary();
   }
   function clearReader() {
@@ -244,6 +245,10 @@
     if (!sheets.length) score.textContent = 'This song has no sections.';
   }
 
+  function mountPracticeTools(target, song) {
+    PracticeTools.mount(target, song, {notify, onSession, getSessions: () => sessions,
+      rateDrill: (entry, steady) => onSession({...entry, drill: {...entry.drill, steady}, updatedAt: new Date().toISOString()})});
+  }
   function buildPractice(song) {
     const cover=window.FretArtwork[song.id];
     const banner=document.querySelector('.song-banner');
@@ -263,7 +268,7 @@
     $('song-meta').innerHTML = meta.map(([glyph,label])=>'<span class="song-chip">'+icon(glyph)+escape(label)+'</span>').join('');
     $('song-notes').value = song.notes || '';
     $('note-status').textContent = song.notes ? 'Saved' : '';
-    PracticeTools.mount($('practice-tools'),song,{notify,onSession});
+    mountPracticeTools($('practice-tools'),song);
     BackingVideo.mount(song);
     drawScore(song);
   }
@@ -293,6 +298,9 @@
     } else if (!current()) {
       target.innerHTML = '<section class="card empty-practice"><h2>Your music stand is ready</h2><p>Upload a tab to start practicing your first song.</p><button class="primary-button" id="empty-upload">'+icon('upload')+'Upload tab</button></section>';
       $('empty-upload').onclick = openImport;
+      const tools = document.createElement('div');
+      target.prepend(tools);
+      mountPracticeTools(tools, freePractice);
     }
   }
   function renderPage() {
