@@ -27,17 +27,10 @@ struct PlaybackTransport: View {
                             .strokeBorder(Theme.border, lineWidth: Theme.Stroke.hairline))
                         .padding(.top, M.stripTop)
                         .padding(.bottom, M.stripBottom)
-                    HStack(spacing: Theme.Spacing.m) {
-                        PlayButton(song: song)
-                        if song.currentSectionIndex + 1 < song.sections.count && !playback.isPlaying {
-                            PlayThroughButton(song: song)
-                        }
-                        Spacer(minLength: 0)
-                    }
+                    SectionPlaybackActions(song: song)
                     if playback.recordingRun == nil {
                         FlowLayout(spacing: M.optionGap, lineSpacing: 0) { options }
                     }
-                    RecordingCueControls(song: song)
                     if let notice = playback.throughNotice {
                         Text(notice).repsText(.caption).foregroundStyle(Theme.muted)
                     }
@@ -83,107 +76,71 @@ struct PlaybackPattern: View {
     }
 }
 
-/// Play / stop: the light disc from the web with the glyph morphing between states and a ring
-/// that breathes out on every downbeat.
-struct PlayButton: View {
+/// All three playback actions keep their place as the selected section starts or stops.
+struct SectionPlaybackActions: View {
     let song: Song
-    @Environment(LibraryStore.self) private var store
-    var showsLabel = true
-    var discSize: CGFloat = PracticeMetrics.Transport.disc
-    var iconSize: CGFloat = PracticeMetrics.Transport.discIcon
     @Environment(PracticePlayback.self) private var playback
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var editingTiming = false
 
     var body: some View {
-        let isPlaying = playback.isPlaying
-        Button {
-            if playback.isPlaying { playback.stop() }
-            else {
-                playback.configure(song: song, tempo: store.prefs.tempo(for: song))
-                playback.play()
-            }
-        } label: {
-            HStack(spacing: Theme.Spacing.s + 2) {
-                PlayDisc(isPlaying: isPlaying, size: discSize, iconSize: iconSize, pulse: playback.downbeats)
-                if showsLabel {
-                    Text(isPlaying ? "Stop playback" : "Play section")
-                        .repsText(.button)
-                        .foregroundStyle(Theme.ink)
-                        .contentTransition(.opacity)
-                        .animation(.easeInOut(duration: 0.18), value: isPlaying)
+        let recording = playback.recordingRun != nil
+        let through = playback.playingSection != nil
+        let section = playback.player.isPlaying && !through
+        let music = MusicPlayer.shared
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            layout {
+                action("Section", active: section, idle: "Play section", stop: "Stop section") {
+                    if section { playback.stop() } else { playback.play() }
+                }
+                action("Play through", active: through, idle: "Play through", stop: "Stop play through") {
+                    if through { playback.stop() } else { playback.play(through: true) }
+                }
+                .disabled(!through && song.currentSectionIndex + 1 >= song.sections.count)
+                if music.canPlay(song) {
+                    let needsTiming = playback.recordingCue == nil
+                    action("Spotify", active: recording, idle: needsTiming ? "Set Spotify timing" : "Play with Spotify",
+                           stop: playback.recordingReady ? "Stop Spotify section" : "Cancel Spotify playback",
+                           caption: needsTiming ? "Set timing" : nil) {
+                        if recording { playback.stop() }
+                        else if needsTiming { editingTiming = true }
+                        else { playback.playRecording() }
+                    }
                 }
             }
-            .padding(.trailing, showsLabel ? Theme.Spacing.s - 2 : 0)
-            .frame(minWidth: Theme.Size.minTouch, minHeight: Theme.Size.minTouch)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.reps(.bare, haptic: .toggle))
-        .accessibilityLabel(isPlaying ? "Stop playback" : "Play section")
-    }
-}
-
-struct PlayThroughButton: View {
-    let song: Song
-    @Environment(LibraryStore.self) private var store
-    var compact = false
-    @Environment(PracticePlayback.self) private var playback
-
-    var body: some View {
-        Button {
-            playback.configure(song: song, tempo: store.prefs.tempo(for: song))
-            playback.play(through: true)
-        } label: {
-            HStack(spacing: Theme.Spacing.s) {
-                Image(systemName: "play.rectangle.on.rectangle")
-                if !compact { Text("Play through").repsText(.button) }
-            }
-            .frame(minWidth: Theme.Size.minTouch, minHeight: Theme.Size.minTouch)
-        }
-        .buttonStyle(.repsPlain)
-        .accessibilityLabel("Play through")
-        .accessibilityHint("Play from this section through the following sections.")
-    }
-}
-
-struct PlayDisc: View {
-    let isPlaying: Bool
-    var size: CGFloat = PracticeMetrics.Transport.disc
-    var iconSize: CGFloat = PracticeMetrics.Transport.discIcon
-    var pulse = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            if isPlaying, !reduceMotion {
-                Circle()
-                    .strokeBorder(Theme.primaryFill, lineWidth: Theme.Stroke.hairline)
-                    .keyframeAnimator(initialValue: 0.0, trigger: pulse) { ring, value in
-                        ring.scaleEffect(1 + 0.42 * value).opacity(value == 0 ? 0 : 0.7 * (1 - value))
-                    } keyframes: { _ in
-                        KeyframeTrack {
-                            CubicKeyframe(0.0, duration: 0.001)
-                            CubicKeyframe(1.0, duration: 0.5)
-                            CubicKeyframe(0.0, duration: 0.001)
-                        }
+            if music.canPlay(song), let score = playback.player.score {
+                RecordingCueControls(song: song, editing: $editingTiming)
+                    .sheet(isPresented: $editingTiming) {
+                        RecordingCueEditor(song: song, bars: score.bars.count, existing: playback.recordingCue)
                     }
             }
-            Circle().fill(Theme.primaryFill)
-            ZStack {
-                if isPlaying {
-                    RepsIconView(.stop, size: iconSize).transition(glyphTransition)
-                } else {
-                    RepsIconView(.play, size: iconSize).transition(glyphTransition)
-                }
-            }
-            .foregroundStyle(Theme.onPrimary)
         }
-        .frame(width: size, height: size)
-        .animation(reduceMotion ? .easeInOut(duration: 0.15) : Theme.Motion.pressUp, value: isPlaying)
     }
 
-    private var glyphTransition: AnyTransition {
-        reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity)
+    private func action(_ title: String, active: Bool, idle: String, stop: String,
+                        caption: String? = nil, perform: @escaping () -> Void) -> some View {
+        let disabled = playback.isPlaying && !active
+        return Button(action: perform) {
+            VStack(spacing: 4) {
+                Text(title).repsText(.button)
+                Label(active ? (playback.recordingRun != nil && !playback.recordingReady ? "Cancel" : "Stop") : caption ?? "Play",
+                      systemImage: active ? "stop.fill" : caption == nil ? "play.fill" : "timer")
+                    .repsText(.caption)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .padding(.vertical, 2)
+            .foregroundStyle(active ? Theme.onPrimary : Theme.ink)
+            .background(active ? Theme.primaryFill : Theme.panel, in: RoundedRectangle(cornerRadius: Theme.Radius.small))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small).strokeBorder(Theme.border, lineWidth: Theme.Stroke.hairline))
+        }
+        .buttonStyle(.reps(.bare, haptic: .toggle))
+        .accessibilityLabel(active ? stop : idle)
+        .disabled(disabled)
     }
 }
+
 
 /// Loop toggle (web `.fr-audio-loop`); the arrows turn half a revolution each time it flips.
 struct LoopButton: View {

@@ -52,10 +52,11 @@ struct MusicToggleButton: View {
     var body: some View {
         let player = MusicPlayer.shared
         Button { player.togglePlayback() } label: {
-            MusicPlayGlyph(isPlaying: player.isPlaying).foregroundStyle(Theme.inkBright)
+            MusicPlayGlyph(isPlaying: player.isPlaying, needsConnection: player.connection != .connected).foregroundStyle(Theme.inkBright)
         }
         .buttonStyle(.reps(.icon, haptic: .tap))
-        .accessibilityLabel(player.isPlaying ? "Pause music" : "Play music")
+        .disabled(player.connection == .connecting)
+        .accessibilityLabel(player.connection != .connected ? "Reconnect Spotify" : player.isPlaying ? "Pause music" : "Play music")
     }
 }
 

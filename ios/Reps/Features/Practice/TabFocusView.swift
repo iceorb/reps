@@ -85,16 +85,21 @@ private struct FocusBar: View {
     private typealias M = PracticeMetrics.Focus
 
     var body: some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            if song.kind == .text, playback.canPlay {
+                SectionPlaybackActions(song: song)
+                    .frame(maxWidth: 520)
+                    .padding(.horizontal, Theme.Spacing.s)
+            }
+            navigation
+        }
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.small))
+    }
+
+    private var navigation: some View {
         GlassEffectContainer(spacing: M.barGap) {
             HStack(spacing: M.barGap) {
-                if song.kind == .text, playback.canPlay {
-                    PlayButton(song: song, showsLabel: false, discSize: M.barHeight - Theme.Spacing.m, iconSize: M.playIcon)
-                        .frame(width: M.barHeight, height: M.barHeight)
-                        .glassEffect(.regular, in: Circle())
-                }
-                if playback.canPlay && song.currentSectionIndex + 1 < song.sections.count && !playback.isPlaying {
-                    PlayThroughButton(song: song, compact: true)
-                }
                 if song.sections.count > 1 {
                     SectionStepper(index: playback.playingSection ?? song.currentSectionIndex, count: song.sections.count, step: step)
                         .padding(.horizontal, Theme.Spacing.s)

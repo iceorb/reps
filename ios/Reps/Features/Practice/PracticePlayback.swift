@@ -306,7 +306,8 @@ final class PracticePlayback {
     func cursor() -> Cursor? {
         guard let bars = player.score?.bars, !bars.isEmpty else { return nil }
         if recordingRun != nil {
-            guard recordingReady, let cue = recordingCue, music.track?.id == cue.trackID,
+            guard recordingReady, music.connection == .connected, music.hasPlaybackSnapshot,
+                  let cue = recordingCue, music.track?.id == cue.trackID,
                   let point = cue.position(at: music.currentPosition), Int(point.bar) < bars.count else { return nil }
             let bar = bars[Int(point.bar)]
             return Cursor(progress: point.bar, system: bar.system,
@@ -379,8 +380,14 @@ final class PracticePlayback {
 
     /// Publishes the active system and chord when they change; false once playback has ended.
     private func track() -> Bool {
+        if recordingRun != nil, music.connection != .connected || !music.hasPlaybackSnapshot {
+            player.silenceGuide()
+            activeSystem = nil
+            soundingChord = nil
+            return true
+        }
         if let cue = recordingCue, recordingRun != nil,
-           music.connection != .connected || music.track?.id != cue.trackID || music.failed ||
+           music.track?.id != cue.trackID ||
            music.currentPosition >= (cue.marks.last?.seconds ?? 0) {
             stop()
             return false

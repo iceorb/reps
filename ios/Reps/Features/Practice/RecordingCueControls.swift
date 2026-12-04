@@ -3,29 +3,28 @@ import SwiftUI
 struct RecordingCueControls: View {
     let song: Song
     @Environment(PracticePlayback.self) private var playback
-    @State private var editing = false
+    @Binding var editing: Bool
 
     var body: some View {
         if MusicPlayer.shared.canPlay(song), let score = playback.player.score {
             @Bindable var controls = playback
-            VStack(alignment: .leading) {
-                HStack {
-                    if playback.recordingRun != nil {
-                        Text(playback.recordingReady ? "Following Spotify" : "Starting Spotify…")
-                            .repsText(.caption).foregroundStyle(Theme.muted)
-                    } else if playback.recordingCue != nil {
-                        Button("Play with Spotify", systemImage: "play.circle") { playback.playRecording() }
-                            .disabled(playback.isPlaying)
-                        Spacer()
-                        Button("Edit timing", systemImage: "slider.horizontal.3") { editing = true }
-                            .labelStyle(.iconOnly)
-                            .disabled(playback.isPlaying)
+            let music = MusicPlayer.shared
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                if playback.recordingRun != nil {
+                    if playback.recordingReady && music.connection == .disconnected {
+                        Button("Reconnect Spotify", systemImage: "link") { music.connect() }
+                    } else if playback.recordingReady && music.hasPlaybackSnapshot {
+                        Button(music.isPlaying ? "Pause Spotify" : "Resume Spotify",
+                               systemImage: music.isPlaying ? "pause.fill" : "play.fill") { music.togglePlayback() }
+                            .frame(minHeight: Theme.Size.minTouch)
                     } else {
-                        Button("Set Spotify timing", systemImage: "timer") { editing = true }
-                            .disabled(playback.isPlaying)
+                        Text("Starting Spotify…").repsText(.caption).foregroundStyle(Theme.muted)
                     }
+                } else if playback.recordingCue != nil && !playback.isPlaying {
+                    Button("Edit Spotify timing", systemImage: "slider.horizontal.3") { editing = true }
+                        .repsText(.caption)
+                        .frame(minHeight: Theme.Size.minTouch)
                 }
-                .buttonStyle(.repsPlain)
                 if playback.recordingRun != nil {
                     Toggle("Hear tab guitar", isOn: $controls.playsRecordingGuide)
                         .repsText(.caption)
@@ -39,14 +38,12 @@ struct RecordingCueControls: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .sheet(isPresented: $editing) {
-                RecordingCueEditor(song: song, bars: score.bars.count, existing: playback.recordingCue)
-            }
+            .buttonStyle(.repsPlain)
         }
     }
 }
 
-private struct RecordingCueEditor: View {
+struct RecordingCueEditor: View {
     let song: Song
     let bars: Int
     let existing: SectionRecordingCue?

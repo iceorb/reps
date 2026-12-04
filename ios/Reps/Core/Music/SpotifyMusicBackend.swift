@@ -28,6 +28,12 @@ final class SpotifyMusicBackend: NSObject, MusicBackend {
     private var deadline: Task<Void, Never>?
     /// Set once a link has worked, so coming back to the app restores it without asking.
     private var relinks = false
+    private var silentLink: Task<Void, Error>?
+    private var reconnectTask: Task<Void, Never>?
+    private lazy var requests = SpotifyRequests { [weak self] in
+        // A half-open socket can still claim to be connected when every command times out.
+        if let self, remote.isConnected { remote.disconnect() }
+    }
     private var observers: [NSObjectProtocol] = []
 
     /// Nil when the Spotify app is not installed, which leaves music out of the app.
@@ -53,13 +59,13 @@ final class SpotifyMusicBackend: NSObject, MusicBackend {
         let center = NotificationCenter.default
         // Spotify asks apps to drop the link in the background; the music itself keeps playing.
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.remote.disconnect() }
+            MainActor.assumeIsolated {
+                self?.reconnectTask?.cancel()
+                self?.remote.disconnect()
+            }
         })
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.relinks, self.waiter == nil, !self.remote.isConnected else { return }
-                self.remote.connect()
-            }
+            MainActor.assumeIsolated { self?.restoreConnection() }
         })
     }
 
@@ -70,7 +76,7 @@ final class SpotifyMusicBackend: NSObject, MusicBackend {
         if remote.connectionParameters.accessToken != nil {
             // A link made earlier this run: Spotify may still be awake to take it without leaving Reps.
             do {
-                try await wait(for: Self.linkTimeout) { self.remote.connect() }
+                try await connectSilently()
                 return
             } catch {}
         }
@@ -88,11 +94,17 @@ final class SpotifyMusicBackend: NSObject, MusicBackend {
 
     func playbackState() async throws -> MusicPlaybackState {
         guard let api = remote.playerAPI, remote.isConnected else { throw Failure.notConnected }
-        return try await withCheckedThrowingContinuation { continuation in
+        let sent = Date()
+        return try await requests.perform { finish in
             api.getPlayerState { result, error in
                 if let state = result as? SPTAppRemotePlayerState {
-                    continuation.resume(returning: Self.playback(state))
-                } else { continuation.resume(throwing: error ?? Failure.notConnected) }
+                    var snapshot = Self.playback(state)
+                    // Spotify supplies a position without a timestamp. Estimate when it sampled it.
+                    let latency = max(0, snapshot.timestamp.timeIntervalSince(sent))
+                    snapshot.timestamp.addTimeInterval(-min(latency / 2, 0.15))
+                    let result = snapshot
+                    Task { @MainActor in finish(.success(result)) }
+                } else { Task { @MainActor in finish(.failure(error ?? Failure.notConnected)) } }
             }
         }
     }
@@ -143,11 +155,37 @@ final class SpotifyMusicBackend: NSObject, MusicBackend {
         waiter.resume(with: result)
     }
 
+    private func connectSilently() async throws {
+        if let silentLink { return try await silentLink.value }
+        let task = Task {
+            try await wait(for: Self.linkTimeout) { remote.connect() }
+        }
+        silentLink = task
+        defer { silentLink = nil }
+        try await task.value
+    }
+
+    private func restoreConnection() {
+        guard relinks, !remote.isConnected, waiter == nil, reconnectTask == nil,
+              UIApplication.shared.applicationState == .active else { return }
+        reconnectTask = Task { [weak self] in
+            defer { self?.reconnectTask = nil }
+            for delay in [0, 1, 3] {
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+                guard !Task.isCancelled, let self, !remote.isConnected, waiter == nil,
+                      UIApplication.shared.applicationState == .active else { return }
+                do { try await connectSilently(); return } catch { }
+            }
+        }
+    }
+
     private func command(_ send: (SPTAppRemotePlayerAPI, @escaping SPTAppRemoteCallback) -> Void) async throws {
         guard remote.isConnected, let player = remote.playerAPI else { throw Failure.notConnected }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        let _: Void = try await requests.perform { finish in
             send(player) { _, error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                Task { @MainActor in
+                    if let error { finish(.failure(error)) } else { finish(.success(())) }
+                }
             }
         }
     }
@@ -155,17 +193,17 @@ final class SpotifyMusicBackend: NSObject, MusicBackend {
     fileprivate func linked() {
         relinks = true
         remote.playerAPI?.delegate = self
-        remote.playerAPI?.subscribe { [weak self] result, _ in
-            guard let state = (result as? SPTAppRemotePlayerState).map(Self.playback) else { return }
-            Task { @MainActor in self?.onEvent?(.playback(state)) }
-        }
+        remote.playerAPI?.subscribe(toPlayerState: nil)
         onEvent?(.connection(true))
         finish(.success(()))
     }
 
     fileprivate func unlinked(failedAttempt: Bool) {
+        guard !remote.isConnected else { return }
+        requests.disconnect()
         onEvent?(.connection(false))
         if failedAttempt { finish(.failure(Failure.notConnected)) }
+        restoreConnection()
     }
 
     nonisolated fileprivate static func playback(_ state: SPTAppRemotePlayerState) -> MusicPlaybackState {
@@ -192,6 +230,52 @@ extension SpotifyMusicBackend: SPTAppRemoteDelegate, SPTAppRemotePlayerStateDele
 
     nonisolated func playerStateDidChange(_ playerState: SPTAppRemotePlayerState) {
         let state = Self.playback(playerState)
-        Task { @MainActor in self.onEvent?(.playback(state)) }
+        Task { @MainActor in
+            if self.remote.isConnected { self.onEvent?(.playback(state)) }
+        }
+    }
+}
+
+@MainActor
+final class SpotifyRequests {
+    private var requests: [UUID: (Error) -> Void] = [:]
+    private let timeoutInterval: Duration
+
+    private let onTimeout: () -> Void
+
+    init(timeoutInterval: Duration = .seconds(8), onTimeout: @escaping () -> Void = {}) {
+        self.timeoutInterval = timeoutInterval
+        self.onTimeout = onTimeout
+    }
+
+    func disconnect() {
+        let abandoned = requests.values
+        requests.removeAll()
+        for fail in abandoned { fail(SpotifyMusicBackend.Failure.notConnected) }
+    }
+
+    /// An App Remote callback can disappear with the socket. Release the command queue on
+    /// timeout or disconnect, and ignore any callback that subsequently arrives for that request.
+    func perform<T: Sendable>(_ start: (@escaping @MainActor (Result<T, Error>) -> Void) -> Void) async throws -> T {
+        let id = UUID()
+        return try await withCheckedThrowingContinuation { continuation in
+            let timeoutInterval = self.timeoutInterval
+            let timeout = Task { [weak self] in
+                try? await Task.sleep(for: timeoutInterval)
+                guard !Task.isCancelled else { return }
+                guard let self, let fail = requests.removeValue(forKey: id) else { return }
+                fail(SpotifyMusicBackend.Failure.timedOut)
+                onTimeout()
+            }
+            requests[id] = { error in
+                timeout.cancel()
+                continuation.resume(throwing: error)
+            }
+            start { [weak self] result in
+                guard self?.requests.removeValue(forKey: id) != nil else { return }
+                timeout.cancel()
+                continuation.resume(with: result)
+            }
+        }
     }
 }

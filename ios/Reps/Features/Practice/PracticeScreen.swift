@@ -10,7 +10,7 @@ struct PracticeScreen: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutClass) private var layoutClass
-    @State private var playback = PracticePlayback()
+    let playback: PracticePlayback
     @State private var showingOptions = false
     @State private var editingGoal = false
     @State private var gridHeight: CGFloat = 0
@@ -103,7 +103,7 @@ struct PracticeScreen: View {
             playback.configure(song: stand.song, tempo: stand.tempo)
         }
         .onDisappear {
-            if !playback.isFocused { playback.stop() }
+            if !playback.isFocused && playback.recordingRun == nil { playback.stop() }
         }
         .sheet(isPresented: $showingOptions) { if let song { SongOptionsSheet(song: song) } }
         .sheet(isPresented: $editingGoal) { DailyGoalSheet() }

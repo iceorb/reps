@@ -7,6 +7,8 @@ struct RootView: View {
     @Environment(SessionClock.self) private var clock
     @Environment(LibraryStore.self) private var store
 
+    @State private var playback = PracticePlayback()
+
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.selectedTab) {
@@ -46,7 +48,7 @@ struct RootView: View {
     @ViewBuilder
     private func screen(for tab: AppTab) -> some View {
         switch tab {
-        case .practice: PracticeScreen()
+        case .practice: PracticeScreen(playback: playback)
         case .library: LibraryScreen()
         case .workspace: WorkspaceScreen()
         }

@@ -81,13 +81,14 @@ struct MusicPlayerSheet: View {
         HStack(spacing: Theme.Spacing.xxl) {
             skip(.back10, by: -M.skipSeconds, label: "Back 10 seconds")
             Button { player.togglePlayback() } label: {
-                MusicPlayGlyph(isPlaying: player.isPlaying, size: 26)
+                MusicPlayGlyph(isPlaying: player.isPlaying, needsConnection: player.connection != .connected, size: 26)
                     .foregroundStyle(Theme.onPrimary)
                     .frame(width: M.sheetPlay, height: M.sheetPlay)
                     .background(Theme.primaryFill, in: Circle())
             }
             .buttonStyle(.reps(.bare, haptic: .toggle))
-            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+            .disabled(player.connection == .connecting)
+            .accessibilityLabel(player.connection != .connected ? "Reconnect Spotify" : player.isPlaying ? "Pause" : "Play")
             skip(.forward10, by: M.skipSeconds, label: "Forward 10 seconds")
         }
         .frame(maxWidth: .infinity)

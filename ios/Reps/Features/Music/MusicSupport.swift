@@ -58,12 +58,13 @@ struct MusicClock<Content: View>: View {
 /// Play or pause glyph that pops when it flips.
 struct MusicPlayGlyph: View {
     let isPlaying: Bool
+    var needsConnection = false
     var size: CGFloat = Theme.Size.icon
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            RepsIconView(isPlaying ? .pause : .play, size: size)
+            RepsIconView(needsConnection ? .link : isPlaying ? .pause : .play, size: size)
                 .id(isPlaying)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
         }

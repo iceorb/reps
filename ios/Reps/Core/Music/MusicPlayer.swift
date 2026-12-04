@@ -27,6 +27,12 @@ final class MusicPlayer {
 
     private var anchorPosition: TimeInterval = 0
     private var anchorDate = Date.distantPast
+    private(set) var hasPlaybackSnapshot = false
+    @ObservationIgnored private var latestSnapshot = Date.distantPast
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var stateRevision: UInt = 0
+    @ObservationIgnored private var pendingCommands = 0
+    @ObservationIgnored private var transportIntent: (id: UUID, trackID: String, playing: Bool)?
     /// The Reps song the app last started, and the track that stands for it.
     private var owner: (songID: String, trackID: String)?
 
@@ -96,9 +102,12 @@ final class MusicPlayer {
         let uri = song.flatMap(Self.trackID(for:)).map { "spotify:track:" + $0 }
         send(onFailure: { $0.connection = .disconnected }) { backend in
             try await backend.connect(playing: uri)
+            if let state = try? await backend.playbackState() { self.receive(.playback(state)) }
         } onSuccess: { player in
             if player.connection == .connecting { player.connection = .connected }
-            if let song, !(player.isCurrent(song) && player.isPlaying) { player.toggle(for: song) }
+            player.startRefreshing()
+            if let song, player.playAlongID == nil, !(player.isCurrent(song) && player.isPlaying) { player.toggle(for: song) }
+            if let song, let id = Self.trackID(for: song), player.track?.id == id { player.owner = (song.id, id) }
         }
     }
 
@@ -129,7 +138,7 @@ final class MusicPlayer {
         setAnchor(position(at: now()))
         isPlaying = true
         scheduleLoop()
-        send { try await $0.resume() }
+        sendTransport(playing: true)
     }
 
     func pause() {
@@ -138,11 +147,12 @@ final class MusicPlayer {
     }
 
     func togglePlayback() {
+        if connection == .disconnected { connect(); return }
         if isPlaying { pause() } else { play() }
     }
 
     func seek(to seconds: TimeInterval) {
-        guard track != nil else { return }
+        guard connection == .connected, track != nil else { return }
         let target = clamped(seconds)
         setAnchor(target)
         scheduleLoop()
@@ -207,58 +217,87 @@ final class MusicPlayer {
     /// Seek only after the exact recording is loaded. The cursor starts from a fresh service reading.
     private var playAlongID: UUID?
     private enum CueError: Error { case playbackNotConfirmed }
+    private enum CueStart {
+        case loading
+        case seeking
+        case resuming(Date)
+    }
 
     func startPlayAlong(_ id: UUID, song: Song, at seconds: Double, until end: Double,
                         completion: @escaping (Bool) -> Void) {
-        guard let trackID = Self.trackID(for: song), isAvailable, connection != .connecting else {
+        guard let trackID = Self.trackID(for: song), isAvailable else {
             completion(false)
             return
         }
         playAlongID = id
         clearLoop()
-        let needsLink = connection == .disconnected
-        if needsLink { connection = .connecting }
         let uri = "spotify:track:" + trackID
         send(onFailure: { player in
             if player.connection == .connecting { player.connection = .disconnected }
             if player.playAlongID == id { completion(false) }
         }) { [self] backend in
-            if needsLink {
+            guard playAlongID == id else { return }
+            // This command shares the queue with Connect. Recheck the link after that command settles.
+            if connection != .connected {
+                connection = .connecting
                 try await backend.connect(playing: uri)
                 connection = .connected
+                startRefreshing()
             }
             guard playAlongID == id else { return }
-            let loaded = try await backend.playbackState()
+            let loaded = try? await backend.playbackState()
             guard playAlongID == id else { return }
-            if loaded.track?.id != trackID { try await backend.play(trackURI: uri) }
-            // App Remote may acknowledge play before the new track is current.
-            var seekDate = now()
-            for attempt in 0..<12 {
-                guard playAlongID == id else { return }
-                let state = try await backend.playbackState()
-                if state.track?.id == trackID, let track = state.track, track.duration >= end {
-                    guard playAlongID == id else { return }
-                    seekDate = now()
-                    try await backend.seek(to: seconds)
-                    guard playAlongID == id else { return }
-                    if !state.isPlaying { try await backend.resume() }
-                    break
+            if loaded?.track?.id != trackID {
+                do { try await backend.play(trackURI: uri) } catch {
+                    guard (try? await backend.playbackState())?.track?.id == trackID else { throw error }
                 }
-                if attempt == 11 { throw CueError.playbackNotConfirmed }
-                try await Task.sleep(for: .milliseconds(100))
             }
-            for _ in 0..<12 {
+            var phase = CueStart.loading
+            var attempts = 0
+            var sentAt = ContinuousClock.now
+            let clock = ContinuousClock()
+            let deadline = clock.now + .seconds(6)
+            while clock.now < deadline {
                 guard playAlongID == id else { return }
-                let state = try await backend.playbackState()
+                let state = try? await backend.playbackState()
                 guard playAlongID == id else { return }
-                let expected = seconds + now().timeIntervalSince(seekDate)
-                if state.track?.id == trackID, state.isPlaying, state.position >= seconds - 0.035,
-                   state.position <= expected + 0.15 {
-                    owner = (song.id, trackID)
-                    receive(.playback(state))
-                    return
+                if let state, state.track?.id == trackID, let duration = state.track?.duration, duration >= end {
+                    switch phase {
+                    case .loading:
+                        // Seek while paused so a slow acknowledgement cannot consume the opening notes.
+                        attempts += 1
+                        do {
+                            if state.isPlaying { try await backend.pause() }
+                            guard playAlongID == id else { return }
+                            try await backend.seek(to: seconds)
+                        } catch {
+                            if attempts >= 2 { throw error }
+                            try await Task.sleep(for: .milliseconds(150))
+                            continue
+                        }
+                        sentAt = clock.now
+                        phase = .seeking
+                        continue
+                    case .seeking:
+                        if !state.isPlaying, abs(state.position - seconds) <= 0.15 {
+                            let resumed = now()
+                            // A missing reply can still mean Spotify resumed. Confirm via its clock.
+                            try? await backend.resume()
+                            phase = .resuming(resumed)
+                            continue
+                        }
+                    case .resuming(let resumed):
+                        let elapsed = max(0, state.timestamp.timeIntervalSince(resumed))
+                        if state.isPlaying, state.timestamp >= resumed, state.position >= seconds - 0.10,
+                           state.position <= seconds + elapsed + 0.35, state.position < end {
+                            owner = (song.id, trackID)
+                            receive(.playback(state))
+                            return
+                        }
+                    }
+                    if attempts < 2, clock.now - sentAt >= .milliseconds(1500) { phase = .loading }
                 }
-                try await Task.sleep(for: .milliseconds(100))
+                try await Task.sleep(for: .milliseconds(120))
             }
             throw CueError.playbackNotConfirmed
         } onSuccess: { player in
@@ -269,7 +308,8 @@ final class MusicPlayer {
     func endPlayAlong(_ id: UUID, trackID: String) {
         guard playAlongID == id else { return }
         playAlongID = nil
-        send { backend in
+        send { [weak self] backend in
+            guard self?.connection == .connected else { return }
             let state = try await backend.playbackState()
             if state.track?.id == trackID, state.isPlaying { try await backend.pause() }
         }
@@ -330,26 +370,81 @@ final class MusicPlayer {
         setAnchor(position(at: now()))
         isPlaying = false
         scheduleLoop()
-        send { try await $0.pause() }
+        sendTransport(playing: false)
+    }
+
+    private func sendTransport(playing: Bool) {
+        guard let track else { return }
+        let id = UUID()
+        transportIntent = (id, track.id, playing)
+        send(onFailure: { player in
+            if player.transportIntent?.id == id { player.transportIntent = nil }
+        }) { backend in
+            guard self.track?.id == track.id else { return }
+            func apply() async throws {
+                if playing { try await backend.resume() } else { try await backend.pause() }
+            }
+            do { try await apply() } catch {
+                // The remote may have applied the command before losing its reply.
+                guard self.connection == .connected, self.transportIntent?.id == id,
+                      let actual = try? await backend.playbackState(), actual.track?.id == track.id,
+                      self.transportIntent?.id == id else { throw error }
+                if actual.isPlaying != playing { try await apply() } else { self.receive(.playback(actual)) }
+            }
+        } onSuccess: { player in
+            if player.transportIntent?.id == id { player.transportIntent = nil }
+        }
+    }
+
+    private func startRefreshing() {
+        guard refreshTask == nil else { return }
+        refreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshPlayback()
+                try? await Task.sleep(for: .seconds(2))
+                if self == nil { return }
+            }
+        }
+    }
+
+    /// Subscription updates can be missed when switching apps. A read started before a command
+    /// or a newer event must never undo the more recent playback position.
+    func refreshPlayback() async {
+        guard connection == .connected, pendingCommands == 0, let backend else { return }
+        let revision = stateRevision
+        guard let state = try? await backend.playbackState(), !Task.isCancelled,
+              connection == .connected, pendingCommands == 0, revision == stateRevision else { return }
+        receive(.playback(state))
     }
 
     private func receive(_ event: MusicBackendEvent) {
+        stateRevision &+= 1
         switch event {
         case .connection(let up):
             connection = up ? .connected : .disconnected
             if up {
                 failed = false
+                startRefreshing()
             } else {
+                refreshTask?.cancel()
+                refreshTask = nil
+                hasPlaybackSnapshot = false
+                latestSnapshot = .distantPast
+                transportIntent = nil
+                setAnchor(position(at: now()))
                 isPlaying = false
                 scheduleLoop()
             }
         case .playback(let state):
+            guard state.timestamp >= latestSnapshot else { return }
+            latestSnapshot = state.timestamp
+            hasPlaybackSnapshot = true
             if state.track?.id != track?.id {
                 loopStart = nil
                 loopEnd = nil
             }
             track = state.track
-            isPlaying = state.isPlaying
+            isPlaying = transportIntent.flatMap { $0.trackID == state.track?.id ? $0.playing : nil } ?? state.isPlaying
             anchorPosition = state.position
             anchorDate = state.timestamp
             scheduleLoop()
@@ -366,9 +461,12 @@ final class MusicPlayer {
                       _ command: @escaping (MusicBackend) async throws -> Void,
                       onSuccess: @escaping (MusicPlayer) -> Void = { _ in }) {
         guard let backend else { return }
+        pendingCommands += 1
+        stateRevision &+= 1
         let previous = inFlight
         inFlight = Task { [weak self] in
             await previous?.value
+            defer { self?.pendingCommands -= 1 }
             do {
                 try await command(backend)
                 guard let self else { return }
@@ -383,6 +481,10 @@ final class MusicPlayer {
                     self.scheduleLoop()
                 }
                 onFailure(self)
+                if self.connection == .connected, self.pendingCommands == 1,
+                   let actual = try? await backend.playbackState() {
+                    self.receive(.playback(actual))
+                }
             }
         }
     }

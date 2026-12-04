@@ -10,6 +10,14 @@ private final class FakeMusicBackend: MusicBackend {
     var calls: [String] = []
     var refuses = false
     var duration: TimeInterval = 200
+    var staleReadsAfterPlay = 0
+    var failedReadsAfterSeek = 0
+    var rejectsPause = false
+    var loseNextPauseReply = false
+    var ignoreNextSeek = false
+    var interceptRead: (() async -> Void)?
+    private var staleReads = 0
+    private var failedReads = 0
     var now: () -> Date = Date.init
     private var state = MusicPlaybackState(track: nil, isPlaying: false, position: 0, timestamp: .distantPast)
 
@@ -24,9 +32,31 @@ private final class FakeMusicBackend: MusicBackend {
         let id = String(trackURI.split(separator: ":").last ?? "")
         state.track = MusicTrack(id: id, title: "Recording", artist: "Band", duration: duration)
         push(position: 0, playing: true)
+        staleReads = staleReadsAfterPlay
     }
 
-    func playbackState() async throws -> MusicPlaybackState { state }
+    func playbackState() async throws -> MusicPlaybackState {
+        if failedReads > 0 {
+            failedReads -= 1
+            throw Refused()
+        }
+        if staleReads > 0 {
+            staleReads -= 1
+            return MusicPlaybackState(track: nil, isPlaying: false, position: 0, timestamp: now())
+        }
+        let snapshot = state
+        if let interceptRead {
+            self.interceptRead = nil
+            await interceptRead()
+        }
+        return snapshot
+    }
+
+    func silentlyMove(to seconds: Double, playing: Bool) {
+        state.position = seconds
+        state.timestamp = now()
+        state.isPlaying = playing
+    }
 
     func resume() async throws {
         calls.append("resume")
@@ -35,12 +65,16 @@ private final class FakeMusicBackend: MusicBackend {
 
     func pause() async throws {
         calls.append("pause")
+        if rejectsPause { throw Refused() }
         push(position: position, playing: false)
+        if loseNextPauseReply { loseNextPauseReply = false; throw Refused() }
     }
 
     func seek(to seconds: TimeInterval) async throws {
         calls.append("seek \(Int(seconds))")
+        if ignoreNextSeek { ignoreNextSeek = false; return }
         push(position: seconds, playing: state.isPlaying)
+        failedReads = failedReadsAfterSeek
     }
 
     /// The service starts something the app did not ask for.
@@ -123,6 +157,141 @@ struct MusicPlayerTests {
         try await Task.sleep(for: .milliseconds(120))
         await music.settle()
         #expect(!music.isPlaying && playback.recordingRun == nil)
+    }
+
+    @Test func cueWaitsForConnectionDelayedTrackAndSeekConfirmation() async {
+        backend.now = { clock.now }
+        backend.staleReadsAfterPlay = 13
+        backend.failedReadsAfterSeek = 2
+        let music = MusicPlayer(backend: backend, now: { clock.now })
+        music.connect(for: song)
+        var result: Bool?
+        music.startPlayAlong(UUID(), song: song, at: 92.5, until: 118.6) { result = $0 }
+        await music.settle()
+        #expect(result == true && music.isCurrent(song) && music.isPlaying)
+        #expect(music.currentPosition == 92.5)
+        #expect(backend.calls == ["connect", "play spotify:track:" + trackID, "pause", "seek 92", "resume"])
+    }
+
+    @Test func stoppingWhileWaitingForTrackDoesNotSeekLater() async {
+        backend.staleReadsAfterPlay = 30
+        let music = await connectedPlayer()
+        let id = UUID()
+        var result: Bool?
+        music.startPlayAlong(id, song: song, at: 92.5, until: 118.6) { result = $0 }
+        while !backend.calls.contains("play spotify:track:" + trackID) { await Task.yield() }
+        music.endPlayAlong(id, trackID: trackID)
+        await music.settle()
+        #expect(result == nil && !backend.calls.contains("seek 92"))
+    }
+
+    @Test func sectionSurvivesDisconnectionAndResumesAtSpotifysActualPosition() async throws {
+        let music = await connectedPlayer()
+        let song = try #require(StarterCatalog.seeds().first { $0.id == "kilby-girl-the-backseat-lovers" })
+        let playback = PracticePlayback(music: music)
+        playback.playsRecordingGuide = false
+        playback.configure(song: song, tempo: song.bpm)
+        playback.playRecording()
+        await music.settle()
+        let session = try #require(playback.recordingRun)
+        clock.advance(2)
+        backend.onEvent?(.connection(false))
+        try await Task.sleep(for: .milliseconds(90))
+        #expect(playback.recordingRun == session && playback.cursor() == nil)
+        clock.advance(3)
+        backend.silentlyMove(to: 5.9725, playing: false)
+        backend.onEvent?(.connection(true))
+        await music.refreshPlayback()
+        #expect(!music.isPlaying && playback.recordingRun == session)
+        #expect(abs((playback.cursor()?.progress ?? -1) - 4) < 0.001)
+        music.togglePlayback()
+        await music.settle()
+        #expect(music.isPlaying)
+        backend.playElsewhere(id: "otherRecording")
+        try await Task.sleep(for: .milliseconds(90))
+        await music.settle()
+        #expect(playback.recordingRun == nil && music.isPlaying && music.track?.id == "otherRecording")
+        #expect(backend.calls.filter { $0 == "pause" }.count == 1)
+    }
+
+    @Test func mismatchedDurationTimesOutAndNextSectionCanStart() async {
+        let music = await connectedPlayer()
+        backend.duration = 30
+        var result: Bool?
+        music.startPlayAlong(UUID(), song: song, at: 92.5, until: 118.6) { result = $0 }
+        await music.settle()
+        #expect(result == false && !backend.calls.contains("seek 92"))
+        music.startPlayAlong(UUID(), song: song, at: 2, until: 12) { result = $0 }
+        await music.settle()
+        #expect(result == true && music.isPlaying && music.currentPosition == 2)
+    }
+
+    @Test func droppedSeekIsRetriedBeforePlaybackResumes() async {
+        let music = await playingPlayer()
+        backend.ignoreNextSeek = true
+        var result: Bool?
+        music.startPlayAlong(UUID(), song: song, at: 92.5, until: 118.6) { result = $0 }
+        await music.settle()
+        #expect(result == true && music.currentPosition == 92.5 && music.isPlaying)
+        #expect(backend.calls.suffix(4) == ["pause", "seek 92", "seek 92", "resume"])
+    }
+
+    @Test func lostPauseAcknowledgementUsesActualPlayback() async {
+        let music = await playingPlayer()
+        backend.loseNextPauseReply = true
+        music.togglePlayback()
+        await music.settle()
+        #expect(!music.isPlaying && !music.failed)
+        #expect(backend.calls.filter { $0 == "pause" }.count == 1)
+    }
+
+    @Test func missedPauseAndRejectedPauseRecoverFromTheService() async {
+        let music = await playingPlayer()
+        backend.rejectsPause = true
+        music.pause()
+        await music.settle()
+        #expect(music.failed && music.isPlaying)
+        backend.rejectsPause = false
+        music.togglePlayback()
+        await music.settle()
+        #expect(!music.isPlaying && !music.failed)
+        backend.silentlyMove(to: 19, playing: true)
+        await music.refreshPlayback()
+        #expect(music.isPlaying && music.currentPosition == 19)
+        music.togglePlayback()
+        music.togglePlayback()
+        music.togglePlayback()
+        await music.settle()
+        #expect(!music.isPlaying && backend.calls.suffix(3) == ["pause", "resume", "pause"])
+    }
+
+    @Test func slowPositionReadCannotUndoANewerSeek() async {
+        let music = await playingPlayer()
+        var release: CheckedContinuation<Void, Never>?
+        backend.interceptRead = { await withCheckedContinuation { release = $0 } }
+        let refresh = Task { await music.refreshPlayback() }
+        while release == nil { await Task.yield() }
+        music.seek(to: 45)
+        await music.settle()
+        release?.resume()
+        await refresh.value
+        #expect(music.currentPosition == 45)
+    }
+
+    @Test func missingRemoteCallbacksReleaseQueueAndLateCallbacksAreIgnored() async throws {
+        var timeouts = 0
+        let requests = SpotifyRequests(timeoutInterval: .milliseconds(70)) { timeouts += 1 }
+        var lateReply: (@MainActor (Result<Int, Error>) -> Void)?
+        let first = Task { try await requests.perform { lateReply = $0 } }
+        while lateReply == nil { await Task.yield() }
+        requests.disconnect()
+        await #expect(throws: SpotifyMusicBackend.Failure.notConnected) { try await first.value }
+        lateReply?(.success(10))
+        await #expect(throws: SpotifyMusicBackend.Failure.timedOut) {
+            let _: Int = try await requests.perform { _ in }
+        }
+        let next: Int = try await requests.perform { $0(.success(12)) }
+        #expect(next == 12 && timeouts == 1)
     }
 
     @Test func linkedStarterSectionsLoadTheirBundledRecordingTiming() throws {
