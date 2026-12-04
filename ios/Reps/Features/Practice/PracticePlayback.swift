@@ -110,7 +110,7 @@ final class PracticePlayback {
            parsed.capo == song.capo, parsed.kind == song.kind { return parsed }
         let score = TabReader.score(text)
         let prepared = PreparedSection(text: text, tuning: song.tuning, capo: song.capo, kind: song.kind,
-                                       score: score, audio: Self.playable(song: song, score: score))
+                                       score: score, audio: Self.playable(song: song, score: score, performanceNotes: text))
         parsedSections[index] = prepared
         return prepared
     }
@@ -177,12 +177,12 @@ final class PracticePlayback {
     }
 
     /// Mirrors `readScore` in playback.js, checks in the same order.
-    private static func playable(song: Song, score: TabScore) -> Result<PlaybackScore, PlaybackScore.Unavailable> {
+    private static func playable(song: Song, score: TabScore, performanceNotes: String) -> Result<PlaybackScore, PlaybackScore.Unavailable> {
         guard song.kind == .text else { return .failure(.notText) }
         if case .failure(let reason) = PlaybackScore.read(systems: [], tuning: song.tuning, capo: song.capo),
            reason != .alignment { return .failure(reason) }
         if score.hasUnalignedTab { return .failure(.alignment) }
-        return PlaybackScore.read(systems: score.playbackSystems, tuning: song.tuning, capo: song.capo, includeRests: true)
+        return PlaybackScore.read(systems: score.playbackSystems, tuning: song.tuning, capo: song.capo, includeRests: true, performanceNotes: performanceNotes)
     }
 
     /// Works out when each drawn note sounds (in bars) and where each chord label sits.

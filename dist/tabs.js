@@ -193,7 +193,7 @@
     const suggested = ratings.songs[song.id] || {};
     const difficulty = typeof song.difficulty === 'string' && song.difficulty || suggested.difficulty;
     const playingStyle = typeof song.playingStyle === 'string' && song.playingStyle || suggested.playingStyle;
-    return {difficulty, playingStyle, summary: [difficulty, playingStyle].filter(Boolean).join(' · ')};
+    return {difficulty, playingStyle, guitarTone: suggested.guitarTone, summary: [difficulty, playingStyle].filter(Boolean).join(' · ')};
   }
 
   function renderRating(container, song) {

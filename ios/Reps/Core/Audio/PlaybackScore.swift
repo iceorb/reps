@@ -8,6 +8,7 @@ struct PlaybackScore {
         let string: Int
         /// A muted string has no sounding pitch.
         let pitch: Int?
+        var palmMuted = false
     }
 
     struct Event {
@@ -43,7 +44,7 @@ struct PlaybackScore {
 
     /// `systems` holds the six normalised string lines of each tab system, high e first, in the
     /// form `e|--0--3--|--2--|`.
-    static func read(systems: [[String]], tuning: String?, capo: Int, includeRests: Bool = false) -> Result<PlaybackScore, Unavailable> {
+    static func read(systems: [[String]], tuning: String?, capo: Int, includeRests: Bool = false, performanceNotes: String = "") -> Result<PlaybackScore, Unavailable> {
         guard let guitar = GuitarTuning.playable(tuning) else { return .failure(.tuning) }
         let strings = Array(guitar.strings.reversed())
         guard (0...24).contains(capo) else { return .failure(.capo) }
@@ -107,6 +108,24 @@ struct PlaybackScore {
                     length: Double(even ? width - 2 : width) / total
                 ))
                 start += width + 1
+            }
+        }
+        // Close only short attacks in an explicitly marked passage. Long notes in
+        // the same riff (such as the held F# in Kilby Girl) still ring.
+        let directive = #"(?im)(?:^|[.;!?]\s+)\s*(?:lightly\s+|back to\s+)?palm[- ]mute(?:d)?\b[^.;!?\n]*"#
+        if let match = performanceNotes.range(of: directive, options: .regularExpression) {
+            let instruction = performanceNotes[match].lowercased()
+            let bassOnly = instruction.contains("bass") || instruction.contains("riff")
+            for index in events.indices {
+                let event = events[index]
+                let next = index+1 < events.count ? events[index+1].at : Double(bars.count)
+                guard next - event.at <= 0.125001 else { continue }
+                let notes = event.notes.map { n in
+                    var note = n
+                    note.palmMuted = note.pitch != nil && (!bassOnly || note.string >= 3)
+                    return note
+                }
+                events[index] = Event(at: event.at, notes: notes)
             }
         }
         return events.isEmpty && !includeRests ? .failure(.empty) : .success(PlaybackScore(events: events, bars: bars))

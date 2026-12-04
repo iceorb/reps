@@ -2,17 +2,17 @@
   "difficulties": ["Beginner", "Late beginner", "Intermediate", "Upper intermediate", "Advanced"],
   "playingStyles": ["Fingerstyle solo", "Lead solo", "Chord melody", "Fingerpicked accompaniment", "Strummed accompaniment", "Rhythm guitar", "Single-note melody"],
   "songs": {
-    "moving-voices": {"difficulty": "Intermediate", "playingStyle": "Fingerstyle solo"},
-    "first-position": {"difficulty": "Beginner", "playingStyle": "Fingerpicked accompaniment"},
-    "greensleeves": {"difficulty": "Late beginner", "playingStyle": "Fingerstyle solo"},
+    "moving-voices": {"difficulty": "Intermediate", "playingStyle": "Fingerstyle solo", "guitarTone": "Fingerstyle"},
+    "first-position": {"difficulty": "Beginner", "playingStyle": "Fingerpicked accompaniment", "guitarTone": "Fingerstyle"},
+    "greensleeves": {"difficulty": "Late beginner", "playingStyle": "Fingerstyle solo", "guitarTone": "Fingerstyle"},
     "ode-to-joy": {"difficulty": "Beginner", "playingStyle": "Lead solo"},
-    "ive-seen-it-olivia-dean": {"difficulty": "Upper intermediate", "playingStyle": "Fingerpicked accompaniment"},
+    "ive-seen-it-olivia-dean": {"difficulty": "Upper intermediate", "playingStyle": "Fingerpicked accompaniment", "guitarTone": "Fingerstyle"},
     "hey-jude-the-beatles": {"difficulty": "Late beginner", "playingStyle": "Strummed accompaniment"},
-    "watchtower-jimi-hendrix": {"difficulty": "Late beginner", "playingStyle": "Rhythm guitar"},
-    "seasons-wave-to-earth": {"difficulty": "Intermediate", "playingStyle": "Chord melody"},
-    "kilby-girl-the-backseat-lovers": {"difficulty": "Upper intermediate", "playingStyle": "Rhythm guitar"},
-    "about-you-easy": {"difficulty": "Late beginner", "playingStyle": "Fingerstyle solo"},
-    "about-you-johnmp": {"difficulty": "Upper intermediate", "playingStyle": "Fingerstyle solo"},
-    "about-you-the-1975": {"difficulty": "Intermediate", "playingStyle": "Fingerstyle solo"}
+    "watchtower-jimi-hendrix": {"difficulty": "Late beginner", "playingStyle": "Rhythm guitar", "guitarTone": "Electric lead"},
+    "seasons-wave-to-earth": {"difficulty": "Intermediate", "playingStyle": "Chord melody", "guitarTone": "Fingerstyle"},
+    "kilby-girl-the-backseat-lovers": {"difficulty": "Upper intermediate", "playingStyle": "Rhythm guitar", "guitarTone": "Electric lead"},
+    "about-you-easy": {"difficulty": "Late beginner", "playingStyle": "Fingerstyle solo", "guitarTone": "Fingerstyle"},
+    "about-you-johnmp": {"difficulty": "Upper intermediate", "playingStyle": "Fingerstyle solo", "guitarTone": "Fingerstyle"},
+    "about-you-the-1975": {"difficulty": "Intermediate", "playingStyle": "Fingerstyle solo", "guitarTone": "Fingerstyle"}
   }
 }

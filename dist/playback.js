@@ -17,10 +17,11 @@
     if (!tone) {
       try { tone = localStorage.getItem('fr.guitar-tone.' + songId); } catch {}
     }
-    return tones.includes(tone) ? tone : ['about-you-the-1975', 'about-you-easy', 'about-you-johnmp'].includes(songId) ? 'Fingerstyle' : 'Acoustic';
+    const suggested = window.TabReader?.arrangementRating({id: songId}).guitarTone;
+    return tones.includes(tone) ? tone : tones.includes(suggested) ? suggested : 'Acoustic';
   }
 
-  function readScore(song, scoreElement) {
+  function readScore(song, scoreElement, performanceNotes = '') {
     if (!scoreElement || song.type !== 'text') {
       return {reason: 'Audio playback is available for text tabs.'};
     }
@@ -84,143 +85,41 @@
         start += width + 1;
       }
     }
+    const cue = /(?:^|[.;!?]\s+)\s*(?:lightly\s+|back to\s+)?palm[- ]mute(?:d)?\b[^.;!?\n]*/im.exec(performanceNotes);
+    if (cue) {
+      const bassOnly = /bass|riff/i.test(cue[0]);
+      events.forEach((event, index) => {
+        const next = events[index + 1]?.at ?? bars.length;
+        if (next - event.at <= .125001) {
+          for (const note of event.notes) {
+            if (note.pitch !== null && (!bassOnly || note.string >= 3)) note.palmMuted = true;
+          }
+        }
+      });
+    }
     return {events, bars};
   }
 
-  // Twelve recordings from E2, spaced by minor thirds in four-second slots.
-  let bankPromise;
-  function acousticBank(ctx) {
-    if (!bankPromise) {
-      bankPromise = fetch('assets/acoustic-guitar.mp3')
-        .then(response => {
-          if (!response.ok) throw new Error('Sample bank unavailable');
-          return response.arrayBuffer();
-        })
-        .then(bytes => ctx.decodeAudioData(bytes))
-        .catch(() => { bankPromise = null; return null; });
-    }
-    return bankPromise;
-  }
-
-  function release(voice, when, decay = .012) {
-    voice.gain.gain.setTargetAtTime(.00001, when, decay);
-    voice.source.stop(when + decay * 7);
-  }
-
-  let driveCurve;
-  function toneNodes(ctx, tone, when) {
-    if (tone === 'Acoustic') return [];
-    const nodes = [];
-    const lead = tone === 'Electric lead';
-    if (lead) {
-      // The preamp adds harmonics before the guitar speaker rolls off high frequencies.
-      if (!driveCurve) {
-        driveCurve = Float32Array.from({length: 4097}, (_, i) => .33 * Math.tanh(6 * (2 * i / 4096 - 1)));
-      }
-      const drive = ctx.createWaveShaper();
-      drive.curve = driveCurve;
-      nodes.push(drive);
-    }
-    const cutoff = lead ? 2700 : 3400;
-    const pole = Math.exp(-2 * Math.PI * cutoff / ctx.sampleRate);
-    nodes.push(ctx.createIIRFilter([1 - pole], [1, -pole]));
-    if (!lead) {
-      const attack = ctx.createGain();
-      attack.gain.setValueAtTime(0, when);
-      attack.gain.linearRampToValueAtTime(1, when + .008);
-      nodes.push(attack);
-    }
-    return nodes;
-  }
-
-  function mutedStrike(ctx) {
-    const buffer = ctx.createBuffer(1, 1920, 32000);
-    const samples = buffer.getChannelData(0);
-    let seed = 7, noise = 0;
-    for (let i = 0; i < samples.length; i++) {
-      const t = i / buffer.sampleRate;
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      noise += .45 * (seed / 2147483648 - 1 - noise);
-      const scrape = noise * Math.exp(-130 * t);
-      const knock = .27 * Math.sin(2 * Math.PI * 185 * t) * Math.exp(-105 * t);
-      samples[i] = Math.min(1, t / .001) * (scrape + knock);
-    }
-    return buffer;
-  }
-
-  function pluck(player, note, when, level) {
-    const ctx = player.context;
-    const previous = player.strings[note.string];
-    if (previous) release(previous, when, .009);
-    const gain = ctx.createGain();
-    gain.gain.value = level * .60;
-    const nodes = toneNodes(ctx, player.tone, when);
-    let source;
-    if (note.pitch === null) {
-      source = ctx.createBufferSource();
-      source.buffer = player.mutedStrike ??= mutedStrike(ctx);
-      source.playbackRate.value = 1 + .04 * (5 - note.string);
-      source.start(when);
-    } else if (player.bank) {
-      const slot = Math.min(11, Math.max(0, Math.round((note.pitch - 40) / 3)));
-      source = ctx.createBufferSource();
-      source.buffer = player.bank;
-      source.playbackRate.value = 2 ** ((note.pitch - 40 - slot * 3) / 12);
-      const skip = player.tone === 'Acoustic' ? 0 : .015;
-      source.start(when, slot * 4 + skip, 3.95 - skip);
-    } else {
-      source = ctx.createOscillator();
-      source.type = 'triangle';
-      source.frequency.value = 440 * 2 ** ((note.pitch - 69) / 12);
-      const envelope = ctx.createGain();
-      envelope.gain.setValueAtTime(.0001, when);
-      envelope.gain.exponentialRampToValueAtTime(.20, when + .005);
-      envelope.gain.exponentialRampToValueAtTime(.0001, when + 1.5);
-      nodes.unshift(envelope);
-      source.start(when);
-      source.stop(when + 1.51);
-    }
-    let previousNode = source;
-    for (const node of nodes) {
-      previousNode.connect(node);
-      previousNode = node;
-    }
-    previousNode.connect(gain);
-    gain.connect(player.output);
-    const voice = {source, gain};
-    player.strings[note.string] = voice;
-    player.voices.add(voice);
-    source.onended = () => {
-      player.voices.delete(voice);
-      if (player.strings[note.string] === voice) delete player.strings[note.string];
-      source.disconnect();
-      for (const node of nodes) node.disconnect();
-      gain.disconnect();
-    };
-  }
-
   function updateButton(player) {
-    const label = player.playing ? 'Stop playback' : 'Play section';
-    player.playButton.querySelector('.fr-audio-disc').innerHTML = svg(player.playing ? 'stop' : 'play');
-    player.playButton.querySelector('.fr-audio-label').textContent = label;
+    const label = player.loading ? 'Cancel loading guitar' : player.playing ? 'Stop playback' : 'Play section';
+    player.playButton.querySelector('.fr-audio-disc').innerHTML = svg(player.playing || player.loading ? 'stop' : 'play');
+    player.playButton.querySelector('.fr-audio-label').textContent = player.loading ? 'Loading guitar…' : label;
     player.playButton.setAttribute('aria-label', label);
     player.playButton.title = label;
-    player.throughButton.hidden = player.playing || player.sequence.length < 2;
+    player.throughButton.hidden = player.loading || player.playing || player.sequence.length < 2;
     player.container.querySelector('.fr-audio-loop').disabled = player.playing && player.through;
     player.onState?.(player.playing);
   }
 
   function stop(player, decay = .009) {
+    player.startID++;
+    player.loading = false;
     player.playing = false;
     player.pattern?.setActive(false);
     clearInterval(player.interval);
     player.interval = null;
     cancelAnimationFrame(player.frame);
-    for (const voice of player.voices) {
-      try { release(voice, player.context.currentTime, decay); } catch { /* This note already decayed. */ }
-    }
-    player.voices.clear();
-    player.strings = [];
+    if (player.sampler) player.sampler.releaseAll(player.context.currentTime, decay);
     player.activeDiagram?.classList.remove('sounding');
     player.activeDiagram = null;
     player.activeChord = null;
@@ -261,19 +160,7 @@
       const time = player.originTime + (eventBar - player.originBar) * duration;
       if (time > now + 0.10) break;
       if (time >= now - 0.03) {
-        if (event.notes.length >= 3) {
-          const struck = new Set(event.notes.map(note => note.string));
-          player.strings.forEach((voice, string) => {
-            if (!struck.has(string)) {
-              release(voice, Math.max(now, time));
-              delete player.strings[string];
-            }
-          });
-        }
-        const level = (event.at % 1 === 0 ? 1 : .87) / Math.sqrt(event.notes.length);
-        const stringSpacing = player.tone === 'Fingerstyle' ? .0015 : .008;
-        [...event.notes].reverse().forEach((note, i) =>
-          pluck(player, note, Math.max(now + .002, time) + i * stringSpacing, level));
+        player.sampler.strike(event, Math.max(now + .002, time), player.beatsPerBar, Math.max(now, time));
 
       }
       player.next++;
@@ -319,9 +206,10 @@
   }
 
   async function togglePlay(player, through = false) {
-    if (player.playing) { stop(player); return; }
+    if (player.playing || player.loading) { stop(player); return; }
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) { player.notify?.('Audio is unavailable in this browser.'); return; }
+    const startID = ++player.startID;
     try {
       player.through = through;
       player.section = undefined;
@@ -339,7 +227,7 @@
         }
         player.score = {events, bars};
       }
-      player.playing = true;
+      player.loading = true;
       updateButton(player);
       if (!player.context) {
         const ctx = player.context = new Context();
@@ -352,15 +240,17 @@
         analyser.smoothingTimeConstant=.72;
         player.spectrum=new Uint8Array(analyser.frequencyBinCount);
         player.bands=new Float32Array(24);
+        player.sampler = new window.RepsGuitarSampler(ctx, out);
         out.connect(analyser);
         analyser.connect(ctx.destination);
       }
       const resumed = player.context.state === 'running' ? Promise.resolve() : player.context.resume();
-      const timeout = new Promise(resolve => setTimeout(resolve, 1800, null));
-      const bank = player.bank || Promise.race([acousticBank(player.context), timeout]);
-      const [, loaded] = await Promise.all([resumed, bank]);
-      player.bank = loaded;
-      if (current !== player || !player.playing || player.interval) return;
+      const [, fallback] = await Promise.all([resumed, player.sampler.setTone(player.tone)]);
+      if (current !== player || startID !== player.startID) return;
+      if (fallback) player.notify?.('Using the acoustic backup recordings. The selected instrument will retry on next play.');
+      player.loading = false;
+      player.playing = true;
+      updateButton(player);
       player.next = 0;
       player.cycle = 0;
       player.lastCycle = player.looping && !through ? Infinity : 0;
@@ -372,7 +262,7 @@
       player.interval = setInterval(() => schedule(player), 30);
       draw(player);
     } catch {
-      if (current === player) {
+      if (current === player && startID === player.startID) {
         stop(player);
         player.notify?.('Playback could not start. Try the play button again.');
       }
@@ -384,6 +274,7 @@
     const player = current;
     current = null;
     if (player.playButton) stop(player);
+    player.sampler?.dispose();
     player.pattern?.destroy();
     player.controller.abort();
     if (player.context && player.context.state !== 'closed') player.context.close().catch(() => {});
@@ -393,9 +284,11 @@
   function mount(container, {song, scoreElement, score, sequence, onSection, onState, getBpm, notify}) {
     unmount();
     const player = current = {
-      song, container, getBpm, notify, onState, tone: preferredTone(song.id), strings: [], voices: new Set(), score: score ?? readScore(song, scoreElement),
+      song, container, getBpm, notify, onState, tone: preferredTone(song.id), startID:0, loading:false, score: score ?? readScore(song, scoreElement),
       controller: new AbortController(), playing: false, looping: false
     };
+    const [beats, unit] = (String(song.meter || '4/4').match(/^(\d{1,2})\/(\d{1,2})$/) || [0,4,4]).slice(1).map(Number);
+    player.beatsPerBar = unit === 8 && beats >= 6 && beats % 3 === 0 ? beats / 3 : beats;
     player.sequence = sequence ?? [player.score];
     player.onSection = onSection;
     if (player.score.reason) {
@@ -482,10 +375,23 @@
     };
     const loop = container.querySelector('.fr-audio-loop');
     const options = {signal: player.controller.signal};
-    toneSelect.addEventListener('change', () => {
+    toneSelect.addEventListener('change', async () => {
       player.tone = toneSelect.value;
       tonePreferences.set(song.id, player.tone);
       try { localStorage.setItem('fr.guitar-tone.' + song.id, player.tone); } catch {}
+      if (player.loading) {
+        const through = player.through;
+        stop(player);
+        await togglePlay(player, through);
+      } else if (player.playing) {
+        const tone = player.tone;
+        try {
+          const fallback = await player.sampler.setTone(tone);
+          if (fallback && current === player && player.tone === tone) player.notify?.('Using the acoustic backup recordings.');
+        } catch {
+          if (current === player && player.tone === tone) player.notify?.('Could not load that guitar sound. Try again.');
+        }
+      }
     }, options);
     updateButton(player);
     player.playButton.addEventListener('click', () => togglePlay(player), options);

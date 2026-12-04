@@ -5,6 +5,7 @@ import Foundation
 struct ArrangementRating: Decodable {
     let difficulty: String?
     let playingStyle: String?
+    var guitarTone: String?
 
     var summary: String {
         [difficulty, playingStyle].compactMap { $0 }.joined(separator: " · ")

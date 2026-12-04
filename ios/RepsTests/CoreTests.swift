@@ -167,10 +167,12 @@ struct GuitarToneTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let title = "about-you-the-1975"
-        for id in [title, "about-you-easy", "about-you-johnmp"] {
+        for id in [title, "about-you-easy", "about-you-johnmp", "first-position", "ive-seen-it-olivia-dean"] {
             #expect(GuitarTone.preferred(for: id, defaults: defaults) == .fingerstyle)
         }
         #expect(GuitarTone.preferred(for: "other", defaults: defaults) == .acoustic)
+        #expect(GuitarTone.preferred(for: "kilby-girl-the-backseat-lovers", defaults: defaults) == .electricLead)
+        #expect(GuitarTone.preferred(for: "hey-jude-the-beatles", defaults: defaults) == .acoustic)
         GuitarTone.electricLead.save(for: title, defaults: defaults)
         #expect(GuitarTone.preferred(for: title, defaults: defaults) == .electricLead)
         #expect(GuitarTone.preferred(for: "other", defaults: defaults) == .acoustic)
@@ -178,17 +180,16 @@ struct GuitarToneTests {
         #expect(GuitarTone.preferred(for: title, defaults: defaults) == .fingerstyle)
     }
 
-    @Test func tonesKeepTheAcousticSignalAndShapeTheOtherAttacks() {
+    @Test func classicTonesKeepTheReleasedFiltersAndFingerpickedChordsKeepTheirPinch() {
         var acoustic = GuitarToneFilter(tone: .acoustic)
-        var fingerstyle = GuitarToneFilter(tone: .fingerstyle)
         var lead = GuitarToneFilter(tone: .electricLead)
         #expect(acoustic.process(-0.8) == -0.8)
-        #expect(fingerstyle.process(1) < 0.005)
-        let soft = (0..<480).map { _ in fingerstyle.process(1) }
-        #expect(soft.last! > 0.99)
         let driven = (0..<480).map { _ in lead.process(1) }
         #expect(driven.last! > 0.25 && driven.last! <= 0.33)
+        let pinch = FingerstyleStroke(bar: 0.125, beats: 4)
+        #expect(pinch.strength < FingerstyleStroke(bar: 0, beats: 4).strength)
         #expect(GuitarTone.fingerstyle.stringSpacing < GuitarTone.acoustic.stringSpacing)
+        #expect(pinch.velocity(string: 0, melody: 0, count: 2) > pinch.velocity(string: 5, melody: 0, count: 2))
     }
 }
 

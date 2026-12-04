@@ -165,7 +165,7 @@
         staff.prepend(hint);
       }
       score.append(page);
-      const playable = TabPlayback.readScore(song, staff);
+      const playable = TabPlayback.readScore(song, staff, section.text);
       const button = page.querySelector('.select-section');
       button.setAttribute('aria-label', 'Select ' + section.name);
       button.onclick = () => select(index, true);

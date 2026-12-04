@@ -18,15 +18,18 @@ final class TabPlayer {
 
     @ObservationIgnored private let sampler = GuitarSampler()
     @ObservationIgnored private let queue = DispatchQueue(label: "reps.tab-player", qos: .userInteractive)
+    @ObservationIgnored private let loader = DispatchQueue(label: "reps.tab-instruments", qos: .userInitiated)
     @ObservationIgnored private let lock = NSLock()
     @ObservationIgnored private var transport = Transport()
     @ObservationIgnored private var timer: DispatchSourceTimer?
+    @ObservationIgnored private var pendingStart: UUID?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     private struct Transport {
         var generation = UUID()
         var running = false
         var tone: GuitarTone = .acoustic
+        var requestedTone: GuitarTone = .acoustic
         var tempo: Double = 90
         var beats = 4
         var unit = 4
@@ -39,9 +42,13 @@ final class TabPlayer {
         var firstFrame: Int64 = 0
         var barSeconds: Double = 2
 
-        var barDuration: Double {
+        var pulsesPerBar: Int {
             let compound = unit == 8 && beats >= 6 && beats % 3 == 0
-            return 60 / min(350, max(20, tempo)) * Double(beats) / (compound ? 3 : 1) / speed
+            return compound ? beats / 3 : beats
+        }
+
+        var barDuration: Double {
+            60 / min(350, max(20, tempo)) * Double(pulsesPerBar) / speed
         }
     }
 
@@ -53,7 +60,6 @@ final class TabPlayer {
         observers.append(center.addObserver(forName: AudioHub.didStop, object: nil, queue: .main) { [weak self] _ in
             self?.finish(decay: 0.009)
         })
-        queue.async { [sampler] in sampler.loadBank() }
     }
 
     deinit {
@@ -106,7 +112,19 @@ final class TabPlayer {
     }
 
     func setTone(_ tone: GuitarTone) {
-        lock.withLock { transport.tone = tone }
+        lock.withLock { transport.requestedTone = tone }
+        if sampler.isPrepared(tone) {
+            lock.withLock { transport.tone = tone }
+            return
+        }
+        // Keep scheduling with the current instrument during a live tone change.
+        loader.async { [weak self, sampler] in
+            sampler.loadBank(for: tone)
+            guard let self else { return }
+            self.lock.withLock {
+                if self.transport.requestedTone == tone { self.transport.tone = tone }
+            }
+        }
     }
 
     func setLooping(_ value: Bool) {
@@ -127,9 +145,32 @@ final class TabPlayer {
 
     func play(repeatRange: Bool? = nil) {
         guard !isPlaying, let score, !score.bars.isEmpty else { return }
+        let tone = lock.withLock { transport.requestedTone }
+        if !sampler.isPrepared(tone) {
+            // Do not advance the first bar while a cold MP3 sprite is being decoded.
+            let request = UUID()
+            pendingStart = request
+            isPlaying = true
+            loader.async { [weak self, sampler] in
+                sampler.loadBank(for: tone)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.pendingStart == request else { return }
+                    self.pendingStart = nil
+                    self.isPlaying = false
+                    self.play(repeatRange: repeatRange)
+                }
+            }
+            return
+        }
+        lock.withLock { transport.tone = tone }
+        start(score, repeatRange: repeatRange)
+    }
+
+    private func start(_ score: PlaybackScore, repeatRange: Bool?) {
         do {
             try AudioHub.shared.start()
         } catch {
+            isPlaying = false
             onFailure?()
             return
         }
@@ -160,6 +201,7 @@ final class TabPlayer {
 
     private func finish(decay: Double) {
         guard isPlaying else { return }
+        pendingStart = nil
         lock.withLock { transport.running = false }
         timer?.cancel()
         timer = nil
@@ -179,12 +221,13 @@ final class TabPlayer {
         guideClock = nil
         guideEvents = (score?.events ?? []).compactMap { event in
             guard let time = cue.seconds(atBar: event.at) else { return nil }
-            let notes = event.notes.map { PlaybackScore.Note(string: $0.string, pitch: $0.pitch.map { $0 + capoOffset }) }
+            let notes = event.notes.map { PlaybackScore.Note(string: $0.string, pitch: $0.pitch.map { $0 + capoOffset }, palmMuted: $0.palmMuted) }
             return (time, PlaybackScore.Event(at: event.at, notes: notes))
         }
     }
 
     func primeGuide() throws {
+        setTone(lock.withLock { transport.requestedTone })
         try AudioHub.shared.start()
         guidePrimed = true
     }
@@ -201,6 +244,8 @@ final class TabPlayer {
         guard !guideEvents.isEmpty else { return }
         let host = ProcessInfo.processInfo.systemUptime
         if !guidePrimed || !AudioHub.shared.engine.isRunning { try primeGuide() }
+        let (tone, beats) = lock.withLock { (transport.tone, transport.pulsesPerBar) }
+        guard sampler.isPrepared(tone) else { return }
         let jumped = guideClock.map { abs((position - $0.position) - (host - $0.host)) >= 0.05 } ?? true
         if jumped {
             sampler.silence()
@@ -208,26 +253,13 @@ final class TabPlayer {
         }
         guideClock = (position, host)
         let now = sampler.clock, rate = sampler.sampleRate
-        let tone = lock.withLock { transport.tone }
         while guideNext < guideEvents.count, guideEvents[guideNext].seconds <= position + 0.075 {
             let (seconds, event) = guideEvents[guideNext]
             if seconds >= position - 0.045 {
-                pluck(event, at: now + Int64(max(0.002, seconds - position) * rate),
-                      rate: rate, tone: tone, gain: 0.55)
+                sampler.strike(event, at: now + Int64(max(0.002, seconds - position) * rate),
+                      rate: rate, tone: tone, beats: beats, gain: 0.55)
             }
             guideNext += 1
-        }
-    }
-
-    private func pluck(_ event: PlaybackScore.Event, at frame: Int64, rate: Double, tone: GuitarTone, gain: Float = 1) {
-        if event.notes.count >= 3 {
-            sampler.damp(except: Set(event.notes.map(\.string)), atFrame: frame)
-        }
-        let downbeat = event.at.truncatingRemainder(dividingBy: 1) == 0
-        let level = gain * Float((downbeat ? 1 : 0.87) / Double(event.notes.count).squareRoot())
-        for (order, note) in event.notes.reversed().enumerated() {
-            let offset = Int64(Double(order) * tone.stringSpacing * rate)
-            sampler.pluck(string: note.string, pitch: note.pitch, atFrame: frame + offset, level: level, tone: tone)
         }
     }
 
@@ -258,7 +290,7 @@ final class TabPlayer {
                 if frame >= now - Int64(0.03 * rate) {
                     let onset = max(now + Int64(0.002 * rate), frame)
                     let downbeat = event.at.truncatingRemainder(dividingBy: 1) == 0
-                    pluck(event, at: onset, rate: rate, tone: transport.tone)
+                    sampler.strike(event, at: onset, rate: rate, tone: transport.tone, beats: transport.pulsesPerBar)
                     strums.append((Double(onset - now) / rate, event.notes.count, downbeat))
                 }
                 transport.next += 1

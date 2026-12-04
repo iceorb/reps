@@ -78,6 +78,23 @@ struct BundledScoreTests {
         #expect(first.map(\.at) == [0.5, 0.75])
         #expect(first.map(\.notes) == [[.init(string: 0, pitch: 69)], [.init(string: 1, pitch: 66)]])
     }
+    @Test func writtenPalmMutesLeaveLongNotesRinging() throws {
+        let kilby = try #require(StarterCatalog.seeds().first { $0.id == "kilby-girl-the-backseat-lovers" })
+        func audio(_ part: TabSection, instruction: String) throws -> PlaybackScore {
+            try PlaybackScore.read(systems: TabReader.score(part.text).playbackSystems, tuning: kilby.tuning,
+                                   capo: kilby.capo, performanceNotes: instruction).get()
+        }
+        let intro = kilby.sections[0], verse = kilby.sections[1]
+        let shortNotes = try audio(intro, instruction: intro.text).events.flatMap(\.notes)
+        #expect(!shortNotes.isEmpty && shortNotes.allSatisfy { $0.pitch != nil && $0.palmMuted })
+        let score = try audio(verse, instruction: verse.text)
+        let held = try #require(score.events.last)
+        #expect(Double(score.bars.count) - held.at == 2)
+        #expect(held.notes == [PlaybackScore.Note(string: 5, pitch: 42)])
+        #expect(try audio(intro, instruction: "Do not palm-mute the riff.").events
+            .allSatisfy { !$0.notes.contains(where: \.palmMuted) })
+    }
+
     @Test func easyAboutYouKeepsTheMelodyAndItsRhythm() throws {
         let easy = try #require(StarterCatalog.seeds().first { $0.id == "about-you-easy" })
         let original = try #require(StarterCatalog.seeds().first { $0.id == "about-you-the-1975" })

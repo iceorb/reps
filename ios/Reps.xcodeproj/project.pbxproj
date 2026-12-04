@@ -19,6 +19,9 @@
 		7E0000000000000000000075 /* performance-video.html in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000074 /* performance-video.html */; };
 		7E0000000000000000000073 /* about-you.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000072 /* about-you.txt */; };
 		AF0000000000000000002602 /* about-you-easy.txt in Resources */ = {isa = PBXBuildFile; fileRef = AF0000000000000000002601 /* about-you-easy.txt */; };
+		AF0000000000000000002802 /* guitar-library.json in Resources */ = {isa = PBXBuildFile; fileRef = AF0000000000000000002801 /* guitar-library.json */; };
+		AF0000000000000000002806 /* guitar-fingerstyle.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AF0000000000000000002805 /* guitar-fingerstyle.mp3 */; };
+		AF000000000000000000280A /* guitar-library-license.txt in Resources */ = {isa = PBXBuildFile; fileRef = AF0000000000000000002809 /* guitar-library-license.txt */; };
 		AF0000000000000000002702 /* about-you-easy-v1.txt in Resources */ = {isa = PBXBuildFile; fileRef = AF0000000000000000002701 /* about-you-easy-v1.txt */; };
 		AF0000000000000000002606 /* about-you-johnmp.txt in Resources */ = {isa = PBXBuildFile; fileRef = AF0000000000000000002605 /* about-you-johnmp.txt */; };
 		7E0000000000000000000081 /* about-you-v1.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000080 /* about-you-v1.txt */; };
@@ -83,6 +86,9 @@
 		7E0000000000000000000074 /* performance-video.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "../dist/performance-video.html"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000072 /* about-you.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/about-you.txt"; sourceTree = SOURCE_ROOT; };
 		AF0000000000000000002601 /* about-you-easy.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/about-you-easy.txt"; sourceTree = SOURCE_ROOT; };
+		AF0000000000000000002801 /* guitar-library.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../dist/assets/guitar-library.json"; sourceTree = SOURCE_ROOT; };
+		AF0000000000000000002805 /* guitar-fingerstyle.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "../dist/assets/guitar-fingerstyle.mp3"; sourceTree = SOURCE_ROOT; };
+		AF0000000000000000002809 /* guitar-library-license.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/guitar-library-license.txt"; sourceTree = SOURCE_ROOT; };
 		AF0000000000000000002701 /* about-you-easy-v1.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/about-you-easy-v1.txt"; sourceTree = SOURCE_ROOT; };
 		AF0000000000000000002605 /* about-you-johnmp.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/about-you-johnmp.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000080 /* about-you-v1.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/about-you-v1.txt"; sourceTree = SOURCE_ROOT; };
@@ -174,6 +180,9 @@
 				7E0000000000000000000074 /* performance-video.html */,
 				7E0000000000000000000072 /* about-you.txt */,
 				AF0000000000000000002601 /* about-you-easy.txt */,
+				AF0000000000000000002801 /* guitar-library.json */,
+				AF0000000000000000002805 /* guitar-fingerstyle.mp3 */,
+				AF0000000000000000002809 /* guitar-library-license.txt */,
 				AF0000000000000000002701 /* about-you-easy-v1.txt */,
 				AF0000000000000000002605 /* about-you-johnmp.txt */,
 				7E0000000000000000000080 /* about-you-v1.txt */,
@@ -349,6 +358,9 @@
 				7E0000000000000000000075 /* performance-video.html in Resources */,
 				7E0000000000000000000073 /* about-you.txt in Resources */,
 				AF0000000000000000002602 /* about-you-easy.txt in Resources */,
+				AF0000000000000000002802 /* guitar-library.json in Resources */,
+				AF0000000000000000002806 /* guitar-fingerstyle.mp3 in Resources */,
+				AF000000000000000000280A /* guitar-library-license.txt in Resources */,
 				AF0000000000000000002702 /* about-you-easy-v1.txt in Resources */,
 				AF0000000000000000002606 /* about-you-johnmp.txt in Resources */,
 				7E0000000000000000000081 /* about-you-v1.txt in Resources */,
@@ -476,7 +488,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -509,7 +521,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -540,7 +552,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -558,7 +570,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -575,7 +587,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";
@@ -601,7 +613,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 27;
+				CURRENT_PROJECT_VERSION = 28;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";
