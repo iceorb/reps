@@ -8,7 +8,7 @@ enum GuitarTone: String, CaseIterable {
 
     static func preferred(for songID: String, defaults: UserDefaults = .standard) -> Self {
         defaults.string(forKey: "practice.guitarTone." + songID).flatMap(Self.init(rawValue:))
-            ?? (songID == "about-you-the-1975" ? .fingerstyle : .acoustic)
+            ?? (["about-you-the-1975", "about-you-easy", "about-you-johnmp"].contains(songID) ? .fingerstyle : .acoustic)
     }
 
     func save(for songID: String, defaults: UserDefaults = .standard) {

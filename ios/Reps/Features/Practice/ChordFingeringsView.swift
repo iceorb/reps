@@ -27,7 +27,7 @@ struct ChordFingeringsView: View {
                         .accessibilityHint("Plays the chord")
                     }
                 }
-                Text("Low E on the left · ○ open · × mute · 1–4 index to pinky" + (capo > 0 ? " · Frets from capo \(capo)" : ""))
+                Text("Lowest string on the left · ○ open · × mute · 1–4 index to pinky" + (capo > 0 ? " · Frets from capo \(capo)" : ""))
                     .repsText(.caption)
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)

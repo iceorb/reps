@@ -64,7 +64,7 @@
       if (song?.id === selected?.id) return;
       clear();
       song = selected;
-      performance.hidden = selected?.id !== 'about-you-the-1975';
+      performance.hidden = !['about-you-the-1975', 'about-you-easy'].includes(selected?.id);
       if (song) {
         tempo.min = Math.ceil((song.bpm || 90) / 4);
         tempo.max = (song.bpm || 90) * 2;

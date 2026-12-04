@@ -10,12 +10,12 @@ struct ChordDiagram: Hashable, Sendable {
     /// Lowest fret drawn; 1 means the nut is shown.
     let baseFret: Int
 
-    static let stringNames = ["E", "A", "D", "G", "B", "e"]
+    var tuning: GuitarTuning = .standard
     static let fretRows = 4
 
     var accessibilityDescription: String {
         let parts = frets.enumerated().map { index, fret in
-            let string = Self.stringNames[index]
+            let string = tuning.strings[index].name
             switch fret {
             case ..<0: return "\(string) muted"
             case 0: return "\(string) open"
@@ -48,12 +48,13 @@ enum Fingerings {
         "Cm6": ("x31213", "031214"), "Csus4": ("x33011", "034011"), "F7": ("131211", "131211"),
     ]
 
-    private static let standard = try! NSRegularExpression(
-        pattern: #"^standard( tuning)?$|^E[ -]?A[ -]?D[ -]?G[ -]?B[ -]?E$"#, options: .caseInsensitive)
+    private static let openCVoicings: [String: (frets: String, fingers: String)] = [
+        "C": ("000000", "000000"), "G": ("x024xx", "001300"),
+        "Am": ("x24x00", "013000"), "C/F": ("5x0000", "100000"),
+    ]
 
     static func isStandardTuning(_ tuning: String?) -> Bool {
-        let name = (tuning?.isEmpty == false ? tuning! : Song.defaultTuning)
-        return standard.firstMatch(in: name, range: NSRange(location: 0, length: (name as NSString).length)) != nil
+        GuitarTuning.playable(tuning) == .standard
     }
 
     static func normalizedName(_ label: String) -> String {
@@ -61,25 +62,36 @@ enum Fingerings {
             .replacingOccurrences(of: "♭", with: "b").replacingOccurrences(of: "♯", with: "#")
     }
 
+    private static func positions(_ shape: String) -> [Int] {
+        shape.map { $0 == "x" ? -1 : Int(String($0)) ?? 0 }
+    }
+
     static func frets(_ name: String) -> [Int]? {
-        voicings[name].map { $0.frets.map { $0 == "x" ? -1 : Int(String($0)) ?? 0 } }
+        voicings[name].map { positions($0.frets) }
     }
 
-    static func diagram(_ name: String) -> ChordDiagram? {
-        guard let positions = frets(name), let fingers = voicings[name]?.fingers else { return nil }
-        let held = positions.filter { $0 > 0 }
+    static func diagram(_ name: String, tuning: GuitarTuning = .standard) -> ChordDiagram? {
+        let shape: (frets: String, fingers: String)?
+        switch tuning {
+        case .standard: shape = voicings[name]
+        case .openC: shape = openCVoicings[name]
+        default: return nil
+        }
+        guard let shape else { return nil }
+        let frets = positions(shape.frets)
+        let held = frets.filter { $0 > 0 }
         let base = (held.max() ?? 0) > 4 ? (held.min() ?? 1) : 1
-        return ChordDiagram(name: name, frets: positions, fingers: fingers.map { Int(String($0)) ?? 0 }, baseFret: base)
+        return ChordDiagram(name: name, frets: frets, fingers: shape.fingers.map { Int(String($0)) ?? 0 }, baseFret: base, tuning: tuning)
     }
 
-    /// Diagrams for the supported chords a score names; empty outside standard tuning.
+    /// Diagrams for the supported chords a score names.
     static func diagrams(for score: TabScore, tuning: String?) -> [ChordDiagram] {
         diagrams(for: score.chordNames, tuning: tuning)
     }
 
     static func diagrams(for names: [String], tuning: String?) -> [ChordDiagram] {
-        guard isStandardTuning(tuning) else { return [] }
+        guard let guitar = GuitarTuning.playable(tuning) else { return [] }
         var seen = Set<String>()
-        return names.map(normalizedName).filter { seen.insert($0).inserted }.compactMap(diagram)
+        return names.map(normalizedName).filter { seen.insert($0).inserted }.compactMap { diagram($0, tuning: guitar) }
     }
 }

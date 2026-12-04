@@ -26,11 +26,27 @@ struct TunerNote: Hashable, Sendable {
 }
 
 /// Six open strings, low to high.
-struct GuitarTuning: Equatable, Sendable {
+struct GuitarTuning: Hashable, Sendable {
     let name: String
     let strings: [TunerNote]
 
     static let standard = GuitarTuning(name: "Standard", midi: [40, 45, 50, 55, 59, 64])
+
+    static let openC = GuitarTuning(name: "Open C", midi: [36, 43, 48, 55, 60, 64])
+
+    /// Tunings with both playable tabs and chord shapes in the library.
+    static func playable(_ text: String?) -> GuitarTuning? {
+        let name = (text ?? "").lowercased().filter { !$0.isWhitespace && $0 != "-" }
+        switch name {
+        case "", "standard", "standardtuning", "eadgbe", "standard(eadgbe)", "standardtuning(eadgbe)",
+             "standardeadgbe", "standardtuningeadgbe":
+            return .standard
+        case "openc", "openctuning", "cgcgce", "openc(cgcgce)", "openctuning(cgcgce)":
+            return .openC
+        default:
+            return nil
+        }
+    }
 
     private static let named: [(pattern: String, tuning: GuitarTuning)] = [
         ("drop d", GuitarTuning(name: "Drop D", midi: [38, 45, 50, 55, 59, 64])),
@@ -54,7 +70,9 @@ struct GuitarTuning: Equatable, Sendable {
     /// Anything else falls back to standard.
     init(_ text: String?) {
         let phrase = (text ?? "").lowercased().trimmingCharacters(in: .whitespaces)
-        if let match = Self.named.sorted(by: { $0.pattern.count > $1.pattern.count }).first(where: { phrase.contains($0.pattern) }) {
+        if let tuning = Self.playable(phrase) {
+            self = tuning
+        } else if let match = Self.named.sorted(by: { $0.pattern.count > $1.pattern.count }).first(where: { phrase.contains($0.pattern) }) {
             self = match.tuning
         } else if let spelled = Self.spelled(phrase) {
             self = spelled

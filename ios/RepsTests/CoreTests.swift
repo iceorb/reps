@@ -53,7 +53,8 @@ struct TabTests {
     @Test func starterSeedsParseIntoSystems() {
         let seeds = StarterCatalog.seeds()
         #expect(seeds.map(\.id) == ["ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
-                                    "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers", "about-you-the-1975", "first-position", "moving-voices"])
+                                    "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers", "about-you-the-1975", "first-position", "moving-voices",
+                                    "about-you-easy", "about-you-johnmp"])
         for song in seeds {
             for section in song.sections {
                 let score = TabReader.score(section.text)
@@ -152,7 +153,9 @@ struct GuitarToneTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let title = "about-you-the-1975"
-        #expect(GuitarTone.preferred(for: title, defaults: defaults) == .fingerstyle)
+        for id in [title, "about-you-easy", "about-you-johnmp"] {
+            #expect(GuitarTone.preferred(for: id, defaults: defaults) == .fingerstyle)
+        }
         #expect(GuitarTone.preferred(for: "other", defaults: defaults) == .acoustic)
         GuitarTone.electricLead.save(for: title, defaults: defaults)
         #expect(GuitarTone.preferred(for: title, defaults: defaults) == .electricLead)

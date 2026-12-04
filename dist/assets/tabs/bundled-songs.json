@@ -47,5 +47,26 @@
     "bpm": 76,
     "catalogVersion": 6,
     "notes": "Eight six-minute intermediate fingerstyle studies. Begin with an alternating thumb and finish with an eight-bar étude using offbeat melody, bass connections and position changes. Use the Carcassi pages for related examples."
+  },
+  {
+    "id": "about-you-easy",
+    "resource": "about-you-easy",
+    "title": "About You (Easy)",
+    "artist": "The 1975",
+    "capo": 2,
+    "bpm": 60,
+    "catalogVersion": 7,
+    "notes": "Single-note practice version of Oby Robiin’s fingerstyle excerpts. Tune to standard and put a capo on fret 2. Start with Opening picking at 60 BPM. The studio recording plays at 96 BPM."
+  },
+  {
+    "id": "about-you-johnmp",
+    "resource": "about-you-johnmp",
+    "title": "About You (johnMP)",
+    "artist": "The 1975",
+    "tuning": "Open C",
+    "capo": 2,
+    "bpm": 96,
+    "catalogVersion": 7,
+    "notes": "johnMP’s fingerstyle arrangement. Tune to open C (C G C G C E from the lowest string up), then put a capo on fret 2. Read fret numbers from the capo. The source PDF shows the harmonics, hammer-ons, pull-offs and slides."
   }
 ]

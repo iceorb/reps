@@ -256,7 +256,7 @@
     histories = new Map(initialSongs().filter(song => !retiredIDs.includes(song.id)).map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections, oldOlivia)]));
     const versions = await Promise.all(bundledScores.map(async ({resource, previousResource, previousNotes, ...song}) => {
       const [sections, prior] = await Promise.all([loadSections(resource), previousResource && loadSections(previousResource)]);
-      const latest = {capo: 0, ...song, type: 'text', meter: '4/4', tuning: 'Standard', sections};
+      const latest = {capo: 0, tuning: 'Standard', ...song, type: 'text', meter: '4/4', sections};
       if (!prior) return [latest];
       return [{...latest, notes: previousNotes ?? latest.notes, sections: prior}, {...latest, arrangementRevision: 2}];
     }));

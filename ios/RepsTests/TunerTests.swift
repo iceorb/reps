@@ -78,6 +78,25 @@ struct PitchDetectorTests {
 }
 
 struct GuitarTuningTests {
+    @Test func openCScoreUsesTheCapoAndItsOwnChordShapes() throws {
+        for alias in ["Open C", "Open C (CGCGCE)", "C G C G C E"] {
+            #expect(GuitarTuning(alias) == .openC)
+            #expect(GuitarTuning.playable(alias) == .openC)
+        }
+        let rows = ["e", "C", "G", "C", "G", "C"].map { "\($0)|--0--|" }
+        let score = try PlaybackScore.read(systems: [rows], tuning: "Open C", capo: 2).get()
+        #expect(score.events.first?.notes.compactMap(\.pitch) == [66, 62, 57, 50, 45, 38])
+        if case .success = PlaybackScore.read(systems: [rows], tuning: "Standard", capo: 2) {
+            Issue.record("Accepted open C rows for a standard tuning score")
+        }
+
+        let shapes = Fingerings.diagrams(for: ["C", "G", "Am", "C/F", "Em"], tuning: "Open C")
+        #expect(shapes.map(\.frets) == [[0, 0, 0, 0, 0, 0], [-1, 0, 2, 4, -1, -1],
+                                      [-1, 2, 4, -1, 0, 0], [5, -1, 0, 0, 0, 0]])
+        #expect(shapes.allSatisfy { $0.tuning == .openC })
+        #expect(shapes.last?.baseFret == 5)
+    }
+
     @Test func readsSongTunings() {
         #expect(GuitarTuning("Standard") == .standard)
         #expect(GuitarTuning(nil) == .standard)

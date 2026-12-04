@@ -309,7 +309,7 @@ struct MusicPlayerTests {
                 }
             }
         }
-        #expect(used.count == 40)
+        #expect(used.count == 52)
         #expect(used.count == SectionRecordingCue.bundled.count)
     }
 

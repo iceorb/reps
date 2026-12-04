@@ -1,6 +1,6 @@
 {
   "difficulties": ["Beginner", "Late beginner", "Intermediate", "Upper intermediate", "Advanced"],
-  "playingStyles": ["Fingerstyle solo", "Lead solo", "Chord melody", "Fingerpicked accompaniment", "Strummed accompaniment", "Rhythm guitar"],
+  "playingStyles": ["Fingerstyle solo", "Lead solo", "Chord melody", "Fingerpicked accompaniment", "Strummed accompaniment", "Rhythm guitar", "Single-note melody"],
   "songs": {
     "moving-voices": {"difficulty": "Intermediate", "playingStyle": "Fingerstyle solo"},
     "first-position": {"difficulty": "Beginner", "playingStyle": "Fingerpicked accompaniment"},
@@ -11,6 +11,8 @@
     "watchtower-jimi-hendrix": {"difficulty": "Late beginner", "playingStyle": "Rhythm guitar"},
     "seasons-wave-to-earth": {"difficulty": "Intermediate", "playingStyle": "Chord melody"},
     "kilby-girl-the-backseat-lovers": {"difficulty": "Upper intermediate", "playingStyle": "Rhythm guitar"},
+    "about-you-easy": {"difficulty": "Beginner", "playingStyle": "Single-note melody"},
+    "about-you-johnmp": {"difficulty": "Upper intermediate", "playingStyle": "Fingerstyle solo"},
     "about-you-the-1975": {"difficulty": "Intermediate", "playingStyle": "Fingerstyle solo"}
   }
 }

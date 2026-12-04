@@ -25,7 +25,7 @@ struct PlaybackScore {
 
     enum Unavailable: String, Error {
         case notText = "Audio playback is available for text tabs."
-        case tuning = "Audio playback uses standard tuning."
+        case tuning = "Playback needs tab strings matching standard or open C tuning."
         case capo = "Audio playback needs a numeric capo position."
         case alignment = "Playback needs six aligned strings with fret numbers."
         case techniques = "This section uses techniques outside numeric playback."
@@ -36,12 +36,6 @@ struct PlaybackScore {
     let events: [Event]
     let bars: [Bar]
 
-    private static let openPitches = [64, 59, 55, 50, 45, 40]
-    private static let stringNames = ["e", "b", "g", "d", "a", "e"]
-    private static let standardTuning = try? NSRegularExpression(
-        pattern: #"^(standard(?: tuning)?(?: \(?e\s*a\s*d\s*g\s*b\s*e\)?)?|e[\s-]*a[\s-]*d[\s-]*g[\s-]*b[\s-]*e)$"#,
-        options: .caseInsensitive
-    )
     private static let row = try? NSRegularExpression(
         pattern: #"^\s*([a-g][b#♭♯]?)\s*\|([\s\S]+)\|\s*$"#, options: .caseInsensitive
     )
@@ -50,9 +44,8 @@ struct PlaybackScore {
     /// `systems` holds the six normalised string lines of each tab system, high e first, in the
     /// form `e|--0--3--|--2--|`.
     static func read(systems: [[String]], tuning: String?, capo: Int, includeRests: Bool = false) -> Result<PlaybackScore, Unavailable> {
-        let name = (tuning?.isEmpty == false ? tuning : nil) ?? "Standard"
-        let range = NSRange(name.startIndex..., in: name)
-        guard standardTuning?.firstMatch(in: name, range: range) != nil else { return .failure(.tuning) }
+        guard let guitar = GuitarTuning.playable(tuning) else { return .failure(.tuning) }
+        let strings = Array(guitar.strings.reversed())
         guard (0...24).contains(capo) else { return .failure(.capo) }
         guard !systems.isEmpty else { return .failure(.alignment) }
 
@@ -66,7 +59,7 @@ struct PlaybackScore {
                 guard let match = row?.firstMatch(in: line, range: lineRange),
                       let label = Range(match.range(at: 1), in: line),
                       let body = Range(match.range(at: 2), in: line) else { return .failure(.alignment) }
-                guard line[label].lowercased() == stringNames[string] else { return .failure(.tuning) }
+                guard line[label].lowercased() == strings[string].name.lowercased() else { return .failure(.tuning) }
                 contents.append(String(line[body]))
             }
             if contents.contains(where: { $0.unicodeScalars.contains { !allowed.contains($0) } }) {
@@ -98,7 +91,7 @@ struct PlaybackScore {
                             column += 1
                         }
                         guard let fret = Int(digits), fret <= 36 else { return .failure(.fret) }
-                        onsets[first, default: []].append(Note(string: string, pitch: openPitches[string] + capo + fret))
+                        onsets[first, default: []].append(Note(string: string, pitch: strings[string].midi + capo + fret))
                     }
                 }
                 let columns = onsets.keys.sorted()

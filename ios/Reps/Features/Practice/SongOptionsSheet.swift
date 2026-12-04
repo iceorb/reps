@@ -35,7 +35,7 @@ struct SongOptionsSheet: View {
                         .submitLabel(.next)
                         .onSubmit { focus = .tuning }
                 }
-                OptionField(label: "Tuning", note: Fingerings.isStandardTuning(draft.tuning) ? nil : "Playback and chord diagrams need standard tuning.") {
+                OptionField(label: "Tuning", note: GuitarTuning.playable(draft.tuning) != nil ? nil : "Playback and chord diagrams support standard and open C tuning.") {
                     TextField(Song.defaultTuning, text: $draft.tuning)
                         .focused($focus, equals: .tuning)
                         .autocorrectionDisabled()

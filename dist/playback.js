@@ -1,8 +1,6 @@
 (function () {
   'use strict';
 
-  const pitches = [64, 59, 55, 50, 45, 40];
-  const tuning = ['e', 'b', 'g', 'd', 'a', 'e'];
   const icons = {
     play: '<path d="m8 4 11 7-11 7z" fill="currentColor" stroke="none"/>',
     stop: '<rect x="6" y="6" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/>',
@@ -19,16 +17,16 @@
     if (!tone) {
       try { tone = localStorage.getItem('fr.guitar-tone.' + songId); } catch {}
     }
-    return tones.includes(tone) ? tone : songId === 'about-you-the-1975' ? 'Fingerstyle' : 'Acoustic';
+    return tones.includes(tone) ? tone : ['about-you-the-1975', 'about-you-easy', 'about-you-johnmp'].includes(songId) ? 'Fingerstyle' : 'Acoustic';
   }
 
   function readScore(song, scoreElement) {
     if (!scoreElement || song.type !== 'text') {
       return {reason: 'Audio playback is available for text tabs.'};
     }
-    if (!/^(standard(?: tuning)?(?: \(?e\s*a\s*d\s*g\s*b\s*e\)?)?|e[\s-]*a[\s-]*d[\s-]*g[\s-]*b[\s-]*e)$/i.test(String(song.tuning || 'Standard'))) {
-      return {reason: 'Audio playback uses standard tuning.'};
-    }
+    const tuning = window.Fingerings.tuningFor(song.tuning);
+    const tuningReason = 'Playback needs tab strings matching standard or open C tuning.';
+    if (!tuning) return {reason: tuningReason};
     const capo = Number(song.capo || 0);
     if (!Number.isInteger(capo) || capo < 0 || capo > 24) {
       return {reason: 'Audio playback needs a numeric capo position.'};
@@ -50,8 +48,8 @@
       if (lines.length !== 6) return {reason: aligned};
       const rows = lines.map(line => /^\s*([a-g][b#♭♯]?)\s*\|([\s\S]+)\|\s*$/i.exec(line));
       if (rows.some(row => !row)) return {reason: aligned};
-      if (rows.some((row, i) => row[1].toLowerCase() !== tuning[i])) {
-        return {reason: 'Audio playback uses standard tuning.'};
+      if (rows.some((row, i) => row[1].toLowerCase() !== tuning.strings[5 - i].toLowerCase())) {
+        return {reason: tuningReason};
       }
       if (rows.some(row => /[^0-9xX\s|\-‒−–]/.test(row[2]))) {
         return {reason: 'This section uses techniques outside numeric playback.'};
@@ -68,7 +66,7 @@
             const fret = Number(token[0]);
             if (fret > 36) return {reason: 'This section includes an unsupported fret number.'};
             if (!onsets.has(token.index)) onsets.set(token.index, []);
-            onsets.get(token.index).push({string, pitch: Number.isNaN(fret) ? null : pitches[string] + capo + fret});
+            onsets.get(token.index).push({string, pitch: Number.isNaN(fret) ? null : tuning.pitches[5 - string] + capo + fret});
           }
         }
         const columns = [...onsets.keys()].sort((a, b) => a - b);

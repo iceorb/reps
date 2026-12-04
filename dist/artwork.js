@@ -1,3 +1,10 @@
+const aboutYouArtwork = Object.freeze({
+  "src": "assets/covers/about-you.webp",
+  "album": "Being Funny In A Foreign Language",
+  "artist": "The 1975",
+  "url": "https://music.apple.com/us/album/about-you/1850018862?i=1850019038"
+});
+
 window.FretArtwork = Object.freeze({
   "ive-seen-it-olivia-dean": {
     "src": "assets/covers/dean.webp",
@@ -29,12 +36,9 @@ window.FretArtwork = Object.freeze({
     "artist": "wave to earth",
     "url": "https://music.apple.com/us/album/seasons/1781856626?i=1781856632"
   },
-  "about-you-the-1975": {
-    "src": "assets/covers/about-you.webp",
-    "album": "Being Funny In A Foreign Language",
-    "artist": "The 1975",
-    "url": "https://music.apple.com/us/album/about-you/1850018862?i=1850019038"
-  },
+  "about-you-the-1975": aboutYouArtwork,
+  "about-you-easy": aboutYouArtwork,
+  "about-you-johnmp": aboutYouArtwork,
   "kilby-girl-the-backseat-lovers": {
     "src": "assets/covers/kilby-girl.webp",
     "album": "When We Were Friends",

@@ -20,12 +20,28 @@
     Bsus4:['x24452','012341'], 'A/E':['002220','001230'],
     'F#':['244322','134211'], 'F#m':['244222','134111']
   };
-  const strings = ['E','A','D','G','B','e'];
-  function frets(name) {
-    return Array.from(voicings[name][0], c => c === 'x' ? -1 : Number(c));
+  const standard = {strings:['E','A','D','G','B','e'], pitches:[40,45,50,55,59,64], voicings};
+  const openC = {
+    strings:['C','G','C','G','C','e'], pitches:[36,43,48,55,60,64],
+    voicings:{C:['000000','000000'], G:['x024xx','001300'], Am:['x24x00','013000'], 'C/F':['5x0000','100000']}
+  };
+  function tuningFor(text) {
+    const name = String(text || '').toLowerCase().replace(/[\s-]/g, '');
+    switch (name) {
+      case '': case 'standard': case 'standardtuning': case 'eadgbe':
+      case 'standard(eadgbe)': case 'standardtuning(eadgbe)': case 'standardeadgbe': case 'standardtuningeadgbe':
+        return standard;
+      case 'openc': case 'openctuning': case 'cgcgce': case 'openc(cgcgce)': case 'openctuning(cgcgce)':
+        return openC;
+      default:
+        return null;
+    }
   }
-  function diagram(name) {
-    const positions = frets(name), fingers = voicings[name][1];
+  function frets(name, tuning = standard) {
+    return Array.from(tuning.voicings[name][0], c => c === 'x' ? -1 : Number(c));
+  }
+  function diagram(name, tuning) {
+    const positions = frets(name, tuning), fingers = tuning.voicings[name][1];
     const held = positions.filter(f => f>0), base = Math.max(...held)>4 ? Math.min(...held) : 1;
     const x = i => 21+i*12, y = fret => 25+(fret-base+.5)*15;
     let art = '<g stroke="#8d8d8d" stroke-width="1">';
@@ -38,14 +54,15 @@
       if(f<=0) art += '<text x="'+x(i)+'" y="18" fill="#c6c6c6">'+(f===0?'○':'×')+'</text>';
       else art += '<circle cx="'+x(i)+'" cy="'+y(f)+'" r="6.2" fill="#dedede"/><text x="'+x(i)+'" y="'+(y(f)+3.1)+'" font-size="9" font-weight="700" fill="#111111">'+fingers[i]+'</text>';
     }
-    const alt = positions.map((f,i)=>strings[i]+' '+(f<0?'muted':f===0?'open':'fret '+f+' finger '+fingers[i])).join(', ');
+    const alt = positions.map((f,i)=>tuning.strings[i]+' '+(f<0?'muted':f===0?'open':'fret '+f+' finger '+fingers[i])).join(', ');
     return '<figure><figcaption>'+name+'</figcaption><svg viewBox="0 0 97 90" text-anchor="middle" font-size="11" aria-label="'+name+': '+alt+'" role="img">'+art+'</svg></figure>';
   }
   function show(target, score, song) {
     const names = [...score.querySelectorAll('.fr-tab-chords span, .fr-guide-chord')].map(el=>el.textContent.trim().replaceAll('♭','b').replaceAll('♯','#'));
-    const supported = [...new Set(names)].filter(name => Object.hasOwn(voicings,name));
-    target.hidden = !supported.length || !/^standard( tuning)?$|^E[ -]?A[ -]?D[ -]?G[ -]?B[ -]?E$/i.test(song.tuning || 'Standard');
-    target.innerHTML = target.hidden ? '' : '<h3>Chord fingerings</h3><div class="fingering-shapes">'+supported.map(diagram).join('')+'</div><p>Low E on the left · ○ open · × mute · 1–4 index to pinky'+(Number(song.capo)>0?' · Frets from capo '+Number(song.capo):'')+'</p>';
+    const tuning = tuningFor(song.tuning);
+    const supported = tuning ? [...new Set(names)].filter(name => Object.hasOwn(tuning.voicings,name)) : [];
+    target.hidden = supported.length === 0;
+    target.innerHTML = target.hidden ? '' : '<h3>Chord fingerings</h3><div class="fingering-shapes">'+supported.map(name => diagram(name, tuning)).join('')+'</div><p>Lowest string on the left · ○ open · × mute · 1–4 index to pinky'+(Number(song.capo)>0?' · Frets from capo '+Number(song.capo):'')+'</p>';
   }
-  window.Fingerings = {frets,show};
+  window.Fingerings = {frets,show,tuningFor};
 })();

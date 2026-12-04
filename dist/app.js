@@ -105,6 +105,8 @@
       'ive-seen-it-olivia-dean':'1817609516',
       'seasons-wave-to-earth':'1781856632',
       'about-you-the-1975':'1850019038',
+      'about-you-easy':'1850019038',
+      'about-you-johnmp':'1850019038',
       'kilby-girl-the-backseat-lovers':'1517139762',
       'hey-jude-the-beatles':'1440834224',
       'watchtower-jimi-hendrix':'357653191'
@@ -115,7 +117,11 @@
     const referencePDF = TabReader.referencePDF?.(song);
     const referenceLink = $('reader-reference-pdf');
     referenceLink.hidden = !referencePDF;
-    referenceLink.textContent = DailyDrills.isCourse(song.id) ? 'Carcassi method booklet ↗' : song.id === 'about-you-the-1975' ? 'Video tab screenshots ↗' : 'Original PDF ↗';
+    const pdfLabels = {
+      'about-you-the-1975': 'Video tab screenshots ↗',
+      'about-you-easy': 'Easy practice sheet ↗'
+    };
+    referenceLink.textContent = DailyDrills.isCourse(song.id) ? 'Carcassi method booklet ↗' : (pdfLabels[song.id] ?? 'Original PDF ↗');
     if (referencePDF) referenceLink.href = referencePDF;
     else referenceLink.removeAttribute('href');
     if (song.type === 'pdf' && song.file instanceof Blob) {

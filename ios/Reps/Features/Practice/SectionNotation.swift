@@ -48,7 +48,7 @@ struct SectionNotation: View {
                              zoom: zoom, annotationSong: song, inkTool: inkSection == sectionIndex ? inkTool : nil)
             }
             if sectionIndex == (playback.playingSection ?? song.currentSectionIndex), let url = StarterCatalog.referencePDF(for: song) {
-                Button(DailyDrill.isCourse(song.id) ? "Open Carcassi method booklet" : song.id == "about-you-the-1975" ? "Open video tab screenshots" : "Open original score (PDF)", systemImage: "doc.richtext") { opensPDF = true }
+                Button(referenceTitle, systemImage: "doc.richtext") { opensPDF = true }
                     .buttonStyle(.repsPlain)
                     .fullScreenCover(isPresented: $opensPDF) { TabDocumentViewer(url: url, title: song.title) }
             }
@@ -58,6 +58,15 @@ struct SectionNotation: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: showsTab) { _, visible in
             if !visible && inkSection == sectionIndex { inkSection = nil }
+        }
+    }
+
+    private var referenceTitle: String {
+        if DailyDrill.isCourse(song.id) { return "Open Carcassi method booklet" }
+        switch song.id {
+        case "about-you-the-1975": return "Open video tab screenshots"
+        case "about-you-easy": return "Open easy practice sheet (PDF)"
+        default: return "Open original score (PDF)"
         }
     }
 

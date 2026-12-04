@@ -181,6 +181,7 @@ enum StarterCatalog {
         let artist: String
         let bpm: Int
         let capo: Int?
+        let tuning: String?
         let catalogVersion: Int
         let notes: String
     }
@@ -193,7 +194,8 @@ enum StarterCatalog {
 
     private static let bundledHistories: [[Song]] = bundledScores.map { entry in
         var latest = Song(id: entry.id, title: entry.title, artist: entry.artist, sections: bundledSections(entry.resource),
-             capo: entry.capo ?? 0, bpm: entry.bpm, notes: entry.notes, catalogVersion: entry.catalogVersion)
+             tuning: entry.tuning ?? Song.defaultTuning, capo: entry.capo ?? 0, bpm: entry.bpm,
+             notes: entry.notes, catalogVersion: entry.catalogVersion)
         guard let prior = entry.previousResource else { return [latest] }
         var previous = latest
         previous.sections = bundledSections(prior)

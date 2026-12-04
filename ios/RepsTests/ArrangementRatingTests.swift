@@ -11,6 +11,8 @@ struct ArrangementRatingTests {
             #expect(catalog.playingStyles.contains(song.arrangementRating.playingStyle ?? ""))
             #expect(song.difficulty == nil && song.playingStyle == nil)
         }
+        #expect(catalog.songs["about-you-easy"]?.summary == "Beginner · Single-note melody")
+        #expect(catalog.songs["about-you-johnmp"]?.summary == "Upper intermediate · Fingerstyle solo")
         #expect(catalog.songs["about-you-the-1975"]?.playingStyle == "Fingerstyle solo")
         #expect(catalog.songs["kilby-girl-the-backseat-lovers"]?.playingStyle == "Rhythm guitar")
     }

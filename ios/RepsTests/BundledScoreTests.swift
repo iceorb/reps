@@ -17,7 +17,8 @@ struct BundledScoreTests {
         #expect(upgraded.song(id: "hey-jude-the-beatles")?.notes == "My practice notes")
         #expect(upgraded.song(id: "greensleeves") == nil)
         #expect(upgraded.song(id: "ode-to-joy")?.notes == "My personal arrangement")
-        for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6), ("about-you-the-1975", 2), (DailyDrill.songID, 8), ("moving-voices", 5)] {
+        for (id, pages) in [("seasons-wave-to-earth", 4), ("kilby-girl-the-backseat-lovers", 6), ("about-you-the-1975", 2), (DailyDrill.songID, 8), ("moving-voices", 5),
+                            ("about-you-easy", 2), ("about-you-johnmp", 4)] {
             let song = try #require(upgraded.song(id: id))
             let url = try #require(StarterCatalog.referencePDF(for: song))
             #expect(PDFDocument(url: url)?.pageCount == pages)
@@ -77,4 +78,38 @@ struct BundledScoreTests {
         #expect(first.map(\.at) == [0.5, 0.75])
         #expect(first.map(\.notes) == [[.init(string: 0, pitch: 69)], [.init(string: 1, pitch: 66)]])
     }
+    @Test func easyAboutYouPlaysOneLowFretAtATime() throws {
+        let song = try #require(StarterCatalog.seeds().first { $0.id == "about-you-easy" })
+        #expect(song.tuning == "Standard" && song.capo == 2 && song.bpm == 60)
+        let scores = try song.sections.map {
+            try PlaybackScore.read(systems: TabReader.score($0.text).playbackSystems, tuning: song.tuning, capo: song.capo).get()
+        }
+        #expect(scores.map { $0.bars.count } == [1, 8, 1, 4, 8, 3])
+        #expect(scores[0].events.map(\.at) == [0, 0.25, 0.5, 0.75])
+        #expect(scores[0].events.map { $0.notes.first?.pitch } == [62, 64, 66, 64])
+        let openPitches = [64, 59, 55, 50, 45, 40]
+        for score in scores {
+            for event in score.events {
+                #expect(event.notes.count == 1)
+                let note = try #require(event.notes.first)
+                let pitch = try #require(note.pitch)
+                #expect((0...3).contains(pitch - openPitches[note.string] - song.capo))
+            }
+        }
+    }
+
+    @Test func johnMPPlaysAllSeventyThreeBarsAtTheOriginalPitches() throws {
+        let song = try #require(StarterCatalog.seeds().first { $0.id == "about-you-johnmp" })
+        let scores = try song.sections.map {
+            try PlaybackScore.read(systems: TabReader.score($0.text).playbackSystems, tuning: song.tuning, capo: song.capo).get()
+        }
+        #expect(scores.map { $0.bars.count } == [8, 16, 8, 16, 16, 9])
+        #expect(scores[0].events.first?.notes.compactMap(\.pitch).sorted() == [38, 50, 57, 62])
+        let harmonics = try #require(scores[3].events.first { $0.at == 0.25 })
+        #expect(harmonics.notes.compactMap(\.pitch).sorted() == [62, 69, 74])
+        let slide = scores[4].events.filter { $0.at >= 12.875 && $0.at < 13 }
+        #expect(slide.map(\.at) == [12.875, 12.9375, 12.96875])
+        #expect(scores[5].events.last?.at == 8.25)
+    }
+
 }

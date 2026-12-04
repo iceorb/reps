@@ -18,7 +18,7 @@ struct BackingVideoCard: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 Text("Backing video").repsText(.title)
                 HStack {
-                    if song.id == "about-you-the-1975" {
+                    if ["about-you-the-1975", "about-you-easy"].contains(song.id) {
                         Button(tutorial ? "Close tutorial" : "Play tutorial") { releaseMovie(); tutorial.toggle() }
                     }
                     Button("Choose video") { showingImporter = true }
