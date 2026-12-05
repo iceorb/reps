@@ -26,6 +26,25 @@ struct HeyJudeTests {
         #expect(parts.allSatisfy { !$0.events.isEmpty })
     }
 
+    @Test @MainActor func beginnerMelodyInstallsOnceAlongsideSavedArrangement() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let previousSeeds = StarterCatalog.seeds().filter { ($0.catalogVersion ?? 1) < 8 }
+        let old = LibraryStore(directory: folder, seeds: previousSeeds)
+        old.updateSong("hey-jude-the-beatles") { $0.notes = "My accompaniment notes" }
+
+        let upgraded = LibraryStore(directory: folder)
+        let lesson = try #require(upgraded.song(id: "hey-jude-beginner"))
+        #expect(lesson.arrangementRating.summary == "Beginner · Single-note melody")
+        #expect(lesson.artwork == upgraded.song(id: "hey-jude-the-beatles")?.artwork)
+        #expect(StarterCatalog.referencePDF(for: lesson) == nil)
+        #expect(StarterCatalog.tutorialURL(for: lesson)?.absoluteString == "https://www.youtube.com/watch?v=V_EdincAbjk")
+        #expect(upgraded.song(id: "hey-jude-the-beatles")?.notes == "My accompaniment notes")
+        #expect(LibraryStore(directory: folder).songs.filter { $0.id == lesson.id }.count == 1)
+        upgraded.deleteSong(id: lesson.id)
+        #expect(LibraryStore(directory: folder).song(id: lesson.id) == nil)
+    }
+
     @Test func migrationRetainsUserFields() throws {
         let original = try #require(StarterCatalog.initialSongs().first { $0.id == "hey-jude-the-beatles" })
         let latest = try #require(StarterCatalog.seeds().first { $0.id == original.id })

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		7E0000000000000000000063 /* hey-jude.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000062 /* hey-jude.txt */; };
+		B100000000000000000000A3 /* hey-jude-beginner.txt in Resources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000A2 /* hey-jude-beginner.txt */; };
 		7E0000000000000000000069 /* seasons.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000068 /* seasons.txt */; };
 		7E0000000000000000000099 /* first-position.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E0000000000000000000098 /* first-position.txt */; };
 		7E00000000000000000000A2 /* moving-voices.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000A1 /* moving-voices.txt */; };
@@ -75,6 +76,7 @@
 
 /* Begin PBXFileReference section */
 		7E0000000000000000000062 /* hey-jude.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/hey-jude.txt"; sourceTree = SOURCE_ROOT; };
+		B100000000000000000000A2 /* hey-jude-beginner.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/hey-jude-beginner.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000068 /* seasons.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/seasons.txt"; sourceTree = SOURCE_ROOT; };
 		7E0000000000000000000098 /* first-position.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/first-position.txt"; sourceTree = SOURCE_ROOT; };
 		7E00000000000000000000A1 /* moving-voices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../dist/assets/tabs/moving-voices.txt"; sourceTree = SOURCE_ROOT; };
@@ -169,6 +171,7 @@
 				7E0000000000000000000084 /* ive-seen-it-v4.txt */,
 				7E0000000000000000000066 /* ive-seen-it-chords.txt */,
 				7E0000000000000000000062 /* hey-jude.txt */,
+				B100000000000000000000A2 /* hey-jude-beginner.txt */,
 				7E0000000000000000000068 /* seasons.txt */,
 				7E0000000000000000000098 /* first-position.txt */,
 				7E00000000000000000000A1 /* moving-voices.txt */,
@@ -347,6 +350,7 @@
 				7E0000000000000000000085 /* ive-seen-it-v4.txt in Resources */,
 				7E0000000000000000000067 /* ive-seen-it-chords.txt in Resources */,
 				7E0000000000000000000063 /* hey-jude.txt in Resources */,
+				B100000000000000000000A3 /* hey-jude-beginner.txt in Resources */,
 				7E0000000000000000000069 /* seasons.txt in Resources */,
 				7E0000000000000000000099 /* first-position.txt in Resources */,
 				7E00000000000000000000A2 /* moving-voices.txt in Resources */,
@@ -488,7 +492,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -521,7 +525,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reps.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -552,7 +556,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -570,7 +574,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -587,7 +591,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";
@@ -613,7 +617,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = AA6N5RQRZ7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "RepsWidgets-Info.plist";

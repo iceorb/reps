@@ -254,7 +254,7 @@
     );
     oliviaGuide = guide;
     histories = new Map(initialSongs().filter(song => !retiredIDs.includes(song.id)).map(song => [song.id, arrangementHistory(song, iveSeenItSections, heyJudeSections, oldOlivia)]));
-    const versions = await Promise.all(bundledScores.map(async ({resource, previousResource, previousNotes, previousBPM, ...song}) => {
+    const versions = await Promise.all(bundledScores.map(async ({resource, previousResource, previousNotes, previousBPM, hasReferencePDF, tutorialURL, ...song}) => {
       const [sections, prior] = await Promise.all([loadSections(resource), previousResource && loadSections(previousResource)]);
       const latest = {capo: 0, tuning: 'Standard', ...song, type: 'text', meter: '4/4', sections};
       if (!prior) return [latest];
@@ -394,10 +394,16 @@
   }
 
   function referencePDF(song) {
-    const resource = song?.id === 'hey-jude-the-beatles' ? 'hey-jude' : bundledScores.find(entry => entry.id === song?.id)?.resource;
+    const entry = bundledScores.find(entry => entry.id === song?.id);
+    if (entry?.hasReferencePDF === false) return null;
+    const resource = song?.id === 'hey-jude-the-beatles' ? 'hey-jude' : entry?.resource;
     return resource ? 'assets/tabs/' + resource + '.pdf' : null;
   }
 
-  window.TabReader = Object.freeze({seeds, retiredIDs, isRetiredOriginal, reviseArrangement, parseSections, render, referencePDF, chordGuide,
+  function tutorialURL(song) {
+    return bundledScores.find(entry => entry.id === song?.id)?.tutorialURL ?? null;
+  }
+
+  window.TabReader = Object.freeze({seeds, retiredIDs, isRetiredOriginal, reviseArrangement, parseSections, render, referencePDF, tutorialURL, chordGuide,
     arrangementRating, renderRating, get ratings() { return ratings; }});
 })();

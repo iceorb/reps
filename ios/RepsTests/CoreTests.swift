@@ -68,7 +68,7 @@ struct TabTests {
         let seeds = StarterCatalog.seeds()
         #expect(seeds.map(\.id) == ["ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
                                     "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers", "about-you-the-1975", "first-position", "moving-voices",
-                                    "about-you-easy", "about-you-johnmp"])
+                                    "about-you-easy", "about-you-johnmp", "hey-jude-beginner"])
         for song in seeds {
             for section in song.sections {
                 let score = TabReader.score(section.text)

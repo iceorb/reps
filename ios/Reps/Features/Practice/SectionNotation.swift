@@ -47,6 +47,10 @@ struct SectionNotation: View {
                 TabScoreView(score: tab, section: sectionIndex, selected: sectionIndex == (playback.soundingSection ?? song.currentSectionIndex),
                              zoom: zoom, annotationSong: song, inkTool: inkSection == sectionIndex ? inkTool : nil)
             }
+            if sectionIndex == song.currentSectionIndex, let tutorial = StarterCatalog.tutorialURL(for: song) {
+                Link(destination: tutorial) { Label("Watch the guitar lesson", systemImage: "play.rectangle") }
+                    .buttonStyle(.repsPlain)
+            }
             if sectionIndex == song.currentSectionIndex, let url = StarterCatalog.referencePDF(for: song) {
                 Button(referenceTitle, systemImage: "doc.richtext") { opensPDF = true }
                     .buttonStyle(.repsPlain)

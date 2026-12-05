@@ -334,6 +334,10 @@ struct MusicPlayerTests {
             for index in song.sections.indices {
                 song.lastSection = index
                 playback.configure(song: song, tempo: song.bpm)
+                if song.id == "hey-jude-beginner" {
+                    #expect(playback.recordingCue == nil)
+                    continue
+                }
                 let cue = try #require(playback.recordingCue, "Missing timing for \(song.title), section \(index)")
                 #expect(used.insert(cue).inserted)
                 if cue.chartBars != nil {

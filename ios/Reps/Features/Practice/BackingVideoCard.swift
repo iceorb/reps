@@ -13,18 +13,25 @@ struct BackingVideoCard: View {
     @State private var targetBPM = 96
     @State private var message: String?
 
+    private var tutorialID: String? {
+        if let url = StarterCatalog.tutorialURL(for: song),
+           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value,
+           id.range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil { return id }
+        return ["about-you-the-1975", "about-you-easy"].contains(song.id) ? "SEWxRS8Hd8k" : nil
+    }
+
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 Text("Backing video").repsText(.title)
                 HStack {
-                    if ["about-you-the-1975", "about-you-easy"].contains(song.id) {
+                    if tutorialID != nil {
                         Button(tutorial ? "Close tutorial" : "Play tutorial") { releaseMovie(); tutorial.toggle() }
                     }
                     Button("Choose video") { showingImporter = true }
                 }
-                if tutorial {
-                    TutorialVideo().frame(minHeight: 260)
+                if tutorial, let tutorialID {
+                    TutorialVideo(videoID: tutorialID).id(tutorialID).frame(minHeight: 260)
                 }
                 if let player {
                     VideoPlayer(player: player)
@@ -110,6 +117,7 @@ private final class ScopedMovieFile {
 }
 
 private struct TutorialVideo: UIViewRepresentable {
+    let videoID: String
     final class Coordinator: NSObject, WKUIDelegate {
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
@@ -128,7 +136,8 @@ private struct TutorialVideo: UIViewRepresentable {
         web.uiDelegate = context.coordinator
         if let url = Bundle.main.url(forResource: "performance-video", withExtension: "html"),
            let html = try? String(contentsOf: url, encoding: .utf8) {
-            web.loadHTMLString(html, baseURL: URL(string: "https://com.iceorb.reps"))
+            let page = html.replacingOccurrences(of: #"data-video-id="""#, with: "data-video-id=\"\(videoID)\"")
+            web.loadHTMLString(page, baseURL: URL(string: "https://com.iceorb.reps"))
         }
         return web
     }

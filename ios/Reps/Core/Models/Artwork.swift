@@ -12,13 +12,16 @@ struct Artwork: Hashable, Sendable {
         assetName: "cover-about-you-the-1975", album: "Being Funny In A Foreign Language", artist: "The 1975",
         url: URL(string: "https://open.spotify.com/track/1fDFHXcykq4iw8Gg7s5hG9")!)
 
+    private static let heyJude = Artwork(
+        assetName: "cover-hey-jude-the-beatles", album: "1", artist: "The Beatles",
+        url: URL(string: "https://open.spotify.com/track/0aym2LBJBk9DAYuHHutrIl")!)
+
     static let catalog: [String: Artwork] = [
         "ive-seen-it-olivia-dean": Artwork(
             assetName: "cover-ive-seen-it-olivia-dean", album: "The Art of Loving", artist: "Olivia Dean",
             url: URL(string: "https://open.spotify.com/track/6tHVEMyRfxGgQuXRzl2yOF")!),
-        "hey-jude-the-beatles": Artwork(
-            assetName: "cover-hey-jude-the-beatles", album: "1", artist: "The Beatles",
-            url: URL(string: "https://open.spotify.com/track/0aym2LBJBk9DAYuHHutrIl")!),
+        "hey-jude-the-beatles": heyJude,
+        "hey-jude-beginner": heyJude,
         "watchtower-jimi-hendrix": Artwork(
             assetName: "cover-watchtower-jimi-hendrix", album: "Electric Ladyland", artist: "The Jimi Hendrix Experience",
             url: URL(string: "https://open.spotify.com/track/2aoo2jlRnM3A0NyLQqMN2f")!),
@@ -47,7 +50,7 @@ struct Artwork: Hashable, Sendable {
 
     /// "Simplified guitar accompaniment · Hear the recording" links (web `drawScore`).
     static let recordingTracks: [String: URL] = catalog.filter { id, _ in
-        ["ive-seen-it-olivia-dean", "hey-jude-the-beatles", "watchtower-jimi-hendrix",
+        ["ive-seen-it-olivia-dean", "hey-jude-the-beatles", "hey-jude-beginner", "watchtower-jimi-hendrix",
          "seasons-wave-to-earth", "kilby-girl-the-backseat-lovers", "about-you-the-1975",
          "about-you-easy", "about-you-johnmp"].contains(id)
     }.mapValues(\.url)

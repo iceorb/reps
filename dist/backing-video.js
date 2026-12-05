@@ -7,7 +7,7 @@
   const performance = host.querySelector('[data-performance]');
   const embed = host.querySelector('.backing-embed');
   const status = host.querySelector('[role=status]');
-  let song, fileURL;
+  let song, fileURL, tutorialID;
 
   function clear() {
     movie.pause();
@@ -30,8 +30,8 @@
     performance.textContent = 'Close tutorial';
     performance.setAttribute('aria-expanded', 'true');
     const frame = document.createElement('iframe');
-    frame.src = 'performance-video.html';
-    frame.title = 'About You fingerstyle performance';
+    frame.src = 'performance-video.html#' + encodeURIComponent(tutorialID);
+    frame.title = song.title + ' guitar lesson';
     frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
     frame.allowFullscreen = true;
     embed.append(frame);
@@ -64,7 +64,10 @@
       if (song?.id === selected?.id) return;
       clear();
       song = selected;
-      performance.hidden = !['about-you-the-1975', 'about-you-easy'].includes(selected?.id);
+      const source = selected && window.TabReader.tutorialURL(selected);
+      tutorialID = source ? new URL(source).searchParams.get('v') :
+        ['about-you-the-1975', 'about-you-easy'].includes(selected?.id) ? 'SEWxRS8Hd8k' : null;
+      performance.hidden = !tutorialID;
       if (song) {
         tempo.min = Math.ceil((song.bpm || 90) / 4);
         tempo.max = (song.bpm || 90) * 2;

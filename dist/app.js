@@ -110,12 +110,18 @@
       'about-you-johnmp':'1850019038',
       'kilby-girl-the-backseat-lovers':'1517139762',
       'hey-jude-the-beatles':'1440834224',
+      'hey-jude-beginner':'1440834224',
       'watchtower-jimi-hendrix':'357653191'
     }[song.id];
     $('arrangement-info').hidden = !track;
     const adaptation = ['hey-jude-the-beatles','seasons-wave-to-earth','watchtower-jimi-hendrix'].includes(song.id);
     $('arrangement-info').innerHTML = track ? (adaptation ? 'Simplified guitar accompaniment ' : '') + '<a target="_blank" rel="noopener" href="https://music.apple.com/us/song/'+track+'">Hear the recording</a>' : '';
     const referencePDF = TabReader.referencePDF?.(song);
+    const tutorial = TabReader.tutorialURL(song);
+    const lessonLink = $('reader-tutorial');
+    lessonLink.hidden = !tutorial;
+    if (tutorial) lessonLink.href = tutorial;
+    else lessonLink.removeAttribute('href');
     const referenceLink = $('reader-reference-pdf');
     referenceLink.hidden = !referencePDF;
     const pdfLabels = {
@@ -129,11 +135,11 @@
       pdfUrl = URL.createObjectURL(song.file);
       $('score').innerHTML = '<a class="pdf-link" target="_blank" rel="noopener" href="'+pdfUrl+'">Open full PDF</a><iframe class="pdf-viewer" title="PDF tab" src="'+pdfUrl+'"></iframe>';
     } else {
-      continuousScore(song, referencePDF);
+      continuousScore(song, Boolean(referencePDF || tutorial));
     }
     RepsAnnotations.mountSongNotes($('song-annotations'), {song});
   }
-  function continuousScore(song, referencePDF) {
+  function continuousScore(song, hasReference) {
     const score = $('score');
     const toggle = $('reader-options').querySelector('.reader-mode');
     let mode = read('reader-mode.' + song.id, 'guide');
@@ -181,7 +187,7 @@
       return {page, chords, staff, guide, playable, button};
     });
     const hasGuide = sheets.some(sheet => sheet.guide);
-    $('reader-options').hidden = !hasGuide && !referencePDF;
+    $('reader-options').hidden = !hasGuide && !hasReference;
     toggle.hidden = !hasGuide;
     toggle.querySelector('[data-reader-mode="guide"]').textContent = sheets.some(s => s.guide?.hasLyrics) ? 'Chords & lyrics' : 'Chords';
     function applyMode() {

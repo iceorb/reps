@@ -1,3 +1,10 @@
+const heyJudeArtwork = Object.freeze({
+  "src": "assets/covers/jude.webp",
+  "album": "1",
+  "artist": "The Beatles",
+  "url": "https://music.apple.com/us/album/hey-jude/1440833098?i=1440834224"
+});
+
 const aboutYouArtwork = Object.freeze({
   "src": "assets/covers/about-you.webp",
   "album": "Being Funny In A Foreign Language",
@@ -12,12 +19,8 @@ window.FretArtwork = Object.freeze({
     "artist": "Olivia Dean",
     "url": "https://music.apple.com/us/album/ive-seen-it/1817609404?i=1817609516"
   },
-  "hey-jude-the-beatles": {
-    "src": "assets/covers/jude.webp",
-    "album": "1",
-    "artist": "The Beatles",
-    "url": "https://music.apple.com/us/album/hey-jude/1440833098?i=1440834224"
-  },
+  "hey-jude-the-beatles": heyJudeArtwork,
+  "hey-jude-beginner": heyJudeArtwork,
   "watchtower-jimi-hendrix": {
     "src": "assets/covers/hendrix.webp",
     "album": "Electric Ladyland",

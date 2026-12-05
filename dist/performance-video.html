@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-video-id="">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>About You · Oby Robiin</title>
+<title>Reps guitar lesson</title>
 <style>
   :root { color-scheme: dark; font: 14px system-ui; background: #161616; color: #eee; }
   body { margin: 0; }
@@ -17,18 +17,25 @@
   <a href="https://www.youtube.com/watch?v=SEWxRS8Hd8k" target="_blank" rel="noopener">Open on YouTube ↗</a>
 </footer>
 <script>
-  const originalBPM = 96;
+  const aboutYou = 'SEWxRS8Hd8k';
+  const requestedID = document.documentElement.dataset.videoId || location.hash.slice(1);
+  const videoID = /^[A-Za-z0-9_-]{11}$/.test(requestedID) ? requestedID : aboutYou;
+  const originalBPM = videoID === aboutYou ? 96 : null;
+  const rateLabel = rate => originalBPM ? Math.round(originalBPM * rate) + ' BPM · ' + rate + '×' : rate + '×';
+  document.querySelector('footer a').href = 'https://www.youtube.com/watch?v=' + videoID;
   const tempo = document.querySelector('select');
+  tempo.setAttribute('aria-label', originalBPM ? 'Estimated video tempo' : 'Video speed');
+  tempo.replaceChildren(new Option(rateLabel(1), 1));
   function onYouTubeIframeAPIReady() {
     function showRates(player) {
       const rates = player.getAvailablePlaybackRates();
       if (!rates.length) return;
-      tempo.replaceChildren(...rates.map(rate => new Option(Math.round(originalBPM * rate) + ' BPM · ' + rate + '×', rate)));
+      tempo.replaceChildren(...rates.map(rate => new Option(rateLabel(rate), rate)));
       tempo.value = player.getPlaybackRate();
       tempo.disabled = rates.length < 2;
     }
     new YT.Player('player', {
-      videoId: 'SEWxRS8Hd8k',
+      videoId: videoID,
       playerVars: {playsinline: 1},
       events: {
         onReady({target}) {

@@ -183,6 +183,8 @@ enum StarterCatalog {
         let bpm: Int
         let capo: Int?
         let tuning: String?
+        let hasReferencePDF: Bool?
+        let tutorialURL: URL?
         let catalogVersion: Int
         let notes: String
     }
@@ -207,9 +209,15 @@ enum StarterCatalog {
     }
 
     static func referencePDF(for song: Song) -> URL? {
-        let name = song.id == "hey-jude-the-beatles" ? "hey-jude" : bundledScores.first { $0.id == song.id }?.resource
+        let entry = bundledScores.first { $0.id == song.id }
+        guard entry?.hasReferencePDF != false else { return nil }
+        let name = song.id == "hey-jude-the-beatles" ? "hey-jude" : entry?.resource
         guard let name else { return nil }
         return Bundle.main.url(forResource: name, withExtension: "pdf")
+    }
+
+    static func tutorialURL(for song: Song) -> URL? {
+        bundledScores.first { $0.id == song.id }?.tutorialURL
     }
 
     private static let heyJudeSections = bundledSections("hey-jude")

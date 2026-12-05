@@ -71,5 +71,16 @@
     "bpm": 96,
     "catalogVersion": 7,
     "notes": "johnMP’s fingerstyle arrangement. Tune to open C (C G C G C E from the lowest string up), then put a capo on fret 2. Read fret numbers from the capo. The source PDF shows the harmonics, hammer-ons, pull-offs and slides."
+  },
+  {
+    "id": "hey-jude-beginner",
+    "resource": "hey-jude-beginner",
+    "title": "Hey Jude (Beginner Melody)",
+    "artist": "The Beatles",
+    "bpm": 74,
+    "catalogVersion": 8,
+    "hasReferencePDF": false,
+    "tutorialURL": "https://www.youtube.com/watch?v=V_EdincAbjk",
+    "notes": "Practice two single-note passages from the Easy Guitar Melodies lesson in standard tuning with no capo. The tabs follow the fingerings shown in the lesson previews. The rhythm is approximate. Start at 74 BPM and listen to the video for the phrasing."
   }
 ]

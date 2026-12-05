@@ -7,6 +7,7 @@
     "greensleeves": {"difficulty": "Late beginner", "playingStyle": "Fingerstyle solo", "guitarTone": "Fingerstyle"},
     "ode-to-joy": {"difficulty": "Beginner", "playingStyle": "Lead solo"},
     "ive-seen-it-olivia-dean": {"difficulty": "Upper intermediate", "playingStyle": "Fingerpicked accompaniment", "guitarTone": "Fingerstyle"},
+    "hey-jude-beginner": {"difficulty": "Beginner", "playingStyle": "Single-note melody"},
     "hey-jude-the-beatles": {"difficulty": "Late beginner", "playingStyle": "Strummed accompaniment"},
     "watchtower-jimi-hendrix": {"difficulty": "Late beginner", "playingStyle": "Rhythm guitar", "guitarTone": "Electric lead"},
     "seasons-wave-to-earth": {"difficulty": "Intermediate", "playingStyle": "Chord melody", "guitarTone": "Fingerstyle"},
