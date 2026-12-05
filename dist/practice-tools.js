@@ -47,21 +47,37 @@
   let visualTimers = new Set();
   let oscillators = new Set();
   let delivering = false;
-  let smartCleanup, metroObserver, lastClickTime = -Infinity;
+  let smartCleanup, miniFrame, lastClickTime = -Infinity;
   let expandedMetro = false;
+  const header = document.querySelector('.deck-nav');
+  const metroSlot = document.getElementById('deck-metro');
+  metroSlot.addEventListener('click', handleClick);
+  function positionMini() {
+    const card = find('.pt-metronome'), mini = find('.pt-mini');
+    miniFrame = null;
+    if (!mini || !card) return;
+    mini.hidden = expandedMetro || card.getBoundingClientRect().bottom > header.getBoundingClientRect().bottom + 1;
+    const parent = !mini.hidden ? metroSlot : card.parentElement;
+    if (mini.parentElement !== parent) parent.append(mini);
+  }
+  function queueMini() { miniFrame ??= requestAnimationFrame(positionMini); }
   function expandMetro(open) {
     expandedMetro = open;
     const card = find('.pt-metronome');
     card?.classList.toggle('pt-expanded',open);
-    if (card) card.querySelector('[data-pt="expand"]').textContent = open ? 'Back to score' : 'Expand';
-    const mini = find('.pt-mini');
-    if (mini) mini.hidden = open || !card || card.getBoundingClientRect().bottom > 8;
+    if (card) {
+      window.SmartPractice.placeIndicator(open ? card.querySelector('.pt-metro-toggle') : null);
+      const button = card.querySelector('[data-pt="expand"]');
+      button.textContent = open ? 'Back to score' : 'Expand';
+      if (open) button.focus({preventScroll:true});
+    }
+    positionMini();
   }
   function metroKey(event) {
     if (event.key === 'Escape' && expandedMetro) expandMetro(false);
   }
 
-  const find = selector => container?.querySelector(selector);
+  const find = selector => container?.querySelector(selector) || metroSlot.querySelector(selector);
   const saveTimer = () => write(TIMER_KEY, state);
   const minutes = () => clamp(Number(settings.minutes) || 15, 1, 240);
   const remaining = (timer, now = Date.now()) =>
@@ -69,6 +85,15 @@
 
   const stopwatchElapsed = (timer, now = Date.now()) =>
     timer.elapsedMs + (timer.resumedAt ? Math.max(0, now - timer.resumedAt) : 0);
+
+  function manualSnapshot(now) {
+    const {timer, pending} = state;
+    if (!timer) return {pending};
+    const elapsed = timer.kind === 'stopwatch' ? stopwatchElapsed(timer, now) : timer.durationMs - remaining(timer, now);
+    const endedAt = Math.min(now, timer.deadline || now);
+    return {pending, running:!!(timer.resumedAt || timer.deadline > now),
+      row:{id:timer.id, seconds:Math.floor(elapsed/1000), endedAt}};
+  }
 
   function applySettings(change) {
     settings = { ...read(SETTINGS_KEY, settings), ...change };
@@ -254,12 +279,17 @@
     const value = find('.pt-bpm');
     if (!value) return;
     value.value = String(bpm);
-    const compact = find('.pt-mini-tempo');
-    if (compact) compact.textContent = bpm+' BPM';
+    const compact = find('.pt-mini-tempo strong');
+    if (compact) {
+      compact.textContent = bpm;
+      compact.parentElement.setAttribute('aria-label', 'Expand metronome, ' + bpm + ' beats per minute');
+    }
     document.dispatchEvent(new Event('practice-tempo'));
     find('[data-pt="reset-tempo"]').disabled = bpm === songTempo();
-    find('[data-pt="slower"]').disabled = bpm <= MIN_BPM;
-    find('[data-pt="faster"]').disabled = bpm >= MAX_BPM;
+    for (const root of [container, metroSlot]) {
+      root.querySelectorAll('[data-pt="slower"]').forEach(button => button.disabled = bpm <= MIN_BPM);
+      root.querySelectorAll('[data-pt="faster"]').forEach(button => button.disabled = bpm >= MAX_BPM);
+    }
   }
 
   function tapTempo() {
@@ -278,7 +308,8 @@
     const strip = find('.pt-beats');
     if (!strip) return;
     if (active >= 0) lastClickTime = performance.now();
-    find('.pt-mini')?.classList.toggle('pt-accent-beat',active === 0);
+    const mini = find('.pt-mini');
+    if (mini) mini.style.setProperty('--measure-progress', String((active + 1) / meter.beats));
     [...strip.children].forEach((beat, i) => beat.classList.toggle('pt-beat-on', i === active));
   }
 
@@ -305,6 +336,7 @@
     toggle.title = toggle.getAttribute('aria-label');
     const miniToggle = find('.pt-mini [data-pt="metronome"]');
     if (miniToggle) {
+      find('.pt-mini').dataset.playing = String(playing);
       miniToggle.innerHTML=toggle.innerHTML;
       miniToggle.setAttribute('aria-pressed',String(playing));
       miniToggle.setAttribute('aria-label',toggle.title);
@@ -410,8 +442,11 @@
 
   function unmount() {
     smartCleanup?.(); smartCleanup = null;
-    metroObserver?.disconnect(); metroObserver = null;
+    window.removeEventListener('scroll',queueMini);
+    cancelAnimationFrame(miniFrame); miniFrame = null;
     if (expandedMetro) expandMetro(false);
+    window.removeEventListener('resize', positionMini);
+    metroSlot.replaceChildren();
     document.removeEventListener('keydown', metroKey);
     dailyDrill?.destroy(); dailyDrill = null;
     pattern?.destroy(); pattern=null; patternState=null;
@@ -472,19 +507,15 @@
           <div class="pt-beats" aria-hidden="true">${'<i></i>'.repeat(meter.beats)}</div>
           <div class="pt-metro-footer"><span>${timeSignature} time</span><button type="button" data-pt="reset-tempo">Reset to ${songTempo()} BPM</button><button type="button" data-pt="tap">Tap tempo</button><button type="button" data-pt="expand">Expand</button></div>
         </section>
-        ${!handlers.stopwatch ? '<div class="pt-mini" aria-label="Pinned metronome" hidden>'+icon('metro')+'<button data-pt="expand" class="pt-mini-tempo" aria-label="Expand metronome"></button><button data-pt="slower" aria-label="Decrease tempo">−</button><button data-pt="faster" aria-label="Increase tempo">+</button><button data-pt="metronome" aria-label="Start metronome"></button></div>' : ''}
+        ${!handlers.stopwatch ? '<div class="pt-mini" role="group" aria-label="Pinned metronome" hidden><button type="button" data-pt="metronome" aria-label="Start metronome"></button><button type="button" data-pt="expand" class="pt-mini-tempo" title="Expand metronome"><small>Metronome</small><strong></strong><span>BPM</span></button><button type="button" data-pt="slower" aria-label="Decrease metronome tempo">'+icon('minus')+'</button><button type="button" data-pt="faster" aria-label="Increase metronome tempo">'+icon('plus')+'</button></div>' : ''}
       </div>`;
     if (!handlers.stopwatch) {
       smartCleanup = window.SmartPractice?.mount(find('.pt-smart'), {
         song, manual: () => !!state.timer, clickTime: () => lastClickTime, save: handlers.onSession, notify: handlers.notify
       });
-      const metro = find('.pt-metronome'), mini = find('.pt-mini');
-      if (typeof IntersectionObserver !== 'undefined') {
-        metroObserver = new IntersectionObserver(entries => {
-          mini.hidden = expandedMetro || entries[0].boundingClientRect.bottom > 8;
-        });
-        metroObserver.observe(metro);
-      }
+      positionMini();
+      window.addEventListener('scroll',queueMini,{passive:true});
+      window.addEventListener('resize',positionMini);
     }
     document.addEventListener('keydown', metroKey);
     if (DailyDrills.isCourse(song.id) && handlers.getSessions) {
@@ -534,5 +565,5 @@
   });
   window.addEventListener('pagehide', stopMetronome);
 
-  window.PracticeTools = { mount, unmount, refresh: updateClock };
+  window.PracticeTools = { mount, unmount, refresh: updateClock, manualSnapshot };
 })();

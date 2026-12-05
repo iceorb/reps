@@ -7,20 +7,23 @@ struct MetronomeCard: View {
     private let defaultBPM: Int
     private let meter: String
     private let compact: Bool
+    private let readingControls: Bool
     @State private var expanded = false
 
     @Environment(LibraryStore.self) private var store
+    @Environment(\.layoutClass) private var layoutClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pressingPlay = false
     @State private var scrub: (start: Int, origin: CGFloat)?
     @State private var wheel: Double?
 
-    init(song: Song, compact: Bool = false) {
-        self.init(songID: song.id, bpm: song.bpm, meter: song.meter, compact: compact)
+    init(song: Song, compact: Bool = false, readingControls: Bool = false) {
+        self.init(songID: song.id, bpm: song.bpm, meter: song.meter, compact: compact, readingControls: readingControls)
     }
 
-    init(songID: String, bpm: Int, meter: String, compact: Bool = false) {
+    init(songID: String, bpm: Int, meter: String, compact: Bool = false, readingControls: Bool = false) {
         self.compact = compact
+        self.readingControls = readingControls
         self.songID = songID
         defaultBPM = bpm
         self.meter = meter
@@ -41,7 +44,13 @@ struct MetronomeCard: View {
 
     var body: some View {
         Group {
-            if compact { compactBar } else { card }
+            if readingControls {
+                readingBar
+            } else if compact {
+                if layoutClass.isCompact { compactBar } else { columnDock }
+            } else {
+                card
+            }
         }
         .fullScreenCover(isPresented: $expanded) {
             fullScreen
@@ -81,12 +90,14 @@ struct MetronomeCard: View {
             }
             .buttonStyle(.repsPrimary)
             TapTempoPad(tap: tapTempo)
+            resetTempoButton.buttonStyle(.repsBare)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: 500)
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.stage.ignoresSafeArea())
+        .smartPracticeCorner()
     }
 
     private var compactBar: some View {
@@ -128,6 +139,77 @@ struct MetronomeCard: View {
         .accessibilityLabel("Pinned metronome")
     }
 
+    /// Inline transport for the pinned phrase header in a narrow reading view.
+    private var readingBar: some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            tempoExpandButton
+            playButton.frame(width: Theme.Size.minTouch, height: Theme.Size.minTouch)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .buttonStyle(.repsBare)
+        .foregroundStyle(Theme.inkBright)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Metronome")
+    }
+
+    private var tempoExpandButton: some View {
+        Button { expanded = true } label: {
+            HStack(alignment: .center, spacing: Theme.Spacing.s) {
+                RepsIconView(.metronome, size: 18).foregroundStyle(Theme.muted)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("\(bpm)").repsText(.bodyStrong).monospacedDigit()
+                    Text("BPM").repsText(.caption).foregroundStyle(Theme.muted)
+                }
+            }
+            .frame(minHeight: Theme.Size.minTouch)
+            .fixedSize(horizontal: true, vertical: false)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Expand metronome, \(bpm) beats per minute")
+    }
+
+    /// One row in the iPad tools column. The tempo opens the full metronome,
+    /// while tempo steps and start/stop remain directly reachable from the score.
+    private var columnDock: some View {
+        let step = Theme.Size.minTouch
+        return HStack(spacing: 0) {
+            tempoExpandButton
+            Spacer(minLength: Theme.Spacing.xs)
+            ViewThatFits(in: .horizontal) {
+                let signature = MetronomeController.parseMeter(meter)
+                if signature.beats <= 6 {
+                    BeatStrip(beats: signature.beats, compound: signature.unit == 8 && signature.beats == 6,
+                              activeBeat: isPlaying ? metronome.engine.currentBeat : nil,
+                              beatCount: metronome.engine.beatCount)
+                        .frame(width: 66)
+                }
+                EmptyView()
+            }
+            Spacer(minLength: 0)
+            ForEach([-1, 1], id: \.self) { amount in
+                Button {
+                    if stepTempo(amount) { commitTempo() }
+                } label: {
+                    Image(systemName: amount < 0 ? "minus" : "plus")
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(width: step, height: step)
+                        .contentShape(Rectangle())
+                }
+                .disabled(amount < 0 ? bpm <= range.lowerBound : bpm >= range.upperBound)
+                .accessibilityLabel(amount < 0 ? "Decrease tempo" : "Increase tempo")
+            }
+            playButton
+        }
+        .buttonStyle(.repsBare)
+        .foregroundStyle(Theme.inkBright)
+        .padding(.leading, Theme.Spacing.m)
+        .padding(.trailing, Theme.Spacing.s)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.border, lineWidth: Theme.Stroke.hairline) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Pinned metronome")
+    }
+
     private var card: some View {
         let signature = MetronomeController.parseMeter(meter)
         let compound = signature.unit == 8 && signature.beats >= 6 && signature.beats % 3 == 0
@@ -152,12 +234,7 @@ struct MetronomeCard: View {
                     Spacer(minLength: 0)
                     Button("Tap tempo", action: tapTempo)
                         .accessibilityHint("Tap in time to set the tempo")
-                    Button("Reset to \(songTempo) BPM") {
-                        adopt()
-                        metronome.engine.resetTempo(to: songTempo)
-                        commitTempo()
-                    }
-                    .disabled(bpm == songTempo)
+                    resetTempoButton
                 }
                 .repsText(.caption)
                 .buttonStyle(.repsBare)
@@ -297,6 +374,15 @@ struct MetronomeCard: View {
     private func commitTempo() {
         guard isMine, metronome.engine.bpm != savedTempo else { return }
         store.prefs.tempos[songID] = metronome.engine.bpm
+    }
+
+    private var resetTempoButton: some View {
+        Button("Reset to \(songTempo) BPM") {
+            adopt()
+            metronome.engine.resetTempo(to: songTempo)
+            commitTempo()
+        }
+        .disabled(bpm == songTempo)
     }
 
     private func tapTempo() {

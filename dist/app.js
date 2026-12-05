@@ -10,7 +10,7 @@
   let songs = [], sessions = [], selectedId = read('selected', ''), ready = false;
   let requestedCase, world;
   let goal = Math.max(1, Math.min(480, Number(read('daily-goal',30)) || 30));
-  let pdfUrl, toastTimer, noteVersion = 0;
+  let pdfUrl, toastTimer, stopTrackingScore, noteVersion = 0;
   const current = () => songs.find(song => song.id === selectedId);
   const pinned = song => song.pinned ?? (song.id === 'ive-seen-it-olivia-dean');
   function notify(message) {
@@ -20,6 +20,7 @@
     toastTimer = setTimeout(() => $('toast').classList.remove('visible'),3400);
   }
   function renderGoal() {
+    SmartPractice.setSessions(sessions);
     const today = new Date().toDateString();
     const seconds = sessions.reduce((total, entry) => total + (new Date(entry.endedAt).toDateString() === today ? entry.seconds : 0),0);
     $('today-minutes').textContent = Math.floor(seconds / 60);
@@ -87,15 +88,18 @@
   function clearReader() {
     TabPlayback.unmount();
     RepsAnnotations.unmountAll();
-    $('section-list').onclick = null;
-    $('score').onscroll = null;
+    $('phrase-jump').onchange = null;
+    $('sounding-phrase').onclick = null;
+    $('sounding-phrase').hidden = true;
+    stopTrackingScore?.();
+    stopTrackingScore = null;
     if (pdfUrl) {URL.revokeObjectURL(pdfUrl);pdfUrl = null;}
   }
   function drawScore(song) {
     clearReader();
     const sections = song.sections || [];
     const index = Math.max(0,Math.min(sections.length-1,Number(song.lastSection) || 0));
-    $('section-list').innerHTML = sections.map((item,i) => '<button type="button" aria-pressed="'+(index === i)+'" data-section="'+i+'">'+escape(item.name)+'</button>').join('');
+    $('phrase-jump').replaceChildren(...sections.map((item,i) => new Option(item.name, String(i), false, i === index)));
     $('section-list').hidden = song.type === 'pdf' || !sections.length;
     $('section-heading').textContent = song.type === 'pdf' ? 'PDF tab' : sections[index]?.name || 'Tab';
     $('section-counter').textContent = song.type === 'pdf' ? '' : 'Section '+String(index+1).padStart(2,'0')+' / '+String(sections.length).padStart(2,'0');
@@ -143,7 +147,17 @@
     const score = $('score');
     const toggle = $('reader-options').querySelector('.reader-mode');
     let mode = read('reader-mode.' + song.id, 'guide');
-    let selected = -1, startIndex = -1, browsingDuringPlay = false;
+    let selected = -1, startIndex = -1, sounding = -1, browsingDuringPlay = false;
+    function showSounding() {
+      const button = $('sounding-phrase');
+      button.hidden = sounding < 0;
+      if (!button.hidden) {
+        const following = sounding === selected;
+        button.textContent = following ? 'Playing' : 'Playing · ' + song.sections[sounding].name + ' ↗';
+        button.title = 'Jump to the playing phrase';
+        button.setAttribute('aria-label', 'Jump to playing phrase, ' + song.sections[sounding].name);
+      }
+    }
     score.replaceChildren();
     const sheets = song.sections.map((section, index) => {
       const guide = DailyDrills.isCourse(song.id) ? null : ChordReader.render(song, index);
@@ -220,7 +234,8 @@
       sheet.button.setAttribute('aria-pressed', 'true');
       $('section-heading').textContent = song.sections[index].name;
       $('section-counter').textContent = 'Section ' + (index + 1) + ' / ' + sheets.length;
-      for (const chip of $('section-list').children) chip.setAttribute('aria-pressed', String(Number(chip.dataset.section) === index));
+      $('phrase-jump').value = String(index);
+      showSounding();
       applyMode();
       if (shouldJump) jump(sheet.page);
     }
@@ -234,29 +249,28 @@
       if (index !== startIndex) {
         startIndex = index;
         const sheet = sheets[index];
-        const title = document.createElement('p');
-        title.className = 'transport-section-title';
         const sequence = sheets.slice(index).map(s => s.playable);
         TabPlayback.mount($('reader-transport'), {song, score: sheet.playable, sequence,
           onSection: offset => {
             const target = index + offset;
+            sounding = target;
             if (!browsingDuringPlay) show(target, true);
-            title.textContent = 'Playing through · ' + song.sections[target].name;
+            else showSounding();
           },
           onState: playing => {
-            if (!playing && startIndex === index) {
-              if (browsingDuringPlay && selected !== index) {
+            if (startIndex !== index) return;
+            sounding = playing ? (sounding < 0 ? index : sounding) : -1;
+            showSounding();
+            if (!playing) {
+              if (selected >= 0 && selected !== index) {
                 queueMicrotask(() => {
                   if (sheet.page.isConnected && startIndex === index && !TabPlayback.isPlaying()) select(selected, false);
                 });
               }
               browsingDuringPlay = false;
-              title.textContent = 'Playback · ' + song.sections[index].name;
             }
           },
           getBpm: () => Number(document.querySelector('.pt-bpm')?.value) || song.bpm, notify});
-        title.textContent = 'Playback · ' + song.sections[index].name;
-        $('reader-transport').prepend(title);
         if ((song.lastSection || 0) !== index) {
           song.lastSection = index;
           FretStore.saveSong({id: song.id, lastSection: index}).catch(() => notify('Could not save your section choice.'));
@@ -274,15 +288,32 @@
       applyMode();
       if (anchor) jump(anchor.page);
     };
-    $('section-list').onclick = event => {
-      const chip = event.target.closest('[data-section]');
-      if (chip) select(Number(chip.dataset.section), true);
+    $('phrase-jump').onchange = event => select(Number(event.target.value), true);
+    $('sounding-phrase').onclick = () => {
+      if (sounding >= 0) {
+        browsingDuringPlay = false;
+        show(sounding,true);
+      }
     };
     select(Math.max(0, Math.min(sheets.length - 1, Number(song.lastSection) || 0)), true);
-    score.onscroll = () => {
-      const edge = score.getBoundingClientRect().top + Math.min(70, score.clientHeight / 4);
+    let scrollFrame = 0;
+    function trackReading() {
+      scrollFrame = 0;
+      const sheet = score.getBoundingClientRect();
+      const dock = score.closest('.tab-viewer').querySelector('.reader-dock').getBoundingClientRect();
+      const top = Math.max(sheet.top, dock.bottom, 0), bottom = Math.min(sheet.bottom, window.innerHeight);
+      if (bottom - top < 24) return;
+      const edge = top + Math.min(70,(bottom-top)/4);
       const index = sheets.findLastIndex(s => s.page.getBoundingClientRect().top <= edge);
       if (index >= 0 && index !== selected) select(index, false);
+    }
+    function queueReading() { if (!scrollFrame) scrollFrame = requestAnimationFrame(trackReading); }
+    score.addEventListener('scroll',queueReading,{passive:true});
+    window.addEventListener('scroll',queueReading,{passive:true});
+    stopTrackingScore = () => {
+      score.removeEventListener('scroll',queueReading);
+      window.removeEventListener('scroll',queueReading);
+      cancelAnimationFrame(scrollFrame);
     };
     if (!sheets.length) score.textContent = 'This song has no sections.';
   }
@@ -291,7 +322,10 @@
     PracticeTools.mount(target, song, {notify, onSession, getSessions: () => sessions,
       selectLesson: name => {
         const index = song.sections.findIndex(section => section.name === name);
-        $('section-list').querySelector('[data-section="' + index + '"]')?.click();
+        if (index >= 0) {
+          $('phrase-jump').value = String(index);
+          $('phrase-jump').dispatchEvent(new Event('change'));
+        }
       },
       openLesson: () => $('tab-viewer').scrollIntoView({block: 'start'}),
       rateDrill: (entry, steady) => onSession({...entry, drill: {...entry.drill, steady}, updatedAt: new Date().toISOString()})});
@@ -561,10 +595,12 @@
   $('focus-tab').onclick = () => {
     if (focus.open) {focus.close();return;}
     focus.append($('tab-viewer'));focus.showModal();
+    SmartPractice.placeIndicator($('focus-tab'));
     $('focus-tab').innerHTML=icon('shrink');$('focus-tab').setAttribute('aria-label','Close expanded tab viewer');
     $('focus-tab').focus();
   };
   focus.onclose = () => {
+    SmartPractice.placeIndicator(null);
     $('viewer-home').append($('tab-viewer'));
     $('focus-tab').innerHTML=icon('expand');$('focus-tab').setAttribute('aria-label','Expand tab viewer');
     $('focus-tab').focus({preventScroll:true});

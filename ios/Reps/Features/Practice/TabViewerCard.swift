@@ -4,6 +4,8 @@ import SwiftUI
 /// "hear the recording" note (web `#tab-viewer`). The expand button opens focus mode.
 struct TabViewerCard: View {
     let song: Song
+    @Binding var readsFromScroll: Bool
+    var readerCrossesTop: (Bool) -> Void
     var jumpToSection: (Int) -> Void
     @Environment(LibraryStore.self) private var store
     @Environment(PracticePlayback.self) private var playback
@@ -21,7 +23,7 @@ struct TabViewerCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 header
                 if song.kind == .text, !song.sections.isEmpty {
-                    SectionChips(sections: song.sections, selected: index, select: select)
+                    SectionChips(sections: song.sections, selected: index, select: jumpToSection)
                         .padding(.bottom, Theme.Spacing.l)
                 }
                 PracticeRule()
@@ -57,7 +59,12 @@ struct TabViewerCard: View {
             .navigationTransition(.zoom(sourceID: Self.zoomSource, in: zoom))
         }
         .onChange(of: isFocused) { _, open in
-            if !open { playback.isFocused = false }
+            if !open {
+                playback.isFocused = false
+                if song.kind == .text, let current = store.song(id: song.id) {
+                    jumpToSection(current.currentSectionIndex)
+                }
+            }
         }
         .task {
             #if DEBUG
@@ -87,7 +94,11 @@ struct TabViewerCard: View {
                 SheetCaption(song: song, index: index)
                 PDFTabPanel(song: song, onOpen: openFocus)
             } else {
-                ContinuousSongSheet(song: song)
+                ContinuousSongSheet(song: song, readsFromScroll: $readsFromScroll)
+                    .onGeometryChange(for: Bool.self) { geometry in
+                        let frame = geometry.frame(in: .scrollView)
+                        return frame.minY <= 0 && frame.maxY > ContinuousSongSheet.practiceReadingLine
+                    } action: { readerCrossesTop($0) }
             }
         }
         .padding(song.kind == .pdf ? M.sheetInsets : EdgeInsets())
@@ -97,14 +108,13 @@ struct TabViewerCard: View {
 
     private func openFocus() {
         // Marked before the cover goes up so playback carries straight into focus mode.
-        if song.kind == .text { playback.isFocused = true }
+        if song.kind == .text {
+            readsFromScroll = false
+            playback.isFocused = true
+        }
         isFocused = true
     }
 
-    private func select(_ offset: Int) {
-        if song.currentSectionIndex != offset { _ = store.updateSong(song.id) { $0.lastSection = offset } }
-        jumpToSection(offset)
-    }
 }
 
 /// Section name and "Section 01 / 02" (web `.sheet-caption`).

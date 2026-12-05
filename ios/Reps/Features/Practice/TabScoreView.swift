@@ -98,38 +98,66 @@ struct SheetSectionAnchor: Hashable {
     let section: Int
 }
 
+struct LastPhraseBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 /// The ordinary reader participates in the page's scroll. Focus mode supplies its own scroll view.
 struct ContinuousSongSheet: View {
     let song: Song
     var expanded = false
     var zoom: CGFloat = 1
-    var jumpRequest = 0
+    @Binding var jumpRequest: Int?
+    @Binding var readsFromScroll: Bool
+    static let practiceReadingLine: CGFloat = Theme.Size.minTouch + Theme.Spacing.m
     @State private var followsPlayback = true
+    @State private var focusViewportHeight: CGFloat = 0
     @State private var inkSection: Int?
     @Environment(PracticePlayback.self) private var playback
     @Environment(LibraryStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    init(song: Song, readsFromScroll: Binding<Bool>, expanded: Bool = false, zoom: CGFloat = 1, jumpRequest: Binding<Int?> = .constant(nil)) {
+        self.song = song
+        self.expanded = expanded
+        self.zoom = zoom
+        _jumpRequest = jumpRequest
+        _readsFromScroll = readsFromScroll
+    }
+
     var body: some View {
         if expanded {
             ScrollViewReader { proxy in
                 ScrollView { contents }
+                    .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in
+                        focusViewportHeight = height
+                    }
                     .onScrollPhaseChange { _, phase in
-                        if phase == .interacting { followsPlayback = false }
+                        if phase == .interacting {
+                            followsPlayback = false
+                            readsFromScroll = true
+                        }
                     }
                     .onAppear {
                         if song.currentSectionIndex > 0 {
                             proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: song.currentSectionIndex), anchor: .top)
                         }
                     }
-                    .onChange(of: jumpRequest) {
-                        proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: song.currentSectionIndex), anchor: .top)
+                    .onChange(of: jumpRequest) { _, target in
+                        guard let target else { return }
+                        followsPlayback = false
+                        proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: target), anchor: .top)
+                        jumpRequest = nil
                     }
                     .onChange(of: playback.isPlaying) { _, playing in
                         if playing { followsPlayback = true }
                     }
                     .onChange(of: playback.activeSystem) { _, system in
-                        guard followsPlayback, inkSection == nil, let system, let index = playback.soundingSection else { return }
+                        guard followsPlayback, jumpRequest == nil, inkSection == nil, let system, let index = playback.soundingSection else { return }
+                        readsFromScroll = true
                         withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
                             proxy.scrollTo(TabSystemID(section: index, index: system), anchor: .center)
                         }
@@ -145,12 +173,14 @@ struct ContinuousSongSheet: View {
             if expanded { Text(song.title).repsText(.eyebrow).foregroundStyle(Theme.muted) }
             ForEach(song.sections.indices, id: \.self) { offset in
                 section(offset)
+                    // A short last phrase can still reach the reading edge when selected.
+                    .frame(minHeight: expanded && offset == song.sections.count - 1 ? focusViewportHeight : nil, alignment: .top)
                     .onGeometryChange(for: Bool.self) { geometry in
                         let frame = geometry.frame(in: .scrollView)
-                        let line: CGFloat = expanded ? 20 : 60
+                        let line: CGFloat = expanded ? Theme.Spacing.m : Self.practiceReadingLine
                         return frame.minY <= line && frame.maxY > line
                     } action: { visible in
-                        if visible && (expanded || !playback.isFocused) { select(offset) }
+                        if visible && readsFromScroll && (expanded || !playback.isFocused) { select(offset) }
                     }
             }
             if song.sections.isEmpty {
@@ -187,6 +217,9 @@ struct ContinuousSongSheet: View {
             }
             .buttonStyle(.repsBare)
             .id(SheetSectionAnchor(songID: song.id, section: index))
+            .anchorPreference(key: LastPhraseBounds.self, value: .bounds) { anchor in
+                !expanded && index == song.sections.count - 1 ? anchor : nil
+            }
             .accessibilityLabel("Select " + name)
             .accessibilityAddTraits(selected ? .isSelected : [])
             SectionNotation(song: song, sectionIndex: index, score: prepared.score, inkSection: $inkSection, style: expanded ? .body : .footnote, zoom: zoom)

@@ -296,6 +296,12 @@ final class PracticePlayback {
     }
 
     func setLooping(_ value: Bool) { player.setLooping(value) }
+    var tabBPM: Int { Int((Double(baseBPM) * player.speed).rounded()) }
+
+    func setTabBPM(_ bpm: Int) {
+        setSpeed(Double(min(350, max(20, bpm))) / Double(max(1, baseBPM)))
+    }
+
     func setSpeed(_ value: Double) { player.setSpeed(value) }
 
     func setTone(_ value: GuitarTone) {

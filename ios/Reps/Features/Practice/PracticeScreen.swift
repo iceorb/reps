@@ -13,6 +13,10 @@ struct PracticeScreen: View {
     @State private var showingOptions = false
     @State private var showsPinnedMetronome = false
     @State private var followsScore = false
+    @State private var readsFromScroll = true
+    @State private var pinnedReaderSongID: String?
+    @State private var viewportHeight: CGFloat = 1
+    @State private var contentAfterLastHeading: CGFloat?
 
     private enum Anchor: Hashable {
         case banner, viewer, notes
@@ -63,9 +67,11 @@ struct PracticeScreen: View {
                             SmartPracticeTimerRow(song: song)
                             metronome(for: song)
                         }
-                        TabViewerCard(song: song) { index in
-                            followsScore = false
-                            proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: index), anchor: UnitPoint(x: 0, y: 0.13))
+                        TabViewerCard(song: song, readsFromScroll: $readsFromScroll, readerCrossesTop: { visible in
+                            if visible { pinnedReaderSongID = song.id }
+                            else if pinnedReaderSongID == song.id { pinnedReaderSongID = nil }
+                        }) { index in
+                            jump(to: index, in: song, using: proxy)
                         }
                         .id(Anchor.viewer)
                         BackingVideoCard(song: song)
@@ -74,6 +80,19 @@ struct PracticeScreen: View {
                         }
                         .id(Anchor.notes)
                     }
+                    .backgroundPreferenceValue(LastPhraseBounds.self) { anchor in
+                        GeometryReader { grid in
+                            let remaining = anchor.map { grid.size.height - grid[$0].minY }
+                            Color.clear.onChange(of: remaining, initial: true) { _, height in
+                                contentAfterLastHeading = height
+                            }
+                        }
+                    }
+                    // Let even the last heading reach the pinned row in a tall window.
+                    // Any extra scroll space belongs after the notes, outside the score.
+                    .padding(.bottom, contentAfterLastHeading.map {
+                        max(0, viewportHeight - ContinuousSongSheet.practiceReadingLine - Theme.Spacing.xxxl - $0)
+                    } ?? 0)
                     .id(song.id)
                 } else {
                     AdaptiveColumns(secondaryLeads: true) {
@@ -85,31 +104,34 @@ struct PracticeScreen: View {
                     }
                 }
             }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in
+                viewportHeight = height
+            }
             .onScrollPhaseChange { _, phase in
-                if phase == .interacting { followsScore = false }
+                if phase == .interacting {
+                    followsScore = false
+                    readsFromScroll = true
+                }
             }
             .onChange(of: playback.isPlaying) { _, active in followsScore = active }
             .onChange(of: playback.soundingSection) { old, current in
                 guard followsScore, old != nil, !playback.isFocused, let song, let current else { return }
-                proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: current), anchor: UnitPoint(x: 0, y: 0.13))
+                readsFromScroll = true
+                proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: current), anchor: readingAnchor)
             }
             .onChange(of: playback.activeSystem) { _, system in
                 guard followsScore, !playback.isFocused, let system, let index = playback.soundingSection else { return }
+                readsFromScroll = true
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
                     proxy.scrollTo(TabSystemID(section: index, index: system), anchor: .center)
                 }
             }
-            .overlay(alignment: layoutClass.isCompact ? .top : .topTrailing) {
-                if showsPinnedMetronome {
-                    meter(for: song, compact: true)
-                        .frame(maxWidth: layoutClass.isCompact ? 440 : Theme.Layout.secondaryColumnMin)
-                        .padding(.horizontal, layoutClass.gutter)
-                        .padding(.top, Theme.Spacing.xxs)
-                }
+            .overlay(alignment: .top) {
+                pinnedControls(for: song, proxy: proxy)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let song, song.kind == .text, !song.sections.isEmpty {
-                    SectionPlaybackActions(song: song, showsTimerStatus: showsPinnedMetronome)
+                    SectionPlaybackActions(song: song)
                         .frame(maxWidth: 540)
                         .padding(.horizontal, Theme.Spacing.m)
                         .padding(.bottom, Theme.Spacing.xs)
@@ -135,6 +157,51 @@ struct PracticeScreen: View {
             playback.configure(song: stand.song, tempo: stand.tempo)
         }
         .sheet(isPresented: $showingOptions) { if let song { SongOptionsSheet(song: song) } }
+    }
+
+    /// Put the selected heading just below the pinned row on every window height.
+    private var readingAnchor: UnitPoint {
+        UnitPoint(x: 0, y: min(1, (ContinuousSongSheet.practiceReadingLine - 2) / max(1, viewportHeight)))
+    }
+
+    private func jump(to index: Int, in song: Song, using proxy: ScrollViewProxy) {
+        followsScore = false
+        readsFromScroll = false
+        if store.song(id: song.id)?.currentSectionIndex != index {
+            store.updateSong(song.id) { $0.lastSection = index }
+        }
+        proxy.scrollTo(SheetSectionAnchor(songID: song.id, section: index), anchor: readingAnchor)
+    }
+
+    @ViewBuilder private func pinnedControls(for song: Song?, proxy: ScrollViewProxy) -> some View {
+        let reader = song.flatMap { $0.id == pinnedReaderSongID && $0.kind == .text && !$0.sections.isEmpty ? $0 : nil }
+        if layoutClass.isCompact {
+            if let reader {
+                ReadingPhraseHeader(song: reader, select: { jump(to: $0, in: reader, using: proxy) }) {
+                    if showsPinnedMetronome { MetronomeCard(song: reader, readingControls: true) }
+                }
+                .readableContent()
+                .padding(.top, Theme.Spacing.xxs)
+            } else if showsPinnedMetronome {
+                meter(for: song, compact: true)
+                    .frame(maxWidth: 440)
+                    .padding(.horizontal, layoutClass.gutter)
+                    .padding(.top, Theme.Spacing.xxs)
+            }
+        } else if reader != nil || showsPinnedMetronome {
+            AdaptiveColumns(secondaryLeads: true) {
+                ZStack {
+                    if showsPinnedMetronome { meter(for: song, compact: true) }
+                }
+                ZStack {
+                    if let reader {
+                        ReadingPhraseHeader(song: reader, select: { jump(to: $0, in: reader, using: proxy) }) { EmptyView() }
+                    }
+                }
+            }
+            .readableContent()
+            .padding(.top, Theme.Spacing.xs)
+        }
     }
 
     private func metronome(for song: Song?) -> some View {

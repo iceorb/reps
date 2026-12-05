@@ -60,6 +60,10 @@
   };
   host.querySelector('[data-close]').onclick = clear;
   window.BackingVideo = {
+    isPlaying() {
+      return (!movie.paused && !movie.muted && movie.volume > 0) ||
+        embed.querySelector('iframe')?.contentDocument?.documentElement.dataset.playing === 'true';
+    },
     mount(selected) {
       if (song?.id === selected?.id) return;
       clear();

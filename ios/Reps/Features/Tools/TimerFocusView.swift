@@ -21,6 +21,7 @@ struct TimerFocusHost: ViewModifier {
             .matchedTransitionSource(id: kind, in: zoom)
             .fullScreenCover(isPresented: $isPresented) {
                 TimerFocusView(kind: kind, songID: songID, songTitle: songTitle)
+                    .smartPracticeCorner()
                     // Measured inside the cover: it fills the window even when the card sat beside a sidebar.
                     .measuresLayoutClass()
                     .navigationTransition(.zoom(sourceID: kind, in: zoom))

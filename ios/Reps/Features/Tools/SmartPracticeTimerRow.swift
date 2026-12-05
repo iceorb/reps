@@ -56,7 +56,7 @@ struct SmartPracticeTimerRow: View {
 
     private var summary: String {
         guard smart.counted else { return smart.status }
-        let seconds = PracticeStats.todaySeconds(smart.history(in: store))
+        let seconds = smart.todaySeconds(in: store)
         return "Counting · " + PracticeStats.clockText(seconds)
     }
 }

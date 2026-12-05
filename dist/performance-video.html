@@ -42,7 +42,10 @@
           showRates(target);
           tempo.onchange = () => target.setPlaybackRate(Number(tempo.value));
         },
-        onStateChange({data, target}) { if (data === YT.PlayerState.PLAYING) showRates(target); },
+        onStateChange({data, target}) {
+          if (data === YT.PlayerState.PLAYING) showRates(target);
+          document.documentElement.dataset.playing = String(data === YT.PlayerState.PLAYING);
+        },
         onPlaybackRateChange(event) { tempo.value = event.data; }
       }
     });

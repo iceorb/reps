@@ -45,6 +45,23 @@ struct SmartPracticeTimerTests {
         #expect(h.smart.history(in: h.store).count == 2)
     }
 
+    @Test func cornerTotalMatchesSavedAndLiveTimeWhenLeavingPractice() {
+        var h = Harness()
+        func displayedTotal() -> Int {
+            let now = h.smart.currentTime
+            return PracticeStats.todaySeconds(h.smart.history(in: h.store), now: now)
+        }
+        (1...12).forEach(h.tick)
+        #expect(h.smart.todaySeconds(in: h.store) == displayedTotal())
+        h.context.practice = false
+        h.smart.update(h.context, window: h.window, at: h.start.addingTimeInterval(12))
+        (13...18).forEach(h.tick)
+        #expect(h.smart.todaySeconds(in: h.store) == displayedTotal())
+        h.audio(false, at: 18)
+        h.tick(22)
+        #expect(h.smart.todaySeconds(in: h.store) == displayedTotal())
+    }
+
     @Test func leavesDrillAndManualTimeToExistingClock() {
         let h = Harness()
         (1...10).forEach(h.tick)

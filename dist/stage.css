@@ -139,3 +139,111 @@ body[data-view=library] #scene-host .cd-stage { height:clamp(340px,60svh,840px) 
 .rating-meter i:nth-child(5) { height: 13px; }
 .rating-meter .filled { background: var(--ink); }
 .rating-style { color: var(--muted); overflow-wrap: anywhere; }
+
+/* Keep the elapsed clock in the navigation chrome, clear of the notation and transport. */
+:root { --deck-height:62px; }
+.deck-nav { position:sticky; top:0; z-index:12; padding-top:env(safe-area-inset-top); min-height:calc(var(--deck-height) + env(safe-area-inset-top)); }
+html { scroll-padding-top:calc(var(--deck-height) + env(safe-area-inset-top) + 8px); }
+.practice-indicator { display:grid; justify-items:end; flex:none; align-content:center; gap:1px; padding-inline:8px; color:#d9d9d4; }
+.deck-tools>.practice-indicator { order:1; }
+:is(.card-header,.pt-header)>.practice-indicator { margin-left:auto; }
+.practice-indicator-state { display:flex; align-items:center; gap:4px; color:#b3b4af; font:550 10px/1.2 system-ui,sans-serif; }
+.practice-indicator-state i { width:6px; height:6px; border-radius:50%; border:1px solid currentColor; }
+.practice-indicator[data-state=Counting] .practice-indicator-state,
+.practice-indicator[data-state=Manual] .practice-indicator-state { color:#9fe3ba; }
+.practice-indicator:is([data-state=Counting],[data-state=Manual]) i { background:currentColor; }
+.practice-indicator[data-state=Holding] .practice-indicator-state { color:#e4cc98; }
+.practice-indicator time { font:600 .88rem/1.15 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+#practice-tools { align-self:stretch; }
+#practice-tools .pt-wrap { display:flex; flex-direction:column; height:100%; }
+.pt-mini button { min-height:44px; min-width:44px; padding:0; border-radius:9px; }
+.pt-mini [data-pt=metronome] { display:grid; place-items:center; background:#e4e5de; color:#181a16; }
+.pt-mini[data-playing=true] [data-pt=metronome] { background:#bfdeba; }
+.pt-mini .pt-mini-tempo { flex:1; text-align:left; padding-inline:5px; line-height:1.1; }
+.pt-mini-tempo small { display:block; color:#bfc0b9; font-size:.68rem; }
+.pt-mini-tempo strong { font-size:1.04rem; font-variant-numeric:tabular-nums; }
+.pt-mini-tempo span { margin-left:4px; color:#bfc0b9; font-size:.64rem; }
+.pt-mini :is([data-pt=slower],[data-pt=faster]) { display:grid; place-items:center; }
+.pt-mini :is([data-pt=slower],[data-pt=faster]):hover { background:#30312c; }
+.pt-mini :is([data-pt=slower],[data-pt=faster]) svg { width:16px; }
+@media (max-width:760px) {
+  :root { --deck-height:48px; }
+}
+@media (max-width:620px) {
+  #practice-view #practice-tools, #practice-view #practice-tools .pt-wrap { display:contents; }
+  #practice-view .pt-metronome { order:-2; width:100%; }
+  #practice-view .pt-drill { order:-3; width:100%; }
+  #practice-view :is(.pt-smart,.pt-timer) { width:100%; order:1; }
+}
+.tab-viewer { overflow:visible; }
+.reader-dock { position:sticky; top:calc(var(--deck-height) + env(safe-area-inset-top)); z-index:4; background:#111; }
+.reader-dock #section-list { display:flex; align-items:center; justify-content:space-between; padding:4px 16px; gap:8px; overflow:visible; }
+.reader-dock #section-list[hidden], #sounding-phrase[hidden] { display:none; }
+#section-list label { display:flex; align-items:center; gap:8px; min-width:0; }
+#section-list label>span { color:var(--muted); font-size:.72rem; }
+#phrase-jump { min-height:36px; padding:0; border:0; background:#111; font:inherit; font-size:.95rem; font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+#section-list #sounding-phrase { min-width:0; padding:0 7px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; color:#a3dfb8; background:transparent; font-size:.75rem; }
+#sounding-phrase::before { content:'●'; font-size:.59rem; margin-right:5px; }
+#reader-transport { padding:0 14px; }
+#reader-transport .fr-audio-visual { height:0; border:0; margin:0; }
+#reader-transport.transport-active .fr-audio-visual { height:3px; }
+#reader-transport .fr-audio-controls { flex-wrap:wrap; justify-content:flex-start; min-height:44px; gap:0 5px; }
+#reader-transport :is(.fr-audio-play,.fr-audio-through) { display:grid; place-items:center; width:44px; min-height:44px; padding:0; border:none; }
+#reader-transport .fr-audio-through[hidden] { display:none; }
+#reader-transport .fr-audio-through svg { width:21px; height:21px; }
+#reader-transport .fr-audio-options { gap:5px; }
+#reader-transport .fr-audio-loop span { display:none; }
+#reader-transport .fr-audio-loop { width:36px; }
+#reader-transport .fr-audio-tone { padding-inline-start:6px; }
+#focus-dialog .reader-dock { top:0; }
+@media(max-width:620px) {
+  #reader-transport { padding-inline:6px; }
+}
+@media(min-width:621px) {
+  #practice-tools .pt-metronome { order:-1; }
+}
+
+#deck-metro:empty,.compact-pin-icon { display:none; }
+#deck-metro .pt-mini { display:flex; align-items:center; color:#eeeee8; }
+#deck-metro .pt-mini button { margin:0; border:0; border-radius:6px; padding:0 3px; color:inherit; background:transparent; font:inherit; }
+#deck-metro .pt-mini svg { width:18px; height:18px; }
+#deck-metro [data-pt=metronome] { color:#e7e7e0; }
+#deck-metro [data-playing=true] [data-pt=metronome] { color:#a3dfb8; }
+#deck-metro .pt-mini-tempo { position:relative; min-width:55px; }
+#deck-metro [data-playing=true] .pt-mini-tempo::after { content:''; position:absolute; inset:auto 4px 2px; height:2px; border-radius:2px;
+  background:#a3dfb8; transform-origin:left; transform:scaleX(var(--measure-progress,0)); }
+#deck-metro button:focus-visible { outline:2px solid #eee; outline-offset:1px; }
+@media(max-width:620px) {
+  .deck-nav:has(#deck-metro:not(:empty)) { gap:2px; padding-inline:max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right)); }
+  .deck-nav:has(#deck-metro:not(:empty)) .brand span,
+  .deck-nav:has(#deck-metro:not(:empty)) .deck-pins summary span { display:none; }
+  .deck-nav:has(#deck-metro:not(:empty)) .compact-pin-icon { display:block; }
+  .deck-nav:has(#deck-metro:not(:empty)) .brand { align-self:center; }
+  .deck-nav:has(#deck-metro:not(:empty)) .deck-tools { gap:0; }
+  #reader-transport .fr-audio-tone select { max-width:91px; }
+}
+@media(min-width:621px) {
+  #deck-metro .pt-mini { gap:2px; padding:1px 4px; border:1px solid #41433d; border-radius:11px; background:#191a17; }
+  #deck-metro [data-pt=metronome] { background:#e6e7df; color:#161813; width:38px; min-width:38px; min-height:38px; }
+  #deck-metro [data-playing=true] [data-pt=metronome] { background:#bfdeba; color:#111710; }
+  #deck-metro .pt-mini-tempo { min-width:63px; }
+}
+@media(min-width:761px) and (max-width:900px) {
+  .deck-nav:has(#deck-metro:not(:empty)) .deck-pins summary span { display:none; }
+  .deck-nav:has(#deck-metro:not(:empty)) .compact-pin-icon { display:block; }
+}
+@media(max-width:620px) {
+  #practice-view #backing-video { min-width:0; width:100%; }
+  #backing-video .backing-actions label { min-width:0; max-width:100%; }
+}
+.fr-audio-tone > svg:first-child { display:none; }
+@media(max-width:380px) {
+  #reader-transport .fr-audio-controls { display:grid; grid-template-columns:44px 44px minmax(0,1fr) auto; gap:2px; }
+  #reader-transport .fr-audio-controls:has(.fr-audio-through[hidden]) { grid-template-columns:44px minmax(0,1fr) auto; }
+  #reader-transport .fr-audio-tempo { justify-self:start; min-width:0; padding-inline:5px; font-size:.77rem; }
+  #reader-transport .fr-audio-options { flex-wrap:nowrap; margin:0; gap:1px; }
+  #reader-transport .fr-audio-tone { width:39px; height:44px; }
+  #reader-transport .fr-audio-tone > svg:first-child { display:block; position:static; width:18px; height:18px; color:var(--ink); }
+  #reader-transport .fr-audio-tone select { opacity:0; position:absolute; inset:0; width:100%; }
+  #reader-transport .fr-audio-tone:focus-within { outline:2px solid var(--ink); border-radius:6px; }
+}

@@ -34,8 +34,13 @@
     <a href="#library" data-route="library">Collection <span id="library-count"></span></a>
     <a href="#practice" data-route="practice">Practice</a>
   </nav>
+  <div id="deck-metro"></div>
   <div class="deck-tools">
-    <details class="deck-pins"><summary>Pinned songs</summary><div id="pinned-songs"></div></details>
+    <div id="practice-indicator" class="practice-indicator" role="group" aria-label="Smart timer, credited practice today" title="Smart timer · credited practice today">
+      <span class="practice-indicator-state" role="status"><i aria-hidden="true"></i><span>Ready</span></span>
+      <time role="timer" aria-label="Credited practice today">0:00</time>
+    </div>
+    <details class="deck-pins"><summary aria-label="Pinned songs" title="Pinned songs"><span>Pinned songs</span><svg class="compact-pin-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 3 8 0-1 6 3 4v2H7v-2l3-4-1-6Zm4 12v6"/></svg></summary><div id="pinned-songs"></div></details>
     <button id="backups" aria-label="My workspace" title="My workspace"><i data-icon="harddrive"></i></button>
   </div>
 </header>
@@ -68,8 +73,13 @@
         <div id="viewer-home">
           <section class="tab-viewer card" id="tab-viewer" aria-labelledby="tab-title">
             <div class="card-header"><h2 id="tab-title"><i data-icon="tab"></i>Tab viewer</h2><button id="focus-tab" class="icon-button" aria-label="Expand tab viewer" title="Expand tab viewer"><i data-icon="expand"></i></button></div>
-            <div id="section-list" class="section-list" aria-label="Song sections"></div>
-            <div id="reader-transport"></div>
+            <div class="reader-dock">
+              <div id="section-list" class="section-list">
+                <label><span>Reading</span><select id="phrase-jump" aria-label="Jump to phrase"></select></label>
+                <button id="sounding-phrase" type="button" hidden></button>
+              </div>
+              <div id="reader-transport"></div>
+            </div>
             <div class="sheet"><div id="reader-options" hidden><div class="reader-mode" role="group" aria-label="Notation view"><button type="button" data-reader-mode="guide" aria-controls="score-guide">Chords &amp; lyrics</button><button type="button" data-reader-mode="original" aria-controls="score-original">Original tab</button></div><a class="reader-pdf" id="reader-tutorial" target="_blank" rel="noopener" hidden>Watch the guitar lesson ↗</a><a class="reader-pdf" id="reader-reference-pdf" target="_blank" rel="noopener" hidden>Original PDF ↗</a></div><div class="sheet-caption"><strong id="section-heading">Intro</strong><span id="section-counter"></span></div><div id="score"></div></div>
             <section id="chord-fingerings" hidden></section><div id="arrangement-info" hidden></div>
           </section>

@@ -6,6 +6,44 @@
   const pendingKey = 'reps.smart-practice.pending.v1';
   const enabledKey = 'reps.smart-practice.enabled';
   let saving = false, writer;
+  let history = [], activeRow, mode = 'Ready';
+  let lastDay, savedRows;
+  const display = document.getElementById('practice-indicator');
+  const stateLabel = display.querySelector('.practice-indicator-state span'), clock = display.querySelector('time');
+  function isEnabled() {
+    try { return localStorage.getItem(enabledKey) !== 'off'; } catch { return true; }
+  }
+  // Persisted checkpoints, the in-flight write and the live row describe the same
+  // seconds. Count each session ID once, including when the reader is unmounted.
+  function drawIndicator() {
+    const now = new Date(), day = now.toDateString();
+    if (lastDay !== day || !savedRows) {
+      lastDay = day;
+      savedRows = new Map(history.filter(row => new Date(row.endedAt).toDateString() === day).map(row => [row.id, row.seconds]));
+    }
+    const manual = window.PracticeTools?.manualSnapshot(now.getTime());
+    const rows = new Map(savedRows);
+    const append = row => {
+      if (row && new Date(row.endedAt).toDateString() === day) rows.set(row.id, row.seconds);
+    };
+    Object.values(loadPending()).forEach(append);
+    manual?.pending.forEach(append);
+    append(activeRow);
+    append(manual?.row);
+    const elapsed = [...rows.values()].reduce((sum,value) => sum + value, 0);
+    const text = Math.floor(elapsed/60) + ':' + String(elapsed%60).padStart(2,'0');
+    const state = manual?.row ? (manual.running ? 'Manual' : 'Paused') : isEnabled() ? mode : 'Off';
+    if (stateLabel.textContent !== state) stateLabel.textContent = state;
+    if (clock.textContent !== text) clock.textContent = text;
+    display.dataset.state = state;
+  }
+  function setSessions(rows) { history = rows; savedRows = null; drawIndicator(); }
+  function placeIndicator(before) {
+    if (before) before.before(display);
+    else document.querySelector('.deck-tools').append(display);
+  }
+  // Off the practice page this only reads credited time. Browsing never starts a session.
+  setInterval(() => { if (!document.hidden) drawIndicator(); }, 1000);
   function loadPending() {
     try { return JSON.parse(localStorage.getItem(pendingKey)) || {}; } catch { return {}; }
   }
@@ -58,14 +96,19 @@
   function mount(root, {song, manual, clickTime, save, notify}) {
     writer = save;
     flush();
-    let enabled = true;
-    try { enabled = localStorage.getItem(enabledKey) !== 'off'; } catch {}
+    let enabled = isEnabled();
     let mic, context, analyser, samples, pendingMic = 0, goodFrames = 0, destroyed = false;
     let lastTick = Date.now(), lastEvidence = 0, startedLoop = 0, wasActive = false, nextWrite = 0;
     let sessionID = null, currentDay = '', millis = 0, row, dirty = false, suspended = false;
     const status = root.querySelector('[data-smart-status]'), micButton = root.querySelector('[data-smart-mic]');
     const toggle = root.querySelector('[data-smart-toggle]');
-    function message(value) { if (status.textContent !== value) status.textContent = value; }
+    function message(value, state) {
+      if (status.textContent !== value) status.textContent = value;
+      const changed = mode !== state || activeRow?.id !== row?.id || activeRow?.seconds !== row?.seconds;
+      mode = state;
+      activeRow = row && {id:row.id, seconds:row.seconds, endedAt:row.endedAt};
+      if (changed) drawIndicator();
+    }
     function saveRow() {
       if (!row || !dirty || !row.seconds) return;
       queue({...row}); dirty = false; flush([row]);
@@ -94,11 +137,14 @@
     function tick() {
       const now = Date.now(), prev = lastTick; lastTick = now;
       if (!enabled || document.hidden || suspended || manual() || now-prev>5000 || now<prev) {
-        end(); message(!enabled?'Off':manual()?'Manual timer':'Paused');return;
+        end(); message(!enabled?'Off':manual()?'Manual timer':'Paused', suspended?'Ready':'Paused');return;
       }
       const local = window.TabPlayback?.isPlaying() ?? false;
       if (local && window.TabPlayback.isLooping()) startedLoop ||= now;
       else startedLoop=0;
+      if (!local && window.BackingVideo?.isPlaying()) {
+        end(); goodFrames=0; message('Paused · backing audio','Paused'); return;
+      }
       let guitar=false;
       if (analyser && context?.state==='running' && !local) {
         // Browser media can sound through the device's speakers. Exclude its output.
@@ -112,15 +158,16 @@
       const capped=startedLoop>0 && now-startedLoop>=unattended;
       const active=(local&&!capped)||guitar;
       if (active) {
-        const from=lastEvidence && !wasActive && now-lastEvidence<=grace?lastEvidence:prev;
+        const from = lastEvidence && now-lastEvidence<=grace ? lastEvidence : now;
         add(from,now);lastEvidence=now;
       } else if (capped || (lastEvidence && now-lastEvidence>grace)) {
         saveRow();lastEvidence=0;sessionID=null;row=null;
       }
       if (wasActive&&!active)saveRow();
       wasActive=active;
-      const shown=Math.floor(millis/1000);
-      message(active?'Counting · '+Math.floor(shown/60)+':'+String(shown%60).padStart(2,'0'):capped?'Paused · loop unattended':lastEvidence?'Holding your place':mic?'Listening for guitar':'Ready for tab audio');
+      const shown=row?.seconds || 0;
+      message(active?'Counting · '+Math.floor(shown/60)+':'+String(shown%60).padStart(2,'0'):capped?'Paused · loop unattended':lastEvidence?'Holding your place':mic?'Listening for guitar':'Ready for tab audio',
+        active?'Counting':capped?'Paused':lastEvidence?'Holding':mic?'Listening':'Ready');
       if(now>=nextWrite){ saveRow();flush();nextWrite=now+10000; }
     }
     function changeEnabled() {
@@ -158,5 +205,5 @@
     window.addEventListener('pageshow',restore);
     return ()=>{destroyed=true;close();clearInterval(timer);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('pointerdown',interact);document.removeEventListener('keydown',interact);window.removeEventListener('pagehide',close);window.removeEventListener('pageshow',restore)};
   }
-  window.SmartPractice = {mount};
+  window.SmartPractice = {mount, setSessions, placeIndicator};
 })();

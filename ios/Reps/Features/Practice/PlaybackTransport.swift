@@ -3,12 +3,9 @@ import SwiftUI
 /// The same transport stays in reach while reading the page or the expanded score.
 struct SectionPlaybackActions: View {
     let song: Song
-    var showsTimerStatus = false
     @Environment(PracticePlayback.self) private var playback
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editingTiming = false
-    @State private var editingBPM = false
-    @State private var enteredBPM = ""
+    @State private var showingTempo = false
     private var music: MusicPlayer { .shared }
     private var spotify: Bool { playback.usesSpotify && music.canPlay(song) }
 
@@ -22,57 +19,71 @@ struct SectionPlaybackActions: View {
             }
             HStack(spacing: 2) {
                 Button(action: primaryAction) {
-                    HStack(spacing: 5) {
-                        Image(systemName: primaryIcon)
-                        if !typeSize.isAccessibilitySize {
-                            Text(primaryTitle).lineLimit(1).truncationMode(.tail)
-                        }
-                    }
-                    .frame(minWidth: 40, maxWidth: .infinity, minHeight: Theme.Size.minTouch, alignment: .leading)
-                    .contentShape(Rectangle())
+                    Image(systemName: primaryIcon)
+                        .font(.subheadline.weight(.bold))
+                        .frame(width: 34, height: 34)
+                        .foregroundStyle(Theme.stage)
+                        .background(Theme.inkBright, in: Circle())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(primaryLabel)
+                .accessibilityValue(song.sections[safe: playback.soundingSection ?? song.currentSectionIndex]?.name ?? "")
                 .disabled(!playback.isPlaying && !playback.canPlay)
-                Menu {
-                    Picker("Playback range", selection: $controls.playsThrough) {
-                        Text("This section").tag(false)
-                        Text("Play through").tag(true)
-                    }
-                } label: {
-                    dockLabel(playback.playsThrough ? "Through" : "Section", symbol: "text.line.first.and.arrowtriangle.forward")
+                Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    scopeButton(through: false, icon: "1.square")
+                    scopeButton(through: true, icon: "text.line.first.and.arrowtriangle.forward")
                 }
-                .accessibilityLabel("Playback range")
-                .accessibilityValue(playback.playsThrough ? "Play through" : "This section")
                 .disabled(playback.isPlaying)
+                Spacer(minLength: 0)
                 if music.canPlay(song) {
                     Menu {
                         Picker("Playback source", selection: $controls.usesSpotify) {
                             Text("Tab audio").tag(false)
                             Text("Spotify").tag(true)
                         }
-                    } label: { dockLabel(spotify ? "Spotify" : "Tab audio", symbol: "speaker.wave.2") }
+                    } label: {
+                        Image(systemName: spotify ? "music.note" : "guitars")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
                     .accessibilityLabel("Playback source")
                     .accessibilityValue(spotify ? "Spotify" : "Tab audio")
                     .disabled(playback.isPlaying)
                 }
-                Menu { options } label: {
-                    VStack(spacing: 1) {
-                        Image(systemName: "ellipsis")
-                        if showsTimerStatus && SmartPracticeTimer.shared.enabled {
-                            Text(SmartPracticeTimer.shared.counted ? "Counting" : "Timer on")
-                                .font(.caption2).foregroundStyle(.mint).lineLimit(1)
+                if !spotify {
+                    Button { showingTempo = true } label: {
+                        VStack(spacing: 0) {
+                            Text("\(playback.tabBPM)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                            Text("BPM").font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.muted)
                         }
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    .frame(minWidth: 35, minHeight: Theme.Size.minTouch)
-                    .contentShape(Rectangle())
+                    .accessibilityLabel("Tab tempo")
+                    .accessibilityValue("\(playback.tabBPM) beats per minute")
+                    .accessibilityAdjustableAction { direction in
+                        if direction == .increment { playback.setTabBPM(playback.tabBPM + 1) }
+                        if direction == .decrement { playback.setTabBPM(playback.tabBPM - 1) }
+                    }
+                    .popover(isPresented: $showingTempo) {
+                        TabTempoControls(songBPM: song.bpm, playback: playback)
+                            .presentationCompactAdaptation(.popover)
+                    }
+                }
+                Menu { options } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Playback options")
-                .accessibilityValue(showsTimerStatus && SmartPracticeTimer.shared.enabled ? "Smart timer on. " + SmartPracticeTimer.shared.status : "")
             }
             .buttonStyle(.plain)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Theme.inkBright)
-            .padding(.horizontal, Theme.Spacing.m)
+            .padding(.horizontal, Theme.Spacing.xs)
+            .frame(maxWidth: 338)
             .glassEffect(.regular, in: Capsule())
         }
         .sheet(isPresented: $editingTiming) {
@@ -80,36 +91,22 @@ struct SectionPlaybackActions: View {
                 RecordingCueEditor(song: song, bars: score.bars.count, existing: playback.recordingCue)
             }
         }
-        .alert("Section tempo", isPresented: $editingBPM) {
-            TextField("BPM", text: $enteredBPM).keyboardType(.numberPad)
-            Button("Cancel", role: .cancel) {}
-            Button("Apply") {
-                if let bpm = Int(enteredBPM), (20...350).contains(bpm) {
-                    playback.setSpeed(Double(bpm) / Double(max(1, playback.baseBPM)))
-                }
-            }
-        }
     }
 
-    private func dockLabel(_ title: String, symbol: String) -> some View {
-        HStack(spacing: 3) {
-            if typeSize.isAccessibilitySize { Image(systemName: symbol) }
-            else { Text(title).lineLimit(1).fixedSize() }
-            Image(systemName: "chevron.down").font(.caption2)
+    private func scopeButton(through: Bool, icon: String) -> some View {
+        let selected = playback.playsThrough == through
+        let title = through ? "Play through sections" : "Play this phrase"
+        return Button { playback.playsThrough = through } label: {
+            Image(systemName: icon)
+                .frame(width: 36, height: 30)
+                .background(selected ? Theme.borderStrong : .clear, in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(selected ? Theme.inkBright : Theme.muted)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .padding(.horizontal, 4)
-        .frame(minHeight: Theme.Size.minTouch)
-        .contentShape(Rectangle())
-    }
-
-    private var primaryTitle: String {
-        if playback.recordingRun != nil {
-            if !playback.recordingReady { return "Starting…" }
-            if music.connection == .disconnected { return "Reconnect" }
-            return music.isPlaying ? "Pause" : "Resume"
-        }
-        let name = song.sections[safe: playback.soundingSection ?? song.currentSectionIndex]?.name ?? "section"
-        return (playback.isPlaying ? "Stop " : "Play ") + name
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .help(title)
     }
 
     private var primaryLabel: String {
@@ -141,9 +138,6 @@ struct SectionPlaybackActions: View {
 
     @ViewBuilder private var options: some View {
         @Bindable var controls = playback
-        if showsTimerStatus && SmartPracticeTimer.shared.enabled {
-            Text("Smart timer on · " + SmartPracticeTimer.shared.status)
-        }
         if playback.recordingRun != nil {
             Button("Stop Spotify section", systemImage: "stop.fill") { playback.stop() }
         }
@@ -157,20 +151,94 @@ struct SectionPlaybackActions: View {
         if !spotify {
             Toggle("Loop section", isOn: Binding(get: { playback.player.isLooping }, set: { playback.setLooping($0) }))
                 .disabled(playback.playsThrough)
-            Menu("Tab tempo · \(Int((Double(playback.baseBPM) * playback.player.speed).rounded())) BPM") {
-                Picker("Playback speed", selection: Binding(get: { playback.player.speed }, set: { playback.setSpeed($0) })) {
-                    ForEach(Array(Set(TabPlayer.speeds + [playback.player.speed])).sorted(), id: \.self) { speed in
-                        Text("\(Int((Double(playback.baseBPM) * speed).rounded())) BPM · \(speed.formatted())×").tag(speed)
-                    }
-                }
-                Button("Set BPM…") {
-                    enteredBPM = String(Int((Double(playback.baseBPM) * playback.player.speed).rounded()))
-                    editingBPM = true
-                }
-            }
         }
         Picker("Guitar tone", selection: Binding(get: { playback.tone }, set: { playback.setTone($0) })) {
             ForEach(GuitarTone.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.menu)
+    }
+}
+
+private struct TabTempoControls: View {
+    let songBPM: Int
+    let playback: PracticePlayback
+    @State private var exact = false
+    @State private var entered = ""
+    @FocusState private var keyboard: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("Tab tempo").font(.headline)
+            if exact {
+                HStack {
+                    TextField("\(playback.tabBPM)", text: $entered)
+                        .accessibilityLabel("Exact tab tempo in BPM")
+                        .keyboardType(UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .numberPad)
+                        .focused($keyboard)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(apply)
+                    Button(action: apply) {
+                        Text("Apply").frame(minWidth: 48, minHeight: 44)
+                    }
+                    .disabled(value == nil)
+                }
+                .frame(minHeight: 44)
+                .onAppear { keyboard = true }
+                Button("Cancel") { endEntry() }
+            } else {
+                HStack {
+                    key(-1)
+                    Button {
+                        entered = ""
+                        exact = true
+                    } label: {
+                        Text("\(playback.tabBPM) BPM")
+                            .font(.title3.weight(.semibold)).monospacedDigit()
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .accessibilityLabel("Enter exact tempo")
+                    .accessibilityValue("\(playback.tabBPM) beats per minute")
+                    key(1)
+                }
+            }
+            HStack {
+                ForEach([0.5, 0.75], id: \.self) { rate in
+                    Button("\(Int(rate * 100))%") { playback.setSpeed(rate); endEntry() }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                Button("100%") { playback.setSpeed(1); endEntry() }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            Divider()
+            Button("Reset to song · \(songBPM) BPM") { playback.setTabBPM(songBPM); endEntry() }
+        }
+        .buttonStyle(.plain)
+        .padding()
+        .frame(idealWidth: 238)
+    }
+
+    private var value: Int? {
+        guard let bpm = Int(entered), (20...350).contains(bpm) else { return nil }
+        return bpm
+    }
+
+    private func endEntry() {
+        keyboard = false
+        exact = false
+    }
+
+    private func apply() {
+        guard let value else { return }
+        playback.setTabBPM(value)
+        endEntry()
+    }
+
+    private func key(_ delta: Int) -> some View {
+        HoldStepper(icon: delta < 0 ? .minus : .plus,
+                    label: delta < 0 ? "Slower" : "Faster") {
+            let next = playback.tabBPM + delta
+            guard (20...350).contains(next) else { return false }
+            playback.setTabBPM(next)
+            return true
+        }
     }
 }

@@ -25,6 +25,7 @@ struct TabDocumentViewer: View {
         TabDocumentContent(model: model, url: url, title: title, close: { dismiss() })
             .measuresLayoutClass()
             .background(Theme.stage.ignoresSafeArea())
+            .smartPracticeCorner()
             .statusBarHidden(!model.showsChrome)
             .persistentSystemOverlays(model.showsChrome ? .automatic : .hidden)
             .onAppear {

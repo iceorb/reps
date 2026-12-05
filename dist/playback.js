@@ -3,14 +3,18 @@
 
   const icons = {
     play: '<path d="m8 4 11 7-11 7z" fill="currentColor" stroke="none"/>',
+    phrase: '<path d="M4 5v12m14-12v12"/><path d="m8 6 7 5-7 5Z" fill="currentColor" stroke="none"/>',
+    through: '<path d="M3 5h14M3 10h7M3 15h5"/><path d="m13 9 6 4-6 4Z" fill="currentColor" stroke="none"/>',
     stop: '<rect x="6" y="6" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/>',
     loop: '<path d="m15 3 4 4-4 4M19 7H7a4 4 0 0 0-4 4m4 8-4-4 4-4M3 15h12a4 4 0 0 0 4-4"/>',
+    guitar: '<path d="m12.5 11.8 5.8-7.5 1.9-1.1 1 .9-.6 2-6.4 7.1c.5 2.1 0 4-1.9 5.5-2.3 1.9-5.1 1.6-7.1-.3-1.8-1.8-1.6-4.2.1-5.7.8-.7 1.8-.9 2.3-1.8.8-1.1 1.2-2.1 2.7-2.1 1.2 0 2 .9 2.2 1.8Z"/><circle cx="9.5" cy="14.7" r="1.3"/>',
     chevron: '<path d="m6 9 5 5 5-5"/>'
   };
   const svg = name => '<svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
   let current = null;
   const tones = ['Acoustic', 'Fingerstyle', 'Electric lead'];
   const tonePreferences = new Map();
+  const playbackRates = new Map();
 
   function preferredTone(songId) {
     let tone = tonePreferences.get(songId);
@@ -101,11 +105,12 @@
   }
 
   function updateButton(player) {
-    const label = player.loading ? 'Cancel loading guitar' : player.playing ? 'Stop playback' : 'Play section';
-    player.playButton.querySelector('.fr-audio-disc').innerHTML = svg(player.playing || player.loading ? 'stop' : 'play');
+    const label = player.loading ? 'Cancel loading guitar' : player.playing ? 'Stop playback' : 'Play this phrase';
+    player.playButton.querySelector('.fr-audio-disc').innerHTML = svg(player.playing || player.loading ? 'stop' : 'phrase');
     player.playButton.querySelector('.fr-audio-label').textContent = player.loading ? 'Loading guitar…' : label;
     player.playButton.setAttribute('aria-label', label);
     player.playButton.title = label;
+    player.container.classList.toggle('transport-active', player.playing);
     player.throughButton.hidden = player.loading || player.playing || player.sequence.length < 2;
     player.container.querySelector('.fr-audio-loop').disabled = player.playing && player.through;
     player.onState?.(player.playing);
@@ -132,7 +137,7 @@
     const [beats, unit] = (String(player.song.meter || '4/4').match(/^(\d{1,2})\/(\d{1,2})$/) || [0, 4, 4]).slice(1).map(Number);
     const compound = unit === 8 && beats >= 6 && beats % 3 === 0;
     const tempo = Number(player.getBpm?.()) || Number(player.song.bpm) || 90;
-    return (60 / Math.max(20, Math.min(350, tempo))) * (beats || 4) / (compound ? 3 : 1) / Number(player.speed.value);
+    return (60 / Math.max(20, Math.min(350, tempo))) * (beats || 4) / (compound ? 3 : 1) / player.speed;
   }
 
   function position(player, now) {
@@ -299,10 +304,11 @@
       return;
     }
     container.innerHTML = '<div class="fr-audio-visual"><canvas aria-hidden="true"></canvas></div><div class="fr-audio-controls" role="group" aria-label="Section playback">' +
-      '<button class="fr-audio-play" type="button" title="Play this section"><span class="fr-audio-disc"></span><span class="fr-audio-label"></span></button>' +
-      '<button type="button" class="fr-audio-through" title="Play from this section to the end">Play through</button>' +
+      '<button class="fr-audio-play" type="button" title="Play this phrase"><span class="fr-audio-disc"></span><span class="fr-audio-label sr-only"></span></button>' +
+      '<button type="button" class="fr-audio-through" title="Play through from this phrase" aria-label="Play through from this phrase">' + svg('through') + '</button>' +
+      '<button type="button" class="fr-audio-tempo" popovertarget="tab-tempo-menu" aria-haspopup="dialog" title="Adjust tab tempo"></button>' +
       '<div class="fr-audio-options"><button class="fr-audio-loop" type="button" aria-label="Loop section" aria-pressed="false" title="Loop section">' + svg('loop') + '<span>Loop</span></button>' +
-      '<label class="fr-audio-speed"><select aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option></select>' + svg('chevron') + '</label></div></div>';
+      '</div></div>';
     player.pattern=FretPattern.mount(container.querySelector('canvas'),()=>{
       if(!player.playing || !player.analyser)return {seconds:0};
       const {analyser,context,spectrum,bands}=player;
@@ -318,65 +324,90 @@
     });
     player.playButton = container.querySelector('.fr-audio-play');
     player.throughButton = container.querySelector('.fr-audio-through');
-    player.speed = container.querySelector('.fr-audio-speed select');
+    player.speed = playbackRates.get(song.id) || 1;
     const toneLabel = document.createElement('label');
     toneLabel.className = 'fr-audio-tone';
-    toneLabel.innerHTML = '<select aria-label="Guitar tone"></select>' + svg('chevron');
+    toneLabel.innerHTML = svg('guitar') + '<select aria-label="Guitar tone"></select>' + svg('chevron');
     const toneSelect = toneLabel.querySelector('select');
     for (const tone of tones) toneSelect.add(new Option(tone, tone));
     toneSelect.value = player.tone;
+    toneLabel.title = 'Guitar tone · ' + player.tone;
     container.querySelector('.fr-audio-options').append(toneLabel);
     const baseTempo = () => Number(player.getBpm?.()) || Number(song.bpm) || 90;
-    const speedMenu = player.speed;
-    const exact = new Option('Set BPM…', 'custom');
-    speedMenu.add(exact);
-    let activeRate = Number(speedMenu.value);
-    let customOption;
-    const tempoDialog = document.createElement('dialog');
-    tempoDialog.className = 'audio-tempo-dialog';
-    tempoDialog.setAttribute('aria-label', 'Section tempo');
-    tempoDialog.innerHTML = '<form><label>Section tempo (BPM)<input type="number" min="20" max="350" step="1" required inputmode="numeric"></label>' +
-      '<div><button type="button">Cancel</button><button type="submit">Apply</button></div></form>';
-    container.append(tempoDialog);
-    const bpmField = tempoDialog.querySelector('input');
-    function updateTempoLabels() {
-      for (const option of speedMenu.options) {
-        if (option === exact) continue;
-        const rate = Number(option.value);
-        option.textContent = Math.round(baseTempo() * rate) + ' BPM · ' + Number(rate.toFixed(2)) + '×';
+    const tempoButton = container.querySelector('.fr-audio-tempo');
+    const tempoMenu = document.createElement('div');
+    tempoMenu.id = 'tab-tempo-menu';
+    tempoMenu.setAttribute('popover','auto');
+    tempoMenu.setAttribute('role','dialog');
+    tempoMenu.setAttribute('aria-label','Tab playback tempo');
+    tempoMenu.className = 'tab-tempo-menu';
+    tempoMenu.innerHTML = '<form><label for="tab-tempo-input">Tab tempo</label>' +
+      '<div class="tab-tempo-steps"><button type="button" data-delta="-1" aria-label="Decrease tab tempo">−</button>' +
+      '<input id="tab-tempo-input" type="number" min="20" max="350" step="any" required inputmode="numeric" aria-label="Tab beats per minute">' +
+      '<button type="button" data-delta="1" aria-label="Increase tab tempo">+</button></div>' +
+      '<div class="tab-tempo-presets"><button type="button" data-rate=".5">½×</button><button type="button" data-rate=".75">¾×</button>' +
+      '<button type="button" data-rate="1">1×</button></div><button type="button" data-reset></button></form>';
+    container.append(tempoMenu);
+    const input = tempoMenu.querySelector('input');
+    const original = Number(song.bpm) || 90;
+    const currentBpm = () => Number((baseTempo() * player.speed).toFixed(2));
+    function updateTempo() {
+      const value = currentBpm();
+      tempoButton.textContent = value + ' BPM';
+      tempoButton.setAttribute('aria-label','Tab tempo, ' + value + ' beats per minute');
+      input.value = value;
+      tempoMenu.querySelector('[data-delta="-1"]').disabled = value <= 20;
+      tempoMenu.querySelector('[data-delta="1"]').disabled = value >= 350;
+      for (const button of tempoMenu.querySelectorAll('[data-rate]')) {
+        button.setAttribute('aria-pressed', String(Math.abs(Number(button.dataset.rate) - player.speed) < .0001));
       }
+      const reset = tempoMenu.querySelector('[data-reset]');
+      reset.textContent = 'Reset to ' + original + ' BPM';
+      reset.disabled = value === original;
     }
-    updateTempoLabels();
+    function applyBpm(value) {
+      if (Number.isFinite(value)) {
+        player.speed = Math.max(20, Math.min(350, value)) / baseTempo();
+        playbackRates.set(song.id, player.speed);
+      }
+      updateTempo();
+    }
+    function positionTempo() {
+      if (!tempoMenu.matches(':popover-open')) return;
+      const anchor = tempoButton.getBoundingClientRect(), menu = tempoMenu.getBoundingClientRect();
+      tempoMenu.style.left = Math.max(8,Math.min(anchor.left,innerWidth-menu.width-8))+'px';
+      const below = anchor.bottom+5;
+      tempoMenu.style.top = (below+menu.height<=innerHeight ? below : Math.max(8,anchor.top-menu.height-5))+'px';
+    }
     const tempoEvents = {signal: player.controller.signal};
-    document.addEventListener('practice-tempo', updateTempoLabels, tempoEvents);
-    speedMenu.addEventListener('change', () => {
-      if (speedMenu.value !== exact.value) {
-        activeRate = Number(speedMenu.value);
-        return;
-      }
-      speedMenu.value = Array.from(speedMenu.options).find(option => Number(option.value) === activeRate).value;
-      bpmField.value = Math.round(baseTempo() * activeRate);
-      tempoDialog.showModal();
-      bpmField.select();
+    tempoMenu.addEventListener('toggle', positionTempo, tempoEvents);
+    window.addEventListener('resize', positionTempo, tempoEvents);
+    document.addEventListener('scroll', positionTempo, {...tempoEvents, capture:true, passive:true});
+    document.addEventListener('practice-tempo', () => {
+      const bpm = currentBpm();
+      if (bpm < 20 || bpm > 350) applyBpm(bpm);
+      else updateTempo();
     }, tempoEvents);
-    tempoDialog.querySelector('[type=button]').onclick = () => tempoDialog.close();
-    tempoDialog.querySelector('form').onsubmit = event => {
-      event.preventDefault();
-      customOption?.remove();
-      activeRate = bpmField.valueAsNumber / baseTempo();
-      let selected = Array.from(speedMenu.options).find(option => Number(option.value) === activeRate);
-      if (!selected) {
-        customOption = selected = new Option('', String(activeRate));
-        speedMenu.add(selected, exact);
-      }
-      speedMenu.value = selected.value;
-      updateTempoLabels();
-      tempoDialog.close();
+    tempoMenu.onclick = event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.hasAttribute('data-rate')) applyBpm(baseTempo() * Number(button.dataset.rate));
+      else if (button.hasAttribute('data-delta')) applyBpm(currentBpm() + Number(button.dataset.delta));
+      else applyBpm(original);
     };
+    input.onchange = () => applyBpm(input.valueAsNumber);
+    tempoMenu.querySelector('form').onsubmit = event => {
+      event.preventDefault();
+      applyBpm(input.valueAsNumber);
+      tempoMenu.hidePopover();
+      tempoButton.focus();
+    };
+    applyBpm(baseTempo()*player.speed);
     const loop = container.querySelector('.fr-audio-loop');
     const options = {signal: player.controller.signal};
     toneSelect.addEventListener('change', async () => {
       player.tone = toneSelect.value;
+      toneLabel.title = 'Guitar tone · ' + player.tone;
       tonePreferences.set(song.id, player.tone);
       try { localStorage.setItem('fr.guitar-tone.' + song.id, player.tone); } catch {}
       if (player.loading) {

@@ -15,6 +15,7 @@ struct RootView: View {
             ForEach(AppTab.allCases) { tab in
                 Tab(value: tab) {
                     screen(for: tab)
+                        .smartPracticeCorner()
                         .measuresLayoutClass()
                         .background(Theme.stage)
                 } label: {

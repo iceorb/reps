@@ -395,6 +395,7 @@ struct TunerButton: View {
         .matchedTransitionSource(id: "tuner", in: zoom)
         .fullScreenCover(isPresented: $isPresented) {
             TunerView(tuning: tuning)
+                .smartPracticeCorner()
                 .measuresLayoutClass()
                 .navigationTransition(.zoom(sourceID: "tuner", in: zoom))
         }

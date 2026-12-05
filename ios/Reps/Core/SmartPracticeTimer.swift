@@ -80,6 +80,18 @@ final class SmartPracticeTimer {
             .sorted { ($0.endedAt, $0.id) > ($1.endedAt, $1.id) }
     }
 
+    /// Overlay and settings use the same credited seconds, including a live checkpoint only once.
+    func todaySeconds(in store: LibraryStore) -> Int {
+        let live = liveRows + (clock?.timer?.sessions(at: currentTime) ?? [])
+        let replaced = Set(live.map(\.id))
+        guard let day = Calendar.current.dateInterval(of: .day, for: currentTime) else { return 0 }
+        func credit(_ row: PracticeSession) -> Int {
+            row.endedAt >= day.start && row.endedAt < day.end ? max(0, row.seconds) : 0
+        }
+        return store.sessions.reduce(0) { $0 + (replaced.contains($1.id) ? 0 : credit($1)) }
+            + live.reduce(0) { $0 + credit($1) }
+    }
+
     func setEnabled(_ value: Bool) {
         advance(to: Date())
         finish()
@@ -226,7 +238,8 @@ final class SmartPracticeTimer {
         if status != next { status = next }
         let counting = next.hasPrefix("Counting")
         if counted != counting { counted = counting }
-        if currentTime.timeIntervalSince(now).magnitude >= 0.9 && (span != nil || manual) {
+        let newSecond = floor(now.timeIntervalSinceReferenceDate) != floor(currentTime.timeIntervalSinceReferenceDate)
+        if newSecond && (span != nil || manual || !Calendar.current.isDate(currentTime, inSameDayAs: now)) {
             currentTime = now
             if manual, let store, let timer = clock?.timer {
                 let base = store.todaySeconds(now: now)
