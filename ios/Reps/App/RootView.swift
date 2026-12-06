@@ -52,6 +52,7 @@ struct RootView: View {
         switch tab {
         case .practice: PracticeScreen(playback: playback)
         case .library: LibraryScreen()
+        case .notes: LessonNotesScreen()
         case .workspace: WorkspaceScreen()
         }
     }

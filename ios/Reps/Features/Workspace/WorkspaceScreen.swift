@@ -6,6 +6,8 @@ struct WorkspaceScreen: View {
     @Environment(LibraryStore.self) private var store
     @Environment(SyncEngine.self) private var sync
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.containerWidth) private var width
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editingGoal = false
     @State private var selectedDay: LocalDay?
     @State private var creditsOpen = false
@@ -15,6 +17,16 @@ struct WorkspaceScreen: View {
     @State private var undo: ActionToast?
 
     var body: some View {
+        ScrollViewReader { reader in
+            profile {
+                withAnimation(Theme.Motion.reduced(Theme.Motion.reflow, reduce: reduceMotion)) {
+                    reader.scrollTo("profile-sync", anchor: .center)
+                }
+            }
+        }
+    }
+
+    private func profile(showSync: @escaping () -> Void) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
                 PageHeader(title: "Your practice") {
@@ -25,7 +37,7 @@ struct WorkspaceScreen: View {
                 }
                 TimelineView(.everyMinute) { context in
                     VStack(alignment: .leading, spacing: Theme.Spacing.cardGap) {
-                        profileHistory(today: LocalDay(context.date))
+                        profileHistory(today: LocalDay(context.date), showSync: showSync)
                     }
                 }
                 Text("Settings")
@@ -37,7 +49,7 @@ struct WorkspaceScreen: View {
                     VStack(spacing: Theme.Spacing.cardGap) {
                         goalCard
                         PracticeReminderCard()
-                        SyncSettingsSection()
+                        SyncSettingsSection().id("profile-sync")
                     }
                     storageCard
                 }
@@ -69,18 +81,27 @@ struct WorkspaceScreen: View {
     }
 
     @ViewBuilder
-    private func profileHistory(today: LocalDay) -> some View {
+    private func profileHistory(today: LocalDay, showSync: @escaping () -> Void) -> some View {
         let sessions = SmartPracticeTimer.shared.history(in: store)
         let validSelection = selectedDay.flatMap { $0 <= today ? $0 : nil }
         let visible = validSelection.map { selected in sessions.filter { LocalDay($0.endedAt) == selected } } ?? sessions
-        ProfileSummaryCard(sessions: sessions, selection: $selectedDay, today: today,
-                           goal: store.prefs.dailyGoalMinutes) { editingGoal = true }
-        HeatmapCard(sessions: sessions, picked: $selectedDay) { logSheet = LogPracticeRequest(day: $0) }
-        GuitarPassportCard(sessions: sessions, songs: store.songs, today: today)
-        RecentSessionsCard(sessions: visible, songs: store.songs, day: validSelection,
-                           liveIDs: SmartPracticeTimer.shared.activeSessionIDs,
-                           onShowAll: { selectedDay = nil },
-                           onEdit: { logSheet = LogPracticeRequest(existing: $0) }, onDelete: delete)
+        let columns = width >= 760 && !typeSize.isAccessibilitySize
+        ColumnsLayout(stacked: !columns, ratio: 0.45, minSecondary: 320,
+                      spacing: Theme.Spacing.cardGap, secondaryIndex: 1) {
+            VStack(spacing: Theme.Spacing.cardGap) {
+                ProfileSummaryCard(sessions: sessions, selection: $selectedDay, today: today,
+                                   goal: store.prefs.dailyGoalMinutes, spacious: columns) { editingGoal = true }
+                HeatmapCard(sessions: sessions, picked: $selectedDay) { logSheet = LogPracticeRequest(day: $0) }
+            }
+            VStack(spacing: Theme.Spacing.cardGap) {
+                GuitarPassportCard(sessions: sessions, songs: store.songs, today: today,
+                                   syncLabel: sync.historyStatusText, showSync: showSync)
+                RecentSessionsCard(sessions: visible, songs: store.songs, day: validSelection,
+                                   liveIDs: SmartPracticeTimer.shared.activeSessionIDs,
+                                   onShowAll: { selectedDay = nil },
+                                   onEdit: { logSheet = LogPracticeRequest(existing: $0) }, onDelete: delete)
+            }
+        }
     }
 
     // MARK: Sessions
@@ -153,7 +174,7 @@ struct WorkspaceScreen: View {
 
     /// Where the library lives, true with sync on, off, or on with nowhere to reach.
     private var storageLine: String {
-        let library = "Your songs, PDF files, notes and practice history"
+        let library = "Your songs, song PDFs, song notes and practice history"
         let local = "The running timer stays on this device."
         guard sync.isEnabled else {
             return "\(library) are kept on this device, along with the running timer and your preferences. Sync is off."

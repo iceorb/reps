@@ -24,7 +24,7 @@ struct SyncSettingsSection: View {
             Toggle(isOn: Binding(get: { sync.isEnabled }, set: toggle)) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("Sync with iCloud Drive").repsText(.bodyStrong).foregroundStyle(Theme.ink)
-                    Text("Keeps your songs, PDFs, notes and practice history the same on every device.")
+                    Text("Merges practice sessions, songs and song notes across devices using the same iCloud Drive folder.")
                         .repsText(.caption)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -117,7 +117,7 @@ struct SyncSettingsSection: View {
         case .off: "Off"
         case .unavailable(let reason): reason.message
         case .syncing: sync.pendingDownloads > 0 ? "Waiting for iCloud…" : "Syncing…"
-        case .upToDate: sync.pendingUploads + sync.pendingDownloads > 0 ? "Synced. iCloud is still moving files." : "Up to date"
+        case .upToDate: sync.pendingUploads + sync.pendingDownloads > 0 ? "Waiting for iCloud to finish transferring files." : "Up to date"
         case .error(let message): message
         }
     }

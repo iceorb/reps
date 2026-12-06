@@ -39,10 +39,11 @@ protocol SyncLocation: Sendable {
 /// The app's iCloud container: `Documents`, which Files and Finder show as the "Reps" folder.
 struct ICloudContainer: SyncLocation {
     func open() throws -> SyncMount {
-        if ICloudBuild.hasEntitlement == false { throw SyncError.unavailable(.entitlementMissing) }
         guard FileManager.default.ubiquityIdentityToken != nil else { throw SyncError.unavailable(.notSignedIn) }
         guard let container = FileManager.default.url(forUbiquityContainerIdentifier: nil) else {
-            throw SyncError.unavailable(.driveOff)
+            // Use the actual container when iCloud grants access. Signed-binary inspection
+            // is only a diagnostic if the system cannot resolve it.
+            throw SyncError.unavailable(ICloudBuild.hasEntitlement == false ? .entitlementMissing : .driveOff)
         }
         return SyncMount(root: container.appendingPathComponent("Documents", isDirectory: true), isContainer: true)
     }

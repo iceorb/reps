@@ -268,8 +268,7 @@ struct SyncLayoutTests {
 
     /// The simulator has no iCloud account, so the container must report why, not hand back a folder.
     @Test func containerSaysWhyItIsUnavailable() {
-        let expected: SyncUnavailable = ICloudBuild.hasEntitlement == false ? .entitlementMissing : .notSignedIn
-        #expect(throws: SyncError.unavailable(expected)) { _ = try ICloudContainer().open() }
+        #expect(throws: SyncError.unavailable(.notSignedIn)) { _ = try ICloudContainer().open() }
     }
 
     @Test func bookmarkedFolderOpens() throws {
@@ -685,22 +684,25 @@ struct SyncStoreTests {
         #expect(done(), "status \(engine.status)")
     }
 
-    @Test func engineSyncsOnChangeAndTurningItOffTouchesNothing() async throws {
+    @Test func defaultSyncMergesExistingSessionsAndRespectsOptOut() async throws {
         let folder = tempDirectory()
         let device = Device(tempDirectory("unused")), other = Device(folder)
         let defaults = try #require(UserDefaults(suiteName: "reps.sync.tests.\(UUID().uuidString)"))
         device.store.saveSong(song("x", "before sync"))
         other.store.saveSong(song("from-other"))
+        device.store.recordSession(session("iphone", minutes: 3))
+        other.store.recordSession(session("ipad", minutes: 7))
         try await other.pass()
 
         let engine = SyncEngine(store: device.store, defaults: defaults, location: FixedFolder(url: folder))
         engine.start()
-        #expect(engine.status == .off)
-        #expect(files(in: folder, "Songs") == ["from-other.json"])
-
-        engine.setEnabled(true)
+        #expect(engine.isEnabled)
         try await settled(engine) { engine.status == .upToDate }
         #expect(engine.lastSynced != nil)
+        try await other.pass()
+        #expect(device.store.sessions.map(\.id).sorted() == ["ipad", "iphone"])
+        #expect(other.store.sessions == device.store.sessions)
+        #expect(other.store.sessions.reduce(0) { $0 + $1.seconds } == 600)
         #expect(device.store.songs.map(\.id).sorted() == ["from-other", "x"])
         #expect(files(in: folder, "Songs") == ["from-other.json", "x.json"])
 
@@ -725,6 +727,29 @@ struct SyncStoreTests {
         #expect(files(in: folder, "Songs").count == 3)
         #expect(device.store.song(id: "x")?.notes == "local only now")
         #expect(SyncEngine(store: device.store, defaults: defaults, location: FixedFolder(url: folder)).isEnabled == false)
+    }
+
+    @Test func repeatedChangesPublishPracticeWhileEditsContinue() async throws {
+        let folder = tempDirectory()
+        let device = Device(folder)
+        let defaults = try #require(UserDefaults(suiteName: "reps.sync.tests.\(UUID().uuidString)"))
+        let engine = SyncEngine(store: device.store, defaults: defaults, location: FixedFolder(url: folder))
+        engine.start()
+        defer { engine.setEnabled(false) }
+        try await settled(engine) { engine.status == .upToDate }
+
+        let month = folder.appendingPathComponent(SyncLayout.monthPath(SyncLayout.month(of: t0)))
+        for checkpoint in 1...20 where !FileManager.default.fileExists(atPath: month.path) {
+            var row = session("counting", at: at(Double(checkpoint)))
+            row.seconds = checkpoint
+            row.source = .smart
+            device.store.recordSession(row)
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        #expect(FileManager.default.fileExists(atPath: month.path))
+        let other = Device(folder)
+        try await other.pass()
+        #expect(other.store.sessions.map(\.id) == ["counting"])
     }
 
     @Test func engineReportsWhyItCannotSync() async throws {
@@ -765,6 +790,7 @@ struct SyncStoreTests {
             }
             window.isHidden = true
         }
+        engine.setEnabled(false)
         try snapshot("off")
         engine.setEnabled(true)
         try await settled(engine) { engine.status == .upToDate }

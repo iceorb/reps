@@ -87,7 +87,7 @@ struct SceneRoot: View {
     }
 }
 
-/// Menu-bar and hardware-keyboard shortcuts: ⌘1…⌘3 for tabs, Space to start or pause the timer.
+/// Menu-bar and hardware-keyboard shortcuts: ⌘1…⌘4 for tabs, Space to start or pause the timer.
 struct RepsCommands: Commands {
     let clock: SessionClock
     let store: LibraryStore

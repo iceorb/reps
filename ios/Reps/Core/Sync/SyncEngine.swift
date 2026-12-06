@@ -1,8 +1,8 @@
 import Foundation
 import UIKit
 
-/// Keeps the library in step with a folder in iCloud Drive. Off until the user turns it on;
-/// while off, or with nowhere to sync to, the app is local-only exactly as before.
+/// Keeps the library in step with a folder in iCloud Drive. Devices without a saved preference use iCloud.
+/// An explicit opt-out or a previously chosen folder is preserved.
 ///
 /// A pass runs at launch, when the app comes forward, a moment after a local change, and when
 /// the folder changes. Launch never waits for it.
@@ -29,6 +29,17 @@ final class SyncEngine {
     private(set) var folderName: String?
     private(set) var isEnabled = false
 
+    var historyStatusText: String {
+        let destination = folderName ?? "iCloud Drive"
+        switch status {
+        case .off: return "Saved on this device"
+        case .unavailable, .error: return "Sync needs attention"
+        case .syncing: return "Syncing with \(destination)"
+        case .upToDate:
+            return pendingDownloads + pendingUploads == 0 ? "Synced to \(destination)" : "Transferring with \(destination)"
+        }
+    }
+
     @ObservationIgnored private let store: LibraryStore
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let fixedLocation: SyncLocation?
@@ -37,6 +48,7 @@ final class SyncEngine {
     @ObservationIgnored private var folderWatcher: FolderWatcher?
     @ObservationIgnored private var cloudWatcher: CloudWatcher?
     @ObservationIgnored private var scheduled: Task<Void, Never>?
+    @ObservationIgnored private var scheduledAt: ContinuousClock.Instant?
     @ObservationIgnored private var isPassing = false
     @ObservationIgnored private var wantsPass = false
     /// Passes woken by the folder itself run without flipping the status to "syncing".
@@ -70,7 +82,7 @@ final class SyncEngine {
         self.store = store
         self.defaults = defaults
         var location = location
-        var enabled = defaults.bool(forKey: Key.enabled)
+        var enabled = defaults.object(forKey: Key.enabled) as? Bool ?? true
         #if DEBUG
         // `simctl launch <device> com.iceorb.reps -RepsSyncFolder <path>` syncs with a plain directory.
         if location == nil, let path = defaults.string(forKey: "RepsSyncFolder") {
@@ -182,6 +194,8 @@ final class SyncEngine {
         generation += 1
         scheduled?.cancel()
         scheduled = nil
+        scheduledAt = nil
+        endBackgroundTask()
         folderWatcher?.stop()
         folderWatcher = nil
         cloudWatcher?.stop()
@@ -206,26 +220,21 @@ final class SyncEngine {
 
     private func cameForward() {
         guard isEnabled else { return }
+        endBackgroundTask()
         folderWatcher?.start()
         if sync == nil { connect() } else { schedule(after: Delay.foreground) }
     }
 
     /// Pushes the last edits out before the app is suspended.
     private func wentBack() {
-        guard sync != nil, hasLocalChanges else {
-            folderWatcher?.stop()
-            return
+        folderWatcher?.stop()
+        guard sync != nil, hasLocalChanges || isPassing else { return }
+        if backgroundTask == .invalid {
+            backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in
+                MainActor.assumeIsolated { self?.endBackgroundTask() }
+            }
         }
-        endBackgroundTask()
-        backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in
-            MainActor.assumeIsolated { self?.endBackgroundTask() }
-        }
-        scheduled?.cancel()
-        Task {
-            await pass()
-            folderWatcher?.stop()
-            endBackgroundTask()
-        }
+        schedule(after: 0)
     }
 
     private func endBackgroundTask() {
@@ -234,15 +243,20 @@ final class SyncEngine {
         backgroundTask = .invalid
     }
 
-    /// Runs a pass after `delay` seconds; a newer request replaces a waiting one.
+    /// Keep the earliest wake-up so edits and iCloud notifications cannot postpone a pass indefinitely.
     private func schedule(after delay: Double, quietly: Bool = false) {
         guard sync != nil else { return }
         if !quietly { showsActivity = true }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(delay))
+        if let scheduledAt, scheduledAt <= deadline { return }
+        scheduledAt = deadline
         scheduled?.cancel()
         scheduled = Task { [weak self] in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-            guard !Task.isCancelled else { return }
-            await self?.pass()
+            guard !Task.isCancelled, let self else { return }
+            scheduledAt = nil
+            scheduled = nil
+            await pass()
         }
     }
 
@@ -253,7 +267,10 @@ final class SyncEngine {
             return
         }
         isPassing = true
-        defer { isPassing = false }
+        defer {
+            isPassing = false
+            endBackgroundTask()
+        }
         let generation = generation
         repeat {
             wantsPass = false
@@ -268,7 +285,7 @@ final class SyncEngine {
                 guard generation == self.generation else { break }
                 fail(error)
             }
-        } while wantsPass
+        } while wantsPass || (backgroundTask != .invalid && hasLocalChanges)
         // The location changed mid-pass; whatever asked for a pass meanwhile gets one on the new folder.
         if generation != self.generation, wantsPass { schedule(after: 0) }
     }
@@ -288,7 +305,7 @@ final class SyncEngine {
         status = .upToDate
         if report.isStale {
             schedule(after: Delay.stale, quietly: true)
-        } else if report.pendingDownloads > 0 {
+        } else if report.pendingDownloads > 0 || report.pendingUploads > 0 {
             waits += 1
             schedule(after: Delay.download(waits), quietly: true)
         } else {

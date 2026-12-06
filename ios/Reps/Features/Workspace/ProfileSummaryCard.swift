@@ -6,6 +6,7 @@ struct ProfileSummaryCard: View {
     @Binding var selection: LocalDay?
     let today: LocalDay
     let goal: Int
+    var spacious = false
     var onEditGoal: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -18,6 +19,7 @@ struct ProfileSummaryCard: View {
         let weekTotal = days.reduce(0) { $0 + (totals[$1] ?? 0) }
         let scale = max(goal * 60, days.compactMap { totals[$0] }.max() ?? 0, 1)
         let todaySeconds = totals[today] ?? 0
+        let barHeight: CGFloat = spacious ? 108 : 72
         Card {
             HStack(alignment: .firstTextBaseline) {
                 Text(start == today.startOfWeek() ? "This week" : "Week of \(start.date().formatted(.dateTime.month(.abbreviated).day()))")
@@ -41,10 +43,11 @@ struct ProfileSummaryCard: View {
                                 RoundedRectangle(cornerRadius: 4).fill(Theme.track.opacity(0.45))
                                 RoundedRectangle(cornerRadius: 4)
                                     .fill(selected ? Theme.heat[4] : Theme.heat[2])
-                                    .frame(height: seconds > 0 ? max(4, 72 * CGFloat(seconds) / CGFloat(scale)) : 0)
+                                    .frame(height: seconds > 0 ? max(4, barHeight * CGFloat(seconds) / CGFloat(scale)) : 0)
                             }
-                            .frame(height: 72)
-                            Text(day.date(), format: .dateTime.weekday(.narrow)).repsText(.caption)
+                            .frame(maxWidth: spacious ? 34 : .infinity)
+                            .frame(height: barHeight)
+                            Text(day.date(), format: .dateTime.weekday(spacious ? .abbreviated : .narrow)).repsText(.caption)
                                 .foregroundStyle(selected ? Theme.inkBright : Theme.muted)
                         }
                         .frame(maxWidth: .infinity).contentShape(Rectangle())
@@ -83,12 +86,29 @@ struct GuitarPassportCard: View {
     let sessions: [PracticeSession]
     let songs: [Song]
     let today: LocalDay
+    var syncLabel: String
+    var showSync: () -> Void
     @State private var range = SummaryRange.all
 
     var body: some View {
         let passport = PracticeStats.passport(sessions, through: today)
         Card {
             SectionHeader(title: "Guitar passport", icon: .music)
+            let lifetime = PracticeStats.summary(sessions, range: .all, now: today.date())
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text("Total practice").repsText(.eyebrow).foregroundStyle(Theme.muted)
+                Text(PracticeStats.formatDuration(lifetime.seconds)).repsText(.numeralLarge)
+                    .foregroundStyle(Theme.inkBright)
+            }
+            .accessibilityElement(children: .combine)
+            Button(action: showSync) {
+                Label(syncLabel, systemImage: "arrow.triangle.2.circlepath")
+                    .repsText(.caption).foregroundStyle(Theme.muted)
+                    .frame(minHeight: 32, alignment: .leading)
+            }
+            .buttonStyle(.repsBare)
+            .accessibilityHint("Opens sync settings")
+            Divider().overlay(Theme.border)
             if let first = passport.firstSong {
                 HStack(spacing: Theme.Spacing.m) {
                     CoverArt(song: songs.first { $0.id == first.songId }, size: Theme.Size.coverThumb)

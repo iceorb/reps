@@ -491,24 +491,49 @@ extension View {
 }
 
 private struct OpenedTabFileImporter: ViewModifier {
+    @Environment(AppRouter.self) private var router
     @State private var request: ImportRequest?
+    @State private var incoming: URL?
+    @State private var showsDestinations = false
     @State private var problem: String?
 
     func body(content: Content) -> some View {
         content
             .onOpenURL { url in
                 guard url.isFileURL else { return }
-                TabImport.draft(from: url) { result in
-                    switch result {
-                    case .success(let draft): request = ImportRequest(draft: draft)
-                    case .failure(let failure):
-                        problem = failure.errorDescription
-                        Haptics.shared.error()
+                let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)
+                if type?.conforms(to: .pdf) == true || type?.conforms(to: .image) == true {
+                    incoming = url
+                    showsDestinations = true
+                } else { importTab(url) }
+            }
+            .confirmationDialog("Open in Reps", isPresented: $showsDestinations, titleVisibility: .visible, presenting: incoming) { url in
+                Button("Add to lesson notes") {
+                    Task {
+                        do {
+                            let library = LessonLibrary.shared
+                            let note = try await library.archive.add(file: url)
+                            try await library.reload()
+                            router.openedLesson = note
+                            router.open(.notes)
+                        } catch { problem = error.localizedDescription }
                     }
                 }
-            }
+                Button("Import as song tab") { importTab(url) }
+            } message: { url in Text(url.lastPathComponent) }
             .sheet(item: $request) { ImportSheet(draft: $0.draft) }
             .toast($problem)
+    }
+
+    private func importTab(_ url: URL) {
+        TabImport.draft(from: url) { result in
+            switch result {
+            case .success(let draft): request = ImportRequest(draft: draft)
+            case .failure(let failure):
+                problem = failure.errorDescription
+                Haptics.shared.error()
+            }
+        }
     }
 }
 

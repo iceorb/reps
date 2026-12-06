@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable, Sendable {
-    case practice, library, workspace
+    case practice, library, notes, workspace
 
     var id: String { rawValue }
 
@@ -9,6 +9,7 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .practice: "Practice"
         case .library: "Library"
+        case .notes: "Notes"
         case .workspace: "Profile"
         }
     }
@@ -18,6 +19,7 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .practice: "Practice room"
         case .library: "Song library"
+        case .notes: "Lesson notes"
         case .workspace: "Profile"
         }
     }
@@ -26,12 +28,20 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .practice: .metronome
         case .library: .library
+        case .notes: .note
         case .workspace: .person
         }
     }
 
-    /// ⌘1…⌘3
-    var shortcut: KeyEquivalent { KeyEquivalent(Character(String((AppTab.allCases.firstIndex(of: self) ?? 0) + 1))) }
+    /// Keep the original three keyboard shortcuts available as new tabs are added.
+    var shortcut: KeyEquivalent {
+        switch self {
+        case .practice: "1"
+        case .library: "2"
+        case .workspace: "3"
+        case .notes: "4"
+        }
+    }
 }
 
 /// Per-window navigation state. Each scene owns one; the store and clock are app-wide.
@@ -39,6 +49,7 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
 @Observable
 final class AppRouter {
     var selectedTab: AppTab
+    var openedLesson: LessonHandout?
     /// The song on the music stand in this window.
     var selectedSongID: String?
     /// A case the shelf should lift when it next appears (web `requestedCase`).
