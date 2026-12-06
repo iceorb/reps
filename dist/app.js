@@ -398,9 +398,7 @@
     $('page-title').textContent = labels[page];
     $('log-practice').hidden = page !== 'log';
     $('upload').hidden = page === 'log';
-    $('page-date').textContent = new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'}).format(new Date());
     document.querySelectorAll('[data-route]').forEach(node => {
-      node.setAttribute('aria-label',labels[node.dataset.route]);
       if (node.dataset.route === page) node.setAttribute('aria-current','page');
       else node.removeAttribute('aria-current');
     });
@@ -619,6 +617,12 @@
   $('log-practice').onclick=()=>sessionForm();
   $('song-menu').onclick=showOptions;$('upload').onclick=openImport;
   $('daily-goal').onclick=editGoal;$('backups').onclick=backups;$('mobile-backups').onclick=backups;
+  document.querySelector('.skip-link').addEventListener('click', event => {
+    event.preventDefault();
+    const main = $('main');
+    main.focus({preventScroll: true});
+    main.scrollIntoView({block: 'start'});
+  });
   window.addEventListener('hashchange',() => {renderPage();window.scrollTo(0,0);});
   (async () => {
     try {

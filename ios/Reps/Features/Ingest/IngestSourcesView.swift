@@ -2,6 +2,12 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
+extension Error {
+    var isUserCancelled: Bool {
+        self is CancellationError || ((self as NSError).domain == NSCocoaErrorDomain && (self as NSError).code == NSUserCancelledError)
+    }
+}
+
 /// The ways to bring your own tab in: scan paper, pick photos or screenshots, pick a file, or
 /// paste. Each hands back one `IngestedDocument`; the original is kept as it is and text
 /// recognition only names it and makes it searchable. A 2×2 grid in compact width, one row when wider.
@@ -9,6 +15,7 @@ struct IngestSourcesView: View {
     var onDocument: (IngestedDocument) -> Void
 
     @Environment(\.layoutClass) private var layoutClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model = IngestSourcesModel()
@@ -51,8 +58,13 @@ struct IngestSourcesView: View {
         .photosPicker(isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: Ingest.maxPages,
                       selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current)
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: Ingest.importTypes, allowsMultipleSelection: true) { outcome in
-            guard case .success(let urls) = outcome, !urls.isEmpty else { return }
-            model.run(onDocument) { options in try await Ingest.document(from: urls, options: options) }
+            switch outcome {
+            case .success(let urls):
+                guard !urls.isEmpty else { return }
+                model.run(onDocument) { options in try await Ingest.document(from: urls, options: options) }
+            case .failure(let error):
+                if !error.isUserCancelled { model.fail(error.localizedDescription) }
+            }
         }
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
@@ -92,7 +104,7 @@ struct IngestSourcesView: View {
     /// Four sources sit 2×2 in compact width; anything else is one row.
     private var grid: some View {
         let items = sources
-        let columns = layoutClass.isCompact && items.count == 4 ? 2 : items.count
+        let columns = typeSize.isAccessibilitySize ? 1 : layoutClass.isCompact ? min(2, items.count) : items.count
         let rows = stride(from: 0, to: items.count, by: max(1, columns)).map { Array(items[$0..<min($0 + columns, items.count)]) }
         return VStack(spacing: Theme.Spacing.s) {
             ForEach(rows, id: \.self) { row in
@@ -251,9 +263,10 @@ final class IngestSourcesModel {
     }
 
     /// Runs `work` off the main thread and hands its document to `deliver`.
+    @discardableResult
     func run(_ deliver: @escaping (IngestedDocument) -> Void,
-             _ work: @escaping @Sendable (IngestOptions) async throws -> IngestedDocument) {
-        guard task == nil else { return }
+             _ work: @escaping @Sendable (IngestOptions) async throws -> IngestedDocument) -> Task<Void, Never>? {
+        guard task == nil else { return nil }
         let flag = IngestStopFlag()
         stopFlag = flag
         error = nil
@@ -263,21 +276,23 @@ final class IngestSourcesModel {
         var options = IngestOptions.standard
         options.shouldStopReading = { flag.isStopped }
         options.progress = { [weak self] update in
-            DispatchQueue.main.async { if self?.progress != nil, !flag.isStopped { self?.progress = update } }
+            DispatchQueue.main.async { if self?.stopFlag === flag, self?.progress != nil, !flag.isStopped { self?.progress = update } }
         }
         task = Task { [options] in
             let reveal = Task {
                 try? await Task.sleep(for: IngestMetrics.readingPanelDelay)
-                if !Task.isCancelled { showsProgress = true }
+                if !Task.isCancelled, self.stopFlag === flag, self.task != nil { showsProgress = true }
             }
             let result: Result<IngestedDocument, Error>
             do { result = .success(try await work(options)) } catch { result = .failure(error) }
             reveal.cancel()
             // Lets progress updates already queued for the main thread land before the panel goes.
             await Task.yield()
+            guard stopFlag === flag else { return }
             progress = nil
             showsProgress = false
             task = nil
+            guard !Task.isCancelled else { return }
             switch result {
             case .success(let document):
                 Haptics.shared.sessionLogged()
@@ -287,6 +302,7 @@ final class IngestSourcesModel {
                 fail((problem as? IngestError)?.errorDescription ?? IngestError.unreadable.errorDescription ?? "")
             }
         }
+        return task
     }
 
     func fail(_ message: String) {
@@ -301,6 +317,7 @@ final class IngestSourcesModel {
     }
 
     func cancel() {
+        stopFlag.stop()
         task?.cancel()
         task = nil
         progress = nil

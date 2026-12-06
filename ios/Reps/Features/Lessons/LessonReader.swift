@@ -92,40 +92,47 @@ struct LessonReader: View {
     let archive: LessonArchive
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var document: PDFDocument?
     @State private var page = 0
     @State private var ink: LessonPageInk?
     @State private var tool = LessonTool.pen
     @State private var color = LessonPenColor.blue
     @State private var problem: String?
+    @State private var loadFailure: String?
     @State private var showsPageList = false
     @State private var saveFailure = false
     @State private var sessions = [Int: LessonPageInk]()
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Theme.Spacing.s) {
-                Button { close() } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
-                    .buttonStyle(.repsBare)
-                    .accessibilityLabel("Back to lesson notes")
-                Text(note.title).repsText(.bodyStrong).lineLimit(1).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                if note.pages > 1 {
-                    Button { if checkSave() { open(page - 1) } } label: { Image(systemName: "chevron.up").frame(width: 32, height: 44) }
-                        .buttonStyle(.borderless).disabled(page == 0).accessibilityLabel("Previous page")
+            let header = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: Theme.Spacing.s))
+            header {
+                HStack(spacing: Theme.Spacing.s) {
+                    Button { close() } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                        .buttonStyle(.repsBare).accessibilityLabel("Back to lesson notes").keyboardShortcut(.cancelAction)
+                    Text(note.title).repsText(.bodyStrong).lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                        .truncationMode(.middle).accessibilityAddTraits(.isHeader)
                 }
-                Button { showsPageList = true } label: {
-                    Text("\(page + 1) / \(note.pages)").font(.callout.monospacedDigit()).frame(minHeight: 44)
-                }
-                .buttonStyle(.repsBare)
-                .accessibilityLabel("Page \(page + 1) of \(note.pages)")
-                .accessibilityHint("Choose a page")
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if note.pages > 1 {
-                    Button { if checkSave() { open(page + 1) } } label: { Image(systemName: "chevron.down").frame(width: 32, height: 44) }
-                        .buttonStyle(.borderless).disabled(page == note.pages - 1).accessibilityLabel("Next page")
+                    HStack(spacing: 0) {
+                        Button { if checkSave() { open(page - 1) } } label: { Image(systemName: "chevron.up").frame(width: 44, height: 44) }
+                            .buttonStyle(.borderless).disabled(page == 0).accessibilityLabel("Previous page")
+                        Button { showsPageList = true } label: {
+                            Text("\(page + 1) / \(note.pages)").font(.callout.monospacedDigit())
+                                .lineLimit(1).fixedSize().frame(minWidth: 44, minHeight: 44)
+                        }
+                        .buttonStyle(.repsBare).accessibilityLabel("Page \(page + 1) of \(note.pages)")
+                        .accessibilityHint("Choose a page")
+                        Button { if checkSave() { open(page + 1) } } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }
+                            .buttonStyle(.borderless).disabled(page == note.pages - 1).accessibilityLabel("Next page")
+                    }
+                    .disabled(document == nil)
                 }
             }
-            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.horizontal, Theme.Spacing.s)
             Divider()
             if let ink, let pdfPage = document?.page(at: page) {
                 LessonCanvas(page: pdfPage, ink: ink, tool: tool, color: color)
@@ -135,7 +142,14 @@ struct LessonReader: View {
                     }
             } else {
                 Spacer()
-                if problem != nil { Text("Page unavailable").repsText(.title) } else { ProgressView() }
+                if let loadFailure {
+                    VStack(spacing: Theme.Spacing.s) {
+                        Text("Page unavailable").repsText(.title)
+                        Text(loadFailure).repsText(.callout).foregroundStyle(Theme.muted)
+                        Button("Try again") { loadDocument() }.buttonStyle(.repsPlain)
+                    }
+                    .multilineTextAlignment(.center).padding(Theme.Spacing.l)
+                } else { ProgressView() }
                 Spacer()
             }
             HStack(spacing: 0) {
@@ -167,6 +181,7 @@ struct LessonReader: View {
                     .disabled(ink?.canRedo != true).accessibilityLabel("Redo")
             }
             .buttonStyle(.borderless)
+            .disabled(ink == nil)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity)
         }
@@ -174,11 +189,7 @@ struct LessonReader: View {
         .smartPracticeCorner()
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
-        .task {
-            document = PDFDocument(url: archive.pdf(note))
-            if document == nil { problem = LessonError.missingPage.localizedDescription }
-            else { open(0) }
-        }
+        .task { loadDocument() }
         .onChange(of: phase) { _, value in
             if value != .active { checkSave() }
         }
@@ -208,14 +219,28 @@ struct LessonReader: View {
         } message: { Text(problem ?? "") }
     }
 
+    private func loadDocument() {
+        document = PDFDocument(url: archive.pdf(note))
+        guard document != nil else {
+            loadFailure = "Re-import the original PDF or photo to restore this handout."
+            return
+        }
+        open(page)
+    }
+
     private func open(_ index: Int) {
         do {
+            guard document?.page(at: index) != nil else { throw LessonError.missingPage }
             let target: LessonPageInk
             if let existing = sessions[index] { target = existing }
             else { target = try LessonPageInk(url: archive.ink(note, page: index)); sessions[index] = target }
             ink = target
             page = index
-        } catch { problem = error.localizedDescription }
+            loadFailure = nil
+        } catch {
+            if ink == nil { loadFailure = error.localizedDescription }
+            else { problem = error.localizedDescription }
+        }
     }
 
     @discardableResult

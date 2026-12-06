@@ -48,7 +48,7 @@
   let oscillators = new Set();
   let delivering = false;
   let smartCleanup, miniFrame, lastClickTime = -Infinity;
-  let expandedMetro = false;
+  let metroDialog, metroOpener;
   const header = document.querySelector('.deck-nav');
   const metroSlot = document.getElementById('deck-metro');
   metroSlot.addEventListener('click', handleClick);
@@ -56,25 +56,44 @@
     const card = find('.pt-metronome'), mini = find('.pt-mini');
     miniFrame = null;
     if (!mini || !card) return;
-    mini.hidden = expandedMetro || card.getBoundingClientRect().bottom > header.getBoundingClientRect().bottom + 1;
-    const parent = !mini.hidden ? metroSlot : card.parentElement;
+    mini.hidden = !!metroDialog || card.getBoundingClientRect().bottom > header.getBoundingClientRect().bottom + 1;
+    const parent = mini.hidden ? (metroDialog?.parentElement ?? card.parentElement) : metroSlot;
     if (mini.parentElement !== parent) parent.append(mini);
   }
   function queueMini() { miniFrame ??= requestAnimationFrame(positionMini); }
-  function expandMetro(open) {
-    expandedMetro = open;
+  function openMetro(opener) {
     const card = find('.pt-metronome');
-    card?.classList.toggle('pt-expanded',open);
-    if (card) {
-      window.SmartPractice.placeIndicator(open ? card.querySelector('.pt-metro-toggle') : null);
-      const button = card.querySelector('[data-pt="expand"]');
-      button.textContent = open ? 'Back to score' : 'Expand';
-      if (open) button.focus({preventScroll:true});
-    }
+    if (!card || metroDialog) return;
+    metroOpener = opener;
+    metroDialog = document.createElement('dialog');
+    metroDialog.className = 'pt-metro-dialog';
+    metroDialog.setAttribute('aria-label', 'Metronome');
+    card.before(metroDialog);
+    metroDialog.append(card);
+    const back = card.querySelector('[data-pt="expand"]');
+    back.textContent = 'Back to score';
+    metroDialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeMetro();
+    });
+    window.SmartPractice.placeIndicator(card.querySelector('.pt-metro-toggle'));
+    metroDialog.showModal();
+    back.focus({preventScroll: true});
     positionMini();
   }
-  function metroKey(event) {
-    if (event.key === 'Escape' && expandedMetro) expandMetro(false);
+
+  function closeMetro(restoreFocus = true) {
+    if (!metroDialog) return;
+    const card = metroDialog.querySelector('.pt-metronome');
+    window.SmartPractice.placeIndicator(null);
+    metroDialog.close();
+    metroDialog.replaceWith(card);
+    metroDialog = null;
+    const expand = card.querySelector('[data-pt="expand"]');
+    expand.textContent = 'Expand';
+    positionMini();
+    if (restoreFocus) (metroOpener?.getClientRects().length ? metroOpener : expand).focus({preventScroll: true});
+    metroOpener = null;
   }
 
   const find = selector => container?.querySelector(selector) || metroSlot.querySelector(selector);
@@ -411,7 +430,10 @@
       case 'finish': finishSession(); break;
       case 'settings': toggleSettings(); break;
       case 'metronome': toggleMetro(); break;
-      case 'expand': expandMetro(!expandedMetro); break;
+      case 'expand':
+        if (metroDialog) closeMetro();
+        else openMetro(event.target.closest('button'));
+        break;
       case 'slower': setTempo(bpm - 1); break;
       case 'faster': setTempo(bpm + 1); break;
       case 'reset-tempo':
@@ -444,10 +466,9 @@
     smartCleanup?.(); smartCleanup = null;
     window.removeEventListener('scroll',queueMini);
     cancelAnimationFrame(miniFrame); miniFrame = null;
-    if (expandedMetro) expandMetro(false);
+    closeMetro(false);
     window.removeEventListener('resize', positionMini);
     metroSlot.replaceChildren();
-    document.removeEventListener('keydown', metroKey);
     dailyDrill?.destroy(); dailyDrill = null;
     pattern?.destroy(); pattern=null; patternState=null;
     stopMetronome();
@@ -517,7 +538,6 @@
       window.addEventListener('scroll',queueMini,{passive:true});
       window.addEventListener('resize',positionMini);
     }
-    document.addEventListener('keydown', metroKey);
     if (DailyDrills.isCourse(song.id) && handlers.getSessions) {
       dailyDrill = DailyDrills.mount(find('.pt-drill'), {
         song, getSessions: handlers.getSessions, rate: handlers.rateDrill, notify: handlers.notify,

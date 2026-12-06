@@ -114,3 +114,44 @@ struct TabImportStoreTests {
         #expect(IngestText.split(heading: "Stand by Me").title == "Stand by Me")
     }
 }
+
+@MainActor
+struct LibraryInteractionTests {
+    @Test func shelfSearchHandlesPastedAndUnaccentedQueriesAndPrioritizesTitleMatches() {
+        var scanned = Song(id: "scan", title: "Lesson one", sections: [])
+        scanned.recognizedText = "A study of allongés"
+        let titled = Song(id: "title", title: "Allongés", sections: [])
+        let unrelated = Song(id: "other", title: "Chord changes", sections: [])
+        #expect(ShelfSort.library.matching([scanned, unrelated, titled], query: "  allonges\n").map(\.id) == ["title", "scan"])
+    }
+
+    @Test func aCancelledSuccessCannotReplaceTheNextImport() async throws {
+        let model = IngestSourcesModel()
+        let first = AsyncStream<Void>.makeStream()
+        let second = AsyncStream<Void>.makeStream()
+        let began = AsyncStream<Void>.makeStream()
+        var received: [String] = []
+        let result = try Ingest.document(fromText: "One")
+        let firstRun = model.run({ _ in received.append("cancelled") }) { _ in
+            began.continuation.yield(())
+            // A file provider may finish after its requesting sheet has gone away.
+            _ = await Task { for await _ in first.stream { break } }.value
+            return result
+        }
+        for await _ in began.stream { break }
+        let oldTask = try #require(firstRun)
+        model.cancel()
+        let secondRun = model.run({ _ in received.append("new") }) { _ in
+            for await _ in second.stream { break }
+            return result
+        }
+        let newTask = try #require(secondRun)
+        first.continuation.yield(())
+        await oldTask.value
+        #expect(received.isEmpty)
+        #expect(model.isBusy)
+        second.continuation.yield(())
+        await newTask.value
+        #expect(received == ["new"])
+    }
+}

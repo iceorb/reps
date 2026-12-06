@@ -62,7 +62,7 @@ struct PracticeScreen: View {
                     AdaptiveColumns(secondaryLeads: true) {
                         VStack(spacing: Theme.Spacing.cardGap) {
                             if DailyDrill.isCourse(song.id) {
-                                DailyDrillCard(song: song) { proxy.scrollTo(Anchor.viewer, anchor: .top) }
+                                DailyDrillCard(song: song) { section in jump(to: section, in: song, using: proxy) }
                             }
                             SmartPracticeTimerRow(song: song)
                             metronome(for: song)
@@ -232,7 +232,7 @@ private struct EmptyStand: View {
                         .repsText(.title)
                         .foregroundStyle(Theme.inkBright)
                         .accessibilityAddTraits(.isHeader)
-                    Text(hasSongs ? "Time is logged as free practice. Pick a song above to read its tab."
+                    Text(hasSongs ? "Choose a song to read its tab, or use the tools here for free practice."
                                   : "Add a tab in your library to practice your first song. The timer and metronome work without one.")
                         .repsText(.callout)
                         .foregroundStyle(Theme.muted)

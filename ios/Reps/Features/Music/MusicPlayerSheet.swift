@@ -18,7 +18,7 @@ struct MusicPlayerSheet: View {
                 PlayerLayout(sideBySide: verticalSize == .compact && !typeSize.isAccessibilitySize) { width in
                     CoverArt(song: song, size: width, radius: Theme.Radius.card)
                 } heading: {
-                    heading(title: song?.title ?? track.title, artist: song?.artistLine ?? track.artist)
+                    heading(title: track.title, artist: track.artist)
                 } controls: {
                     position(player)
                     transport(player)

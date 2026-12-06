@@ -36,7 +36,7 @@ struct PDFTabPanel: View {
                         .repsText(.callout)
                         .underline()
                         .foregroundStyle(Theme.inkBright)
-                        .frame(minHeight: Theme.Size.minTouch - Theme.Spacing.m)
+                        .frame(minHeight: Theme.Size.minTouch)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.repsBare)

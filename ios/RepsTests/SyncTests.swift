@@ -752,6 +752,26 @@ struct SyncStoreTests {
         #expect(other.store.sessions.map(\.id) == ["counting"])
     }
 
+    @Test func unreadableSessionMonthIsVisibleFromProfile() async throws {
+        let folder = tempDirectory()
+        let peer = Device(folder)
+        peer.store.recordSession(session("handwriting-practice"))
+        try await peer.pass()
+        let file = folder.appendingPathComponent(SyncLayout.monthPath(SyncLayout.month(of: t0)))
+        let intact = try Data(contentsOf: file)
+        try Data("Unreadable session history".utf8).write(to: file, options: .atomic)
+        let defaults = try #require(UserDefaults(suiteName: "reps.sync.tests.\(UUID().uuidString)"))
+        let engine = SyncEngine(store: Device(folder).store, defaults: defaults, location: FixedFolder(url: folder))
+        engine.start()
+        defer { engine.setEnabled(false) }
+        try await settled(engine) { !engine.issues.isEmpty }
+        #expect(engine.historyStatusText == "Some files need attention")
+        try intact.write(to: file, options: .atomic)
+        engine.syncNow()
+        try await settled(engine) { engine.issues.isEmpty && engine.status == .upToDate }
+        #expect(engine.historyStatusText.hasPrefix("Synced"))
+    }
+
     @Test func engineReportsWhyItCannotSync() async throws {
         struct Nowhere: SyncLocation {
             func open() throws -> SyncMount { throw SyncError.unavailable(.notSignedIn) }

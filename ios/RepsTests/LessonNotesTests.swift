@@ -130,6 +130,41 @@ struct LessonNotesTests {
         #expect(!view.input.isUserInteractionEnabled && view.panGestureRecognizer.minimumNumberOfTouches == 1)
     }
 
+    @Test func damagedLibraryEntriesDoNotHideOtherHandoutsOrPreventRelinking() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = LessonArchive(root: root)
+        let valid = try await archive.add(data: pdf(["Valid"]), name: "Good.pdf")
+        let bad = try await archive.add(data: pdf(["Unreadable manifest"]), name: "Damaged.pdf")
+        let damagedMetadata = archive.directory(bad).appending(path: "lesson.json")
+        try Data("{".utf8).write(to: damagedMetadata)
+        try Data("{".utf8).write(to: root.appending(path: "teacher.json"))
+        let reopened = LessonArchive(root: root)
+        #expect(try await reopened.contents().0.map(\.id) == [valid.id])
+        #expect(try Data(contentsOf: damagedMetadata) == Data("{".utf8))
+        let teacher = root.appending(path: "Teacher")
+        try FileManager.default.createDirectory(at: teacher, withIntermediateDirectories: true)
+        try await reopened.link(teacher)
+        #expect(try await reopened.contents().1 == "Teacher")
+        #expect(try await reopened.refresh().isEmpty)
+    }
+
+    @Test func importingMissingSourceRestoresTheAnnotatedCopy() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = LessonArchive(root: root)
+        let bytes = pdf(["One lesson"])
+        let note = try await archive.add(data: bytes, name: "Lesson.pdf")
+        let page = try LessonPageInk(url: archive.ink(note, page: 0))
+        page.change(stroke(x: 84))
+        try FileManager.default.removeItem(at: archive.pdf(note))
+        let restored = try await archive.add(data: bytes, name: "New copy.pdf")
+        #expect(restored.id == note.id)
+        #expect(PDFDocument(url: archive.pdf(restored))?.pageCount == 1)
+        try Data(repeating: 0, count: bytes.count).write(to: archive.pdf(restored))
+        #expect(try await archive.add(data: bytes, name: "Lesson.pdf").id == note.id)
+        #expect(try Data(contentsOf: archive.pdf(restored)) == bytes)
+        #expect(try LessonPageInk(url: archive.ink(restored, page: 0)).drawing.strokes.first?.path.first?.location.x == 84)
+    }
+
     private func pdf(_ titles: [String]) -> Data {
         UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { renderer in
             for title in titles {

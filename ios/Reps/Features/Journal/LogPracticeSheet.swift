@@ -14,6 +14,7 @@ struct LogPracticeSheet: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var date: Date
@@ -39,7 +40,12 @@ struct LogPracticeSheet: View {
         let length = existing?.seconds ?? 30 * 60
         _seconds = State(initialValue: length)
         _minutes = State(initialValue: min(Self.minutesRange.upperBound, max(Self.minutesRange.lowerBound, Int((Double(length) / 60).rounded()))))
-        _choice = State(initialValue: existing.map { .id($0.songId) } ?? .id(FreePractice.id))
+        if let existing, existing.songId.hasPrefix(FreePractice.customExercisePrefix) {
+            _choice = State(initialValue: .custom)
+            _exercise = State(initialValue: existing.songTitle)
+        } else {
+            _choice = State(initialValue: existing.map { .id($0.songId) } ?? .id(FreePractice.id))
+        }
     }
 
     var body: some View {
@@ -70,10 +76,13 @@ struct LogPracticeSheet: View {
 
     private var dateField: some View {
         Card {
-            HStack(spacing: Theme.Spacing.m) {
-                RepsIconView(.sessions).foregroundStyle(Theme.inkBright)
-                Text("Practice date").repsText(.title).foregroundStyle(Theme.inkBright)
-                Spacer(minLength: Theme.Spacing.s)
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
+                : AnyLayout(HStackLayout(spacing: Theme.Spacing.m))
+            layout {
+                Label { Text("Practice date").repsText(.title) } icon: { RepsIconView(.sessions) }
+                    .foregroundStyle(Theme.inkBright)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: Theme.Spacing.s) }
                 DatePicker("Practice date", selection: $date, in: ...Date(), displayedComponents: .date)
                     .labelsHidden()
                     .tint(Theme.muted)
@@ -111,20 +120,24 @@ struct LogPracticeSheet: View {
             }
             .frame(maxWidth: .infinity)
             ViewThatFits(in: .horizontal) {
-                quickChips(suffix: " min")
-                quickChips(suffix: "")
+                HStack(spacing: Theme.Spacing.s) { quickChips(suffix: " min") }
+                HStack(spacing: Theme.Spacing.s) { quickChips(suffix: "") }
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
+                    quickChips(suffix: "")
+                }
             }
         }
     }
 
     private func quickChips(suffix: String) -> some View {
-        HStack(spacing: Theme.Spacing.s) {
-            ForEach(Self.quickMinutes, id: \.self) { value in
-                Chip(title: "\(value)\(suffix)", isSelected: seconds == value * 60) { minutes = value }
-                    .fixedSize()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("\(value) minutes")
+        ForEach(Self.quickMinutes, id: \.self) { value in
+            Chip(title: "\(value)\(suffix)", isSelected: seconds == value * 60) {
+                minutes = value
+                seconds = value * 60
             }
+            .fixedSize()
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("\(value) minutes")
         }
     }
 
@@ -153,7 +166,10 @@ struct LogPracticeSheet: View {
     private var footer: some View {
         VStack(spacing: Theme.Spacing.s) {
             FormError(message: error)
-            HStack(spacing: Theme.Spacing.m) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: Theme.Spacing.s))
+                : AnyLayout(HStackLayout(spacing: Theme.Spacing.m))
+            layout {
                 if existing != nil {
                     Button("Delete session") { delete() }
                         .buttonStyle(.repsBare)
@@ -177,7 +193,7 @@ struct LogPracticeSheet: View {
     private var choices: [SessionChoiceItem] {
         var items = [SessionChoiceItem(choice: .id(FreePractice.id), title: FreePractice.title, subtitle: "No song", song: nil)]
         items += store.songs.map { SessionChoiceItem(choice: .id($0.id), title: $0.title, subtitle: $0.artistLine, song: $0) }
-        if let existing, !items.contains(where: { $0.choice == .id(existing.songId) }) {
+        if let existing, !existing.songId.hasPrefix(FreePractice.customExercisePrefix), !items.contains(where: { $0.choice == .id(existing.songId) }) {
             items.insert(SessionChoiceItem(choice: .id(existing.songId), title: existing.songTitle, subtitle: "From this session", song: nil), at: 1)
         }
         items.append(SessionChoiceItem(choice: .custom, title: "Other exercise…", subtitle: "Name your own", song: nil))
@@ -224,7 +240,7 @@ struct LogPracticeSheet: View {
             id: existing?.id ?? UUID().uuidString.lowercased(), songId: songID, songTitle: title,
             startedAt: keepsStart ? (existing?.startedAt ?? end) : end.addingTimeInterval(TimeInterval(-seconds)),
             endedAt: end, seconds: seconds, updatedAt: now,
-            source: existing.map { $0.source ?? .timer } ?? .manual, drill: existing?.drill)
+            source: existing.map { $0.source ?? .timer } ?? .manual, drill: songID == existing?.songId ? existing?.drill : nil)
         Haptics.shared.sessionLogged()
         withAnimation(Theme.Motion.reduced(Theme.Motion.reflow, reduce: reduceMotion)) { store.recordSession(session, now: now) }
         dismiss()

@@ -20,7 +20,7 @@ struct SectionPlaybackActions: View {
             HStack(spacing: 2) {
                 Button(action: primaryAction) {
                     Image(systemName: primaryIcon)
-                        .font(.subheadline.weight(.bold))
+                        .font(.system(size: 17, weight: .bold))
                         .frame(width: 34, height: 34)
                         .foregroundStyle(Theme.stage)
                         .background(Theme.inkBright, in: Circle())
@@ -56,6 +56,8 @@ struct SectionPlaybackActions: View {
                     Button { showingTempo = true } label: {
                         VStack(spacing: 0) {
                             Text("\(playback.tabBPM)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                                .lineLimit(1)
                             Text("BPM").font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.muted)
                         }
                         .frame(minWidth: 44, minHeight: 44)
@@ -80,7 +82,7 @@ struct SectionPlaybackActions: View {
                 .accessibilityLabel("Playback options")
             }
             .buttonStyle(.plain)
-            .font(.subheadline.weight(.semibold))
+            .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(Theme.inkBright)
             .padding(.horizontal, Theme.Spacing.xs)
             .frame(maxWidth: 338)

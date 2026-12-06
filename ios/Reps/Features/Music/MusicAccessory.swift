@@ -15,8 +15,8 @@ struct MusicAccessoryLabel: View {
     var body: some View {
         let player = MusicPlayer.shared
         let song = store.song(id: player.songID)
-        let title = song?.title ?? player.track?.title ?? ""
-        let artist = song?.artistLine ?? player.track?.artist ?? ""
+        let title = player.track?.title ?? ""
+        let artist = player.track?.artist ?? ""
         Button { router.isMusicPlayerOpen = true } label: {
             HStack(spacing: Theme.Spacing.s + 2) {
                 CoverArt(song: song, size: coverSize, radius: Theme.Radius.small)

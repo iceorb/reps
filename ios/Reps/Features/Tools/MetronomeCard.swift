@@ -12,6 +12,7 @@ struct MetronomeCard: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.layoutClass) private var layoutClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pressingPlay = false
     @State private var scrub: (start: Int, origin: CGFloat)?
@@ -58,13 +59,27 @@ struct MetronomeCard: View {
     }
 
     private var fullScreen: some View {
+        VStack(spacing: 0) {
+            Button("Back to score", systemImage: "chevron.backward") { expanded = false }
+                .frame(maxWidth: .infinity, minHeight: Theme.Size.minTouch, alignment: .leading)
+                .padding(.horizontal)
+            GeometryReader { viewport in
+                ScrollView {
+                    instrumentControls
+                        .padding()
+                        .frame(maxWidth: 500, minHeight: viewport.size.height)
+                        .frame(maxWidth: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .background(Theme.stage.ignoresSafeArea())
+        .smartPracticeCorner()
+    }
+
+    private var instrumentControls: some View {
         let signature = MetronomeController.parseMeter(meter)
         return VStack(spacing: Theme.Spacing.xl) {
-            HStack {
-                Button("Back to score", systemImage: "chevron.backward") { expanded = false }
-                Spacer()
-            }
-            Spacer(minLength: 0)
             Text("Metronome").repsText(.eyebrow).foregroundStyle(Theme.muted)
             HStack {
                 HoldStepper(icon: .minus, label: "Decrease tempo", step: { stepTempo(-1) }, onRelease: commitTempo)
@@ -91,13 +106,7 @@ struct MetronomeCard: View {
             .buttonStyle(.repsPrimary)
             TapTempoPad(tap: tapTempo)
             resetTempoButton.buttonStyle(.repsBare)
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: 500)
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.stage.ignoresSafeArea())
-        .smartPracticeCorner()
     }
 
     private var compactBar: some View {
@@ -156,12 +165,14 @@ struct MetronomeCard: View {
         Button { expanded = true } label: {
             HStack(alignment: .center, spacing: Theme.Spacing.s) {
                 RepsIconView(.metronome, size: 18).foregroundStyle(Theme.muted)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(bpm)").repsText(.bodyStrong).monospacedDigit()
-                    Text("BPM").repsText(.caption).foregroundStyle(Theme.muted)
+                if !readingControls || !typeSize.isAccessibilitySize {
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text("\(bpm)").repsText(.bodyStrong).monospacedDigit()
+                        Text("BPM").repsText(.caption).foregroundStyle(Theme.muted)
+                    }
                 }
             }
-            .frame(minHeight: Theme.Size.minTouch)
+            .frame(minWidth: Theme.Size.minTouch, minHeight: Theme.Size.minTouch)
             .fixedSize(horizontal: true, vertical: false)
             .contentShape(Rectangle())
         }

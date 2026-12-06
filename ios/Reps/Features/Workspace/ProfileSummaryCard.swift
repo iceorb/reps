@@ -138,9 +138,10 @@ struct GuitarPassportCard: View {
                     }
                     .pickerStyle(.segmented)
                     let totals = PracticeStats.summary(sessions, range: range, now: today.date())
-                    Text("\(PracticeStats.formatDuration(totals.seconds)) · \(totals.sessions) sessions")
+                    Text("\(PracticeStats.formatDuration(totals.seconds)) · \(totals.sessions) \(totals.sessions == 1 ? "session" : "sessions")")
                         .repsText(.bodyStrong)
-                    Text("Current streak · \(PracticeStats.streak(sessions, now: today.date())) days")
+                    let streak = PracticeStats.streak(sessions, now: today.date())
+                    Text("Current streak · \(streak) \(streak == 1 ? "day" : "days")")
                         .repsText(.caption).foregroundStyle(Theme.muted)
                     if let top = PracticeStats.ranking(sessions).first {
                         Text("Most practiced overall · \(top.name)").repsText(.caption).foregroundStyle(Theme.muted)

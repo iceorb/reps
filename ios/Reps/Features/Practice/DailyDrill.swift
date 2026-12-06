@@ -51,7 +51,7 @@ struct DailyDrill: Decodable {
 
 struct DailyDrillCard: View {
     let song: Song
-    var openTab: () -> Void
+    var openTab: (Int) -> Void
     @State private var showsBooklet = false
     @Environment(LibraryStore.self) private var store
     @Environment(SessionClock.self) private var clock
@@ -112,7 +112,12 @@ struct DailyDrillCard: View {
                     }
                 }
                 FlowLayout(spacing: Theme.Spacing.s) {
-                    Button("Open lesson tab") { select(lesson); openTab() }.buttonStyle(.repsPlain)
+                    Button("Open lesson tab") {
+                        if let section = song.sections.firstIndex(where: { $0.name == lesson.title }) {
+                            openTab(section)
+                        }
+                    }
+                    .buttonStyle(.repsPlain)
                     if active == nil {
                         Menu("Choose lesson") {
                             ForEach(levels.indices, id: \.self) { i in

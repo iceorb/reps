@@ -10,11 +10,13 @@ final class LessonLibrary {
     private(set) var notes = [LessonHandout]()
     private(set) var folderName: String?
     private(set) var isRefreshing = false
+    private(set) var archiveIssue: String?
     var folderIssue: String?
     @ObservationIgnored private var refreshAgain = false
 
     func reload() async throws {
         (notes, folderName) = try await archive.contents()
+        archiveIssue = await archive.loadWarning
     }
 
     func refresh() async {
@@ -42,6 +44,8 @@ struct LessonNotesScreen: View {
     private let library = LessonLibrary.shared
     @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutClass) private var layout
     @State private var picker: PickerKind = .files
     @State private var picking = false
     @State private var pickingPhoto = false
@@ -69,13 +73,13 @@ struct LessonNotesScreen: View {
                 }
                 folderRow
                 if busy { ProgressView("Importing…").repsText(.caption) }
-                if let issue = library.folderIssue {
+                ForEach([library.archiveIssue, library.folderIssue].compactMap { $0 }, id: \.self) { issue in
                     Label(issue, systemImage: "exclamationmark.circle").repsText(.callout).foregroundStyle(Theme.muted)
                 }
                 if !library.notes.isEmpty {
                     Text("\(library.notes.count) \(library.notes.count == 1 ? "handout" : "handouts")")
                         .repsText(.eyebrow).foregroundStyle(Theme.muted).accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 285), spacing: Theme.Spacing.m)],
+                    LazyVGrid(columns: [GridItem(layout.isCompact || typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 285), spacing: Theme.Spacing.m)],
                               alignment: .leading, spacing: Theme.Spacing.m) {
                         ForEach(library.notes) { note in
                             Button { opened = note } label: {
@@ -89,7 +93,7 @@ struct LessonNotesScreen: View {
                             .accessibilityAction(named: "Remove from Notes") { deleting = note }
                         }
                     }
-                } else if !busy {
+                } else if !busy && !library.isRefreshing && library.archiveIssue == nil {
                     VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                         Image(systemName: "pencil.and.outline").font(.largeTitle).foregroundStyle(Theme.muted)
                         Text("Your first handout").repsText(.title)
@@ -121,7 +125,7 @@ struct LessonNotesScreen: View {
             switch result {
             case .success(let urls):
                 if picker == .folder, let url = urls.first { link(url) } else { importFiles(urls) }
-            case .failure(let failure): if !isUserCancellation(failure) { error = failure.localizedDescription }
+            case .failure(let failure): if !failure.isUserCancelled { error = failure.localizedDescription }
             }
         }
         .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
@@ -155,30 +159,40 @@ struct LessonNotesScreen: View {
     }
 
     private var folderRow: some View {
-        HStack(spacing: Theme.Spacing.m) {
-            Image(systemName: "folder").font(.title3)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(library.folderName ?? "Teacher folder").repsText(.bodyStrong)
-                Text(library.folderName == nil ? "Connect a shared folder to receive lesson handouts." : "New handouts appear when you open Notes.")
-                    .repsText(.caption).foregroundStyle(Theme.muted)
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.m))
+        return layout {
+            HStack(alignment: .top, spacing: Theme.Spacing.m) {
+                Image(systemName: "folder").font(.title3).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(library.folderName ?? "Teacher folder").repsText(.bodyStrong)
+                    Text(library.folderName == nil ? "Connect a shared folder to receive lesson handouts." : "New handouts appear when you open Notes.")
+                        .repsText(.caption).foregroundStyle(Theme.muted)
+                }
             }
-            Spacer(minLength: 0)
-            if library.isRefreshing && library.folderName != nil { ProgressView().controlSize(.small) }
-            if library.folderName != nil {
-                Menu {
-                    Button("Refresh handouts", systemImage: "arrow.clockwise") { Task { await library.refresh() } }
-                    Button("Choose another folder", systemImage: "folder") { pick(.folder) }
-                    Button("Disconnect folder", systemImage: "link.badge.minus") {
-                        Task {
-                            do { try await library.archive.unlink(); try await library.reload(); library.folderIssue = nil }
-                            catch { self.error = error.localizedDescription }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: Theme.Spacing.s) {
+                if library.isRefreshing && library.folderName != nil { ProgressView().controlSize(.small) }
+                if library.folderName != nil {
+                    Menu {
+                        Button("Refresh handouts", systemImage: "arrow.clockwise") { Task { await library.refresh() } }
+                        Button("Choose another folder", systemImage: "folder") { pick(.folder) }
+                        Button("Disconnect folder", systemImage: "link.badge.minus") {
+                            Task {
+                                do { try await library.archive.unlink(); try await library.reload(); library.folderIssue = nil }
+                                catch { self.error = error.localizedDescription }
+                            }
                         }
+                    } label: {
+                        if typeSize.isAccessibilitySize {
+                            Label("Folder options", systemImage: "ellipsis.circle").repsText(.button).frame(minHeight: 44)
+                        } else { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
                     }
-                } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
-                .accessibilityLabel("Teacher folder options")
-            } else {
-                Button("Connect") { pick(.folder) }.buttonStyle(.repsPlain)
-                    .accessibilityLabel("Connect teacher folder")
+                    .accessibilityLabel("Teacher folder options")
+                } else {
+                    Button("Connect") { pick(.folder) }.buttonStyle(.repsPlain)
+                        .accessibilityLabel("Connect teacher folder")
+                }
             }
         }
         .padding(.vertical, Theme.Spacing.s)
@@ -207,15 +221,13 @@ struct LessonNotesScreen: View {
             else if urls.count == 1 { opened = imported }
         }
     }
-    private func isUserCancellation(_ error: Error) -> Bool {
-        (error as NSError).domain == NSCocoaErrorDomain && (error as NSError).code == NSUserCancelledError
-    }
 }
 
 private struct LessonTile: View {
     let note: LessonHandout
     let pdf: URL
     @State private var thumbnail: UIImage?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: Theme.Spacing.m) {
@@ -225,7 +237,7 @@ private struct LessonTile: View {
             }
             .frame(width: 52, height: 65).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(note.title).repsText(.bodyStrong).foregroundStyle(Theme.inkBright).lineLimit(2)
+                Text(note.title).repsText(.bodyStrong).foregroundStyle(Theme.inkBright).lineLimit(typeSize.isAccessibilitySize ? nil : 2).truncationMode(.middle)
                 Text("\(note.pages) \(note.pages == 1 ? "page" : "pages") · \(note.added.formatted(date: .abbreviated, time: .omitted))")
                     .repsText(.caption).foregroundStyle(Theme.muted)
             }

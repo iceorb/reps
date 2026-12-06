@@ -18,6 +18,20 @@ enum ShelfSort: String, CaseIterable, Identifiable {
         case .pins: songs.enumerated().sorted { ($0.element.isPinned ? 0 : 1, $0.offset) < ($1.element.isPinned ? 0 : 1, $1.offset) }.map(\.element)
         }
     }
+
+    func matching(_ catalog: [Song], query: String) -> [Song] {
+        let phrase = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phrase.isEmpty else { return apply(catalog) }
+        let named = catalog.filter {
+            [$0.title, $0.artist ?? "", $0.arrangementRating.summary].joined(separator: " ").localizedStandardContains(phrase)
+        }
+        // Words read from a scan or PDF also find it, after the songs whose name matches.
+        let namedIDs = Set(named.map(\.id))
+        let read = catalog.filter { song in
+            !namedIDs.contains(song.id) && song.recognizedText?.localizedStandardContains(phrase) == true
+        }
+        return apply(named) + apply(read)
+    }
 }
 
 /// The Library's song shelf (web `BrowseViews.library`): the
@@ -69,18 +83,7 @@ struct ShelfView: View {
         #endif
     }
 
-    private var matching: [Song] {
-        let phrase = query.trimmingCharacters(in: .whitespaces).localizedLowercase
-        guard !phrase.isEmpty else { return sort.apply(catalog) }
-        let named = catalog.filter {
-            [$0.title, $0.artist ?? "", $0.arrangementRating.summary].joined(separator: " ").localizedLowercase.contains(phrase)
-        }
-        // Words read from a scan or PDF also find it, after the songs whose name matches.
-        let read = catalog.filter { song in
-            !named.contains { $0.id == song.id } && song.recognizedText?.localizedLowercase.contains(phrase) == true
-        }
-        return sort.apply(named) + sort.apply(read)
-    }
+    private var matching: [Song] { sort.matching(catalog, query: query) }
 
     var body: some View {
         let row = matching
@@ -109,13 +112,12 @@ struct ShelfView: View {
                 .padding(.vertical, Theme.Spacing.m)
         }
         .background(Theme.stage)
-        .onAppear(perform: connect)
+        .onChange(of: songs, initial: true) { connect() }
         .onChange(of: row.map(\.id), initial: true) { _, ids in
             if !ids.contains(where: { $0 == selection }) {
                 selection = ids.isEmpty ? nil : ids[min(stage.focusIndex, ids.count - 1)]
             }
         }
-        .onChange(of: songs.map(\.id)) { query = "" }
         .onChange(of: sort) { Haptics.shared.select() }
         #if DEBUG
         .task {
@@ -146,10 +148,13 @@ struct ShelfView: View {
 
     /// The stage reports case selections; the binding stays the source of truth.
     private func connect() {
-        stage.onSelect = { id in selection = id }
+        let binding = $selection
+        let current = catalog
+        let open = onOpen
+        stage.onSelect = { id in binding.wrappedValue = id }
         stage.onOpen = { id in
-            guard let song = catalog.first(where: { $0.id == id }) else { return }
-            onOpen(song)
+            guard let song = current.first(where: { $0.id == id }) else { return }
+            open(song)
         }
     }
 

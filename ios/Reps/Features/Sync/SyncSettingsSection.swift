@@ -87,12 +87,12 @@ struct SyncSettingsSection: View {
             switch status {
             case .upToDate:
                 awaitingResult = false
-                Haptics.shared.sessionLogged()
+                if sync.issues.isEmpty { Haptics.shared.sessionLogged() } else { Haptics.shared.warning() }
             case .error, .unavailable:
                 awaitingResult = false
                 Haptics.shared.error()
-            case .syncing, .off:
-                break
+            case .off: awaitingResult = false
+            case .syncing: break
             }
         }
     }
@@ -108,7 +108,8 @@ struct SyncSettingsSection: View {
     private var statusIsProblem: Bool {
         switch sync.status {
         case .unavailable, .error: true
-        case .off, .syncing, .upToDate: false
+        case .upToDate: !sync.issues.isEmpty
+        case .off, .syncing: false
         }
     }
 
@@ -117,6 +118,7 @@ struct SyncSettingsSection: View {
         case .off: "Off"
         case .unavailable(let reason): reason.message
         case .syncing: sync.pendingDownloads > 0 ? "Waiting for iCloud…" : "Syncing…"
+        case .upToDate where !sync.issues.isEmpty: "Some files need attention"
         case .upToDate: sync.pendingUploads + sync.pendingDownloads > 0 ? "Waiting for iCloud to finish transferring files." : "Up to date"
         case .error(let message): message
         }

@@ -48,7 +48,13 @@ struct HeatmapCard: View {
         .overlay(alignment: .topLeading) { callout(model, geometry) }
         .onChange(of: model.totals) { old, new in dayTotalsChanged(from: old, to: new) }
         .onChange(of: ScrollKey(period: model.period, viewport: viewport, cell: geometry.cell), initial: true) {
-            showCurrentWeek(model, geometry)
+            showSelectedWeek(model, geometry)
+        }
+        .onChange(of: picked) { _, day in
+            let target = day ?? model.today
+            if model.slots[target] == nil {
+                period = day == nil ? .rollingWeeks(12) : .year(target.year)
+            }
         }
         #if DEBUG
         .onAppear {
@@ -77,8 +83,12 @@ struct HeatmapCard: View {
         guard next != activePeriod else { return }
         Haptics.shared.select()
         withAnimation(Theme.Motion.reduced(Theme.Motion.reflow, reduce: reduceMotion)) {
+            let nextModel = cache.model(sessions: sessions, period: next)
             period = next
-            picked = nil
+            if nextModel.slots[picked ?? nextModel.today] == nil {
+                picked = nextModel.slots[nextModel.today] != nil ? nil
+                    : nextModel.totals.keys.filter { nextModel.slots[$0] != nil }.max() ?? nextModel.slots.keys.max()
+            }
         }
     }
 
@@ -333,7 +343,14 @@ struct HeatmapCard: View {
         let target = current.adding(days: days)
         guard model.slots[target] != nil else { return }
         tick(from: current, to: target, model: model)
-        withAnimation(Theme.Motion.reduced(Theme.Motion.land, reduce: reduceMotion)) { picked = target }
+        withAnimation(Theme.Motion.reduced(Theme.Motion.land, reduce: reduceMotion)) {
+            picked = target
+            let geometry = HeatmapGeometry.fitting(width: viewport, weekCount: model.weeks.count)
+            if geometry.width > viewport, let slot = model.slots[target] {
+                let x = CGFloat(slot.week) * geometry.pitch
+                scroll.scrollTo(x: min(geometry.width - viewport, max(0, x - viewport / 2)))
+            }
+        }
     }
 
     // MARK: Reactions
@@ -346,14 +363,14 @@ struct HeatmapCard: View {
     }
 
     /// Opens a scrolling year on the current week rather than on January.
-    private func showCurrentWeek(_ model: HeatmapModel, _ geometry: HeatmapGeometry) {
+    private func showSelectedWeek(_ model: HeatmapModel, _ geometry: HeatmapGeometry) {
         guard viewport > 0 else { return }
         let overflow = geometry.width - viewport
         guard overflow > 0 else {
             scroll.scrollTo(x: 0)
             return
         }
-        let week = model.slots[model.today]?.week ?? model.weeks.count - 1
+        let week = model.slots[picked ?? model.today]?.week ?? model.weeks.count - 1
         scroll.scrollTo(x: min(overflow, max(0, CGFloat(week + 3) * geometry.pitch - viewport)))
     }
 }

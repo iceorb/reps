@@ -45,7 +45,9 @@ struct WorkspaceScreen: View {
                     .foregroundStyle(Theme.muted)
                     .padding(.top, Theme.Spacing.s)
                     .accessibilityAddTraits(.isHeader)
-                AdaptiveColumns {
+                ColumnsLayout(stacked: width < Theme.Layout.regularMinWidth || typeSize.isAccessibilitySize,
+                              ratio: Theme.Layout.secondaryColumnRatio, minSecondary: Theme.Layout.secondaryColumnMin,
+                              spacing: Theme.Spacing.cardGap, secondaryIndex: 1) {
                     VStack(spacing: Theme.Spacing.cardGap) {
                         goalCard
                         PracticeReminderCard()
@@ -183,7 +185,11 @@ struct WorkspaceScreen: View {
         switch sync.status {
         case .unavailable, .error:
             return "\(library) are kept on this device. Sync is on but cannot reach \(folder) right now, so changes wait here until it can. \(local)"
-        case .off, .syncing, .upToDate:
+        case .upToDate where !sync.issues.isEmpty:
+            return "Some files in \(folder) could not be read. Open sync settings for details. \(local)"
+        case .syncing, .off:
+            return "\(library) are kept on this device while Reps checks \(folder). \(local)"
+        case .upToDate:
             return "\(library) are kept on this device and in \(folder), so every device that syncs there has the same library. \(local)"
         }
     }
@@ -215,6 +221,7 @@ private struct CreditsCard: View {
         BundledText(title: "Barlow Condensed", resource: "barlow-condensed-license"),
         BundledText(title: "Instrument Sans", resource: "instrument-sans-license"),
     ]
+    private static let fingerstyle = BundledText(title: "Fingerstyle guitar samples", resource: "guitar-library-license")
     private static let samples = BundledText(title: "Guitar samples", resource: "guitar-samples-credit")
 
     var body: some View {
@@ -242,12 +249,13 @@ private struct CreditsCard: View {
                         ForEach(Self.fonts) { font in link("\(font.title) license") { onShow(font) } }
                     }
                     Divider().overlay(Theme.border)
-                    group("Guitar sound", "Acoustic guitar recordings from the University of Iowa, edited by Nicholaus P. Brosowsky and adapted for Reps.") {
-                        link("Sample credits") { onShow(Self.samples) }
+                    group("Guitar sound", "Recordings used for acoustic, electric and fingerstyle playback.") {
+                        link("Acoustic and electric sample credits") { onShow(Self.samples) }
+                        link("Fingerstyle sample credits") { onShow(Self.fingerstyle) }
                     }
                     Divider().overlay(Theme.border)
                     group("Cover artwork", "Song covers identify the recordings. The First Position sleeve includes a detail from Carcassi’s guitar method.") {
-                        ForEach(Artwork.catalog.values.sorted { $0.album < $1.album }, id: \.assetName) { artwork in
+                        ForEach(Set(Artwork.catalog.values).sorted { $0.album < $1.album }, id: \.assetName) { artwork in
                             link("\(artwork.album) · \(artwork.artist)") { openURL(artwork.url) }
                         }
                     }

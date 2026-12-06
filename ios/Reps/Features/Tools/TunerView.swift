@@ -161,14 +161,14 @@ struct TunerView: View {
             if let note {
                 HStack(alignment: .top, spacing: size * 0.03) {
                     Text(note.letter)
-                        .font(.custom(Typography.condensedPostScript, size: size))
+                        .font(.custom(Typography.condensedPostScript, fixedSize: size))
                     VStack(alignment: .leading, spacing: 0) {
                         Text(note.accidental.isEmpty ? " " : note.accidental)
                             .font(.system(size: size * 0.3, weight: .medium))
                             .padding(.top, size * 0.12)
                         Spacer(minLength: 0)
                         Text("\(note.octave)")
-                            .font(.custom(Typography.condensedPostScript, size: size * 0.26))
+                            .font(.custom(Typography.condensedPostScript, fixedSize: size * 0.26))
                             .foregroundStyle(Theme.muted)
                             .padding(.bottom, size * 0.14)
                     }

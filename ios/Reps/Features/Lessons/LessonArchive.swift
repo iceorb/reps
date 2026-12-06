@@ -46,6 +46,17 @@ actor LessonArchive {
     private var loaded = false
     private var notes = [LessonHandout]()
     private var folder: LessonFolder?
+    private var unreadableNotes = 0
+    private var unreadableLink = false
+
+    var loadWarning: String? {
+        var warnings: [String] = []
+        if unreadableNotes > 0 {
+            warnings.append(unreadableNotes == 1 ? "One saved handout couldn’t be opened." : "\(unreadableNotes) saved handouts couldn’t be opened.")
+        }
+        if unreadableLink { warnings.append("Reconnect the teacher folder to receive new handouts.") }
+        return warnings.isEmpty ? nil : warnings.joined(separator: " ")
+    }
 
     init(root: URL = URL.applicationSupportDirectory.appending(path: "LessonNotes", directoryHint: .isDirectory)) {
         self.root = root
@@ -64,12 +75,28 @@ actor LessonArchive {
         if !loaded {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             let children = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-            notes = try children.filter { UUID(uuidString: $0.lastPathComponent) != nil }.map {
-                try JSONDecoder().decode(LessonHandout.self, from: Data(contentsOf: $0.appending(path: "lesson.json")))
+            let decoder = JSONDecoder()
+            unreadableNotes = 0
+            notes = try children.compactMap { child -> LessonHandout? in
+                guard let id = UUID(uuidString: child.lastPathComponent) else { return nil }
+                do {
+                    let bytes = try Data(contentsOf: child.appending(path: "lesson.json"))
+                    let note = try decoder.decode(LessonHandout.self, from: bytes)
+                    guard note.id == id, note.pages > 0 else { unreadableNotes += 1; return nil }
+                    return note
+                } catch is DecodingError {
+                    unreadableNotes += 1
+                    return nil
+                } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                    unreadableNotes += 1
+                    return nil
+                }
             }.sorted { $0.added > $1.added }
             let link = root.appending(path: "teacher.json")
             if FileManager.default.fileExists(atPath: link.path) {
-                folder = try JSONDecoder().decode(LessonFolder.self, from: Data(contentsOf: link))
+                let bytes = try Data(contentsOf: link)
+                do { folder = try decoder.decode(LessonFolder.self, from: bytes) }
+                catch is DecodingError { unreadableLink = true }
             }
             loaded = true
         }
@@ -85,7 +112,12 @@ actor LessonArchive {
     func add(data: Data, name: String, fromFolder: Bool = false) throws -> LessonHandout {
         _ = try contents()
         let signature = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        if let existing = notes.first(where: { $0.fingerprint == signature }) { return existing }
+        let existing = notes.first { $0.fingerprint == signature }
+        if let existing,
+           (try? Data(contentsOf: original(existing), options: .mappedIfSafe)) == data,
+           !existing.isPhoto || PDFDocument(url: pdf(existing))?.pageCount == existing.pages {
+            return existing
+        }
         let isPDF = data.prefix(1024).range(of: Data("%PDF-".utf8)) != nil
         let pdfData: Data
         if isPDF { pdfData = data }
@@ -94,6 +126,14 @@ actor LessonArchive {
         guard let document = PDFDocument(data: pdfData) else { throw IngestError.damagedPDF }
         guard !document.isLocked || document.unlock(withPassword: "") else { throw IngestError.lockedPDF }
         guard document.pageCount > 0 else { throw IngestError.damagedPDF }
+
+        if let existing {
+            // Re-importing the same bytes restores a missing source under its original note ID.
+            // The drawings depend on that ID and its page coordinates.
+            try pdfData.write(to: pdf(existing), options: .atomic)
+            if existing.isPhoto { try data.write(to: original(existing), options: .atomic) }
+            return existing
+        }
 
         let name = URL(fileURLWithPath: name).lastPathComponent
         let title = (name as NSString).deletingPathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -138,6 +178,7 @@ actor LessonArchive {
     private func persist(_ link: LessonFolder) throws {
         try JSONEncoder().encode(link).write(to: root.appending(path: "teacher.json"), options: .atomic)
         folder = link
+        unreadableLink = false
     }
 
     /// Skip unchanged files, including handouts the student removed. Failed reads are retried.

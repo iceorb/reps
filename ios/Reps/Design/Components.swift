@@ -99,10 +99,9 @@ struct ProgressTrack: View {
     }
 }
 
-/// The web's page header: date eyebrow, condensed title, then trailing controls (goal, primary action).
+/// Page title and actions, stacked when they need more room.
 struct PageHeader<Trailing: View>: View {
     let title: String
-    var date = Date()
     @ViewBuilder var trailing: Trailing
     @Environment(\.layoutClass) private var layoutClass
     @Environment(\.windowControlsInset) private var windowControls
@@ -130,18 +129,12 @@ struct PageHeader<Trailing: View>: View {
     }
 
     private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Text(date, format: .dateTime.weekday(.wide).month(.wide).day())
-                .repsText(.eyebrow)
-                .foregroundStyle(Theme.muted)
-                // In an iPad window the system's window controls sit in the top-leading corner.
-                .padding(.leading, max(0, windowControls.width - layoutClass.gutter))
-            Text(title)
-                .repsText(.pageTitle)
-                .foregroundStyle(Theme.inkBright)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .fixedSize(horizontal: false, vertical: true)
+        Text(title)
+            .repsText(.pageTitle)
+            .foregroundStyle(Theme.inkBright)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.leading, max(0, windowControls.width - layoutClass.gutter))
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

@@ -36,6 +36,7 @@ final class SyncEngine {
         case .unavailable, .error: return "Sync needs attention"
         case .syncing: return "Syncing with \(destination)"
         case .upToDate:
+            if !issues.isEmpty { return "Some files need attention" }
             return pendingDownloads + pendingUploads == 0 ? "Synced to \(destination)" : "Transferring with \(destination)"
         }
     }

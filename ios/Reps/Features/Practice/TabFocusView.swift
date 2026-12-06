@@ -63,7 +63,7 @@ private struct FocusContent: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if song.kind == .text, playback.canPlay {
+            if song.kind == .text, !song.sections.isEmpty {
                 SectionPlaybackActions(song: song)
                     .frame(maxWidth: 520)
                     .padding(.horizontal, Theme.Spacing.l)
@@ -107,6 +107,7 @@ struct ReadingPhraseHeader<Trailing: View>: View {
     var select: (Int) -> Void
     @ViewBuilder var trailing: Trailing
     @Environment(PracticePlayback.self) private var playback
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let index = song.currentSectionIndex
@@ -126,9 +127,11 @@ struct ReadingPhraseHeader<Trailing: View>: View {
                 }
             } label: {
                 HStack(spacing: Theme.Spacing.s) {
-                    Text(String(format: "%02d", index + 1))
-                        .repsText(.caption).monospacedDigit()
-                        .foregroundStyle(Theme.muted)
+                    if !typeSize.isAccessibilitySize {
+                        Text(String(format: "%02d", index + 1))
+                            .repsText(.caption).monospacedDigit()
+                            .foregroundStyle(Theme.muted)
+                    }
                     Text(title)
                         .repsText(.bodyStrong)
                         .lineLimit(1)
